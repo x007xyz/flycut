@@ -482,7 +482,7 @@ test('canvas ratio switches the preview and export size and is saved with the pr
   expect(await playerRatio()).toBeCloseTo(9 / 16, 2);
 
   await page.getByText('画布 9:16').click();
-  await page.getByRole('menuitem', { name: '16:9 横屏' }).click();
+  await page.getByRole('menuitemradio', { name: '16:9 横屏' }).click();
   await expect(page.getByText('画布 16:9')).toBeVisible();
   await expect.poll(playerRatio).toBeCloseTo(16 / 9, 2);
 

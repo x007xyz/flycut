@@ -1,6 +1,6 @@
 <template>
   <div class="p-4 flex-1 overflow-hidden flex flex-col">
-    <div class="bg-zinc-200 h-10 flex items-center justify-center rounded text-sm text-gray-900 cursor-pointer" @click="onUpload">
+    <div class="bg-zinc-200 h-10 flex items-center justify-center rounded-sm text-sm text-gray-900 cursor-pointer" @click="onUpload">
       <i class="iconfont icon-shangchuan_line mr-2" />
       导入资源
     </div>
@@ -9,7 +9,7 @@
       <div
         v-for="item in resources.pending"
         :key="`pending-${item.key}`"
-        class="media-loading relative rounded overflow-hidden dark:bg-zinc-700 bg-zinc-100"
+        class="media-loading relative rounded-sm overflow-hidden dark:bg-zinc-700 bg-zinc-100"
         :title="item.name"
       >
         <div class="h-20 flex flex-col items-center justify-center bg-black/40 text-xs text-gray-300">
@@ -21,7 +21,7 @@
       <div
         v-for="asset in resources.assets"
         :key="asset.id"
-        class="media-card group relative rounded overflow-hidden cursor-pointer dark:bg-zinc-700 bg-zinc-100"
+        class="media-card group relative rounded-sm overflow-hidden cursor-pointer dark:bg-zinc-700 bg-zinc-100"
         :data-kind="asset.kind"
         :title="asset.name"
         draggable="true"
@@ -32,11 +32,11 @@
           <img v-if="resources.posters[asset.id]" :src="resources.posters[asset.id]" class="h-full w-full object-cover" alt="">
           <i v-else class="iconfont text-2xl text-gray-400" :class="icons[asset.kind]" />
         </div>
-        <span v-if="asset.duration" class="absolute right-1 top-14 text-xs px-1 rounded bg-black/60 text-white">{{ formatDuration(asset.duration) }}</span>
+        <span v-if="asset.duration" class="absolute right-1 top-14 text-xs px-1 rounded-sm bg-black/60 text-white">{{ formatDuration(asset.duration) }}</span>
         <div class="px-2 py-1 text-xs truncate">{{ asset.name }}</div>
         <div class="absolute top-1 right-1 hidden group-hover:flex gap-1">
-          <button class="media-add w-6 h-6 rounded bg-black/60 text-white" title="添加到时间轴" @click.stop="insertAsset(asset)">+</button>
-          <button class="media-remove w-6 h-6 rounded bg-black/60 text-white" title="删除素材" @click.stop="onRemove(asset)">×</button>
+          <button class="media-add w-6 h-6 rounded-sm bg-black/60 text-white" title="添加到时间轴" @click.stop="insertAsset(asset)">+</button>
+          <button class="media-remove w-6 h-6 rounded-sm bg-black/60 text-white" title="删除素材" @click.stop="onRemove(asset)">×</button>
         </div>
       </div>
     </div>

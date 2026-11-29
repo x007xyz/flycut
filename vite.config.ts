@@ -9,6 +9,7 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
 import IconsResolver from 'unplugin-icons/resolver';
 import Icons from 'unplugin-icons/vite';
 import vue from '@vitejs/plugin-vue';
+import tailwindcss from '@tailwindcss/vite';
 import VitePluginVueDevtools from 'vite-plugin-vue-devtools';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const fs = require('fs');
@@ -32,6 +33,7 @@ export default defineConfig({
   plugins: [
     VitePluginVueDevtools(),
     vue(),
+    tailwindcss(),
     AutoImport({
       imports: ['vue'],
       resolvers: [

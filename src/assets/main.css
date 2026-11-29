@@ -1,16 +1,123 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@plugin '@tailwindcss/forms';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --min-height-*: initial;
+  --min-height-8: 2rem;
+  --min-height-600: 600px;
+  --min-height-full: 100%;
+
+  --cursor-r-resize: row-resize;
+  --cursor-c-resize: col-resize;
+  --cursor-grab: grab;
+
+  --leading-12: 3rem;
+  --leading-16: 4rem;
+
+  --min-width-1256: 1256px;
+
+  --color-dark: #1b1c20;
+  --color-darker: #111215;
+  --color-light: #ece8df;
+  --color-lighter: #f5f2eb;
+
+  --color-gray-50: #f5f2eb;
+  --color-gray-100: #ece8df;
+  --color-gray-200: #dcd7cc;
+  --color-gray-300: #c9c4ba;
+  --color-gray-400: #b8b6be;
+  --color-gray-500: #77717a;
+  --color-gray-600: #595653;
+  --color-gray-700: #3a3a42;
+  --color-gray-800: #212227;
+  --color-gray-900: #1b1c20;
+  --color-gray-950: #111215;
+
+  --color-zinc-100: #ece8df;
+  --color-zinc-200: #dcd7cc;
+  --color-zinc-700: #212227;
+
+  --color-indigo-400: #ff735c;
+
+  --color-blue-400: #ff735c;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
 :root {
+    --radius: 0.5rem;
+    --background: #f5f2eb;
+    --foreground: #1b1c20;
+    --card: #fbfaf6;
+    --card-foreground: #1b1c20;
+    --popover: #fbfaf6;
+    --popover-foreground: #1b1c20;
+    --primary: #ff735c;
+    --primary-foreground: #111215;
+    --secondary: #ece8df;
+    --secondary-foreground: #1b1c20;
+    --muted: #ece8df;
+    --muted-foreground: #595653;
+    --accent: #e4dfd4;
+    --accent-foreground: #1b1c20;
+    --destructive: #d63c2f;
+    --border: #dcd7cc;
+    --input: #cdc7bb;
+    --ring: #ff735c;
     --ink: #111215;
     --panel: #1b1c20;
     --panel-raised: #212227;
     --dark-line: #33343b;
     --paper: #f5f2eb;
     --paper-line: #dcd7cc;
-    --muted: #b8b6be;
+    --muted-text: #b8b6be;
     --paper-muted: #595653;
-    --accent: #ff735c;
+    --brand: #ff735c;
     --heading: "Avenir Next", "Segoe UI", system-ui, sans-serif;
     --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
     --el-color-primary: #ff735c;
@@ -23,6 +130,21 @@
 }
 .dark {
     color-scheme: dark;
+    --background: #111215;
+    --foreground: #f5f2eb;
+    --card: #1b1c20;
+    --card-foreground: #f5f2eb;
+    --popover: #212227;
+    --popover-foreground: #f5f2eb;
+    --secondary: #212227;
+    --secondary-foreground: #f5f2eb;
+    --muted: #212227;
+    --muted-foreground: #b8b6be;
+    --accent: #2c2d33;
+    --accent-foreground: #f5f2eb;
+    --destructive: #ff5a4e;
+    --border: #33343b;
+    --input: #3a3b42;
     --el-color-primary-light-3: #b85a4c;
     --el-color-primary-light-5: #8f4a40;
     --el-color-primary-light-7: #653a34;
@@ -30,7 +152,7 @@
     --el-color-primary-light-9: #3c2a27;
     --el-color-primary-dark-2: #ff927e;
 }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .moveable-control-box { --moveable-color: #ff735c; }
 html, body, #vite-app {
     @apply w-full h-full bg-gray-50 text-gray-800 tracking-wide select-none overflow-hidden;
@@ -173,7 +295,7 @@ body .el-collapse-item__content{
     @apply pl-0 pr-2 pb-2 pt-2;
 }
 body .el-collapse-item__header{
-    @apply pl-2 rounded;
+    @apply pl-2 rounded-sm;
 }
 body .el-radio-group{
     @apply m-0;

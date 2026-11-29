@@ -9,6 +9,7 @@
 </template>
 
 <style scoped>
+@reference "../assets/main.css";
 .loading span{
   @apply inline-block w-2 h-full rounded opacity-70;
   animation: load 1s ease infinite;
