@@ -4,6 +4,7 @@
 @plugin '@tailwindcss/forms';
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant hover (&:hover);
 
 @theme {
   --min-height-*: initial;
