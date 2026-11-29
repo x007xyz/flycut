@@ -204,7 +204,7 @@ body .el-popover{
     --el-popover-padding: 0px;
 }
 .el-loading-mask.is-fullscreen {
-    @apply bg-gray-800 bg-opacity-80;
+    @apply bg-gray-800/80;
 }
 /* body .el-loading-spinner .el-loading-text{
     @apply text-yellow-300 text-sm mt-3;
