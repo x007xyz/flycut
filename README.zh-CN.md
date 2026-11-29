@@ -17,6 +17,7 @@
 - **字幕**：浏览器内用 Whisper（Transformers.js）识别字幕，支持 SRT 导入导出。
 - **导出**：用 [MediaBunny](https://github.com/Vanilagy/mediabunny) 导出 MP4；也可以导出剪映草稿。
 - **工程**：工程和素材存在浏览器 OPFS 中，自动保存，支持多个工程和 `.flycut` 工程包导入导出。
+- **界面**：深色和浅色主题共用一套颜色变量。界面正在迁移到 [shadcn-vue](https://www.shadcn-vue.com) + Tailwind CSS v4 + [Lucide](https://lucide.dev) 图标，顶部栏已完成，各面板暂时仍用 Element Plus。
 - **AI**：本地 MCP 服务（配对码认证）和 WebMCP，AI 可以导入素材、编辑时间轴、生成字幕和导出。
 
 ## 开发

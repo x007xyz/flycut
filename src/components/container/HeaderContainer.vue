@@ -1,82 +1,90 @@
 <template>
-  <header class="h-14 w-full flex flex-nowrap flex-row items-center justify-between border-b dark:border-b-2 dark:border-darker border-gray-200">
-    <div class="flex w-1/3 pl-2 items-center">
-      <svg
-      height="32" aria-hidden="true" viewBox="0 0 16 16" version="1.1" width="32"
-      data-view-component="true" class="github-icon mx-4 cursor-pointer" :class="store.isDark ? 'text-white' : 'text-black'" @click="openGithub"
-      >
+  <header class="h-14 w-full flex flex-nowrap flex-row items-center justify-between border-b border-border bg-background text-foreground">
+    <div class="flex w-1/3 pl-2 items-center gap-1">
+      <Button variant="ghost" size="icon" aria-label="GitHub" @click="openGithub">
+        <svg viewBox="0 0 16 16" aria-hidden="true" class="github-icon size-5">
           <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
-      </svg>
-      <div class="brand ml-2">
+        </svg>
+      </Button>
+      <div class="brand ml-2 mr-4">
         <svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true">
           <rect width="40" height="40" rx="8" fill="#111215" />
           <path fill="#ff5538" d="M8 9h25l-5 7H8zm0 9 13 5v4h-8v7H8z" />
         </svg>
         <span>Flycut</span>
       </div>
-      <ElDropdown class="ml-6 project-menu" trigger="click" @command="onProjectCommand">
-        <span class="cursor-pointer select-none text-sm flex items-center">
-          <span class="project-name max-w-48 truncate">{{ project.current?.name ?? '' }}</span>
-          <ElIcon class="ml-1"><ArrowDown /></ElIcon>
-        </span>
-        <template #dropdown>
-          <ElDropdownMenu>
-            <ElDropdownItem command="rename">重命名</ElDropdownItem>
-            <ElDropdownItem command="create">新建工程</ElDropdownItem>
-            <ElDropdownItem command="import">导入工程（.flycut）</ElDropdownItem>
-            <ElDropdownItem command="export">导出工程（.flycut）</ElDropdownItem>
-            <ElDropdownItem command="jianying">导出剪映草稿</ElDropdownItem>
-            <ElDropdownItem command="remove">删除当前工程</ElDropdownItem>
-            <ElDropdownItem
-              v-for="(item, index) in otherProjects"
-              :key="item.id"
-              :command="`open:${item.id}`"
-              :divided="index === 0"
-            >
-              打开：{{ item.name }}
-            </ElDropdownItem>
-          </ElDropdownMenu>
-        </template>
-      </ElDropdown>
-      <ElDropdown class="ml-6 canvas-ratio" trigger="click" @command="onCanvasRatio">
-        <span class="cursor-pointer select-none text-sm flex items-center">
-          画布 {{ playerState.canvasRatio }}
-          <ElIcon class="ml-1"><ArrowDown /></ElIcon>
-        </span>
-        <template #dropdown>
-          <ElDropdownMenu>
-            <ElDropdownItem v-for="(item, ratio) in canvasRatios" :key="ratio" :command="ratio">
+      <DropdownMenu>
+        <DropdownMenuTrigger as-child>
+          <Button variant="ghost" size="sm" class="project-menu">
+            <span class="project-name max-w-48 truncate">{{ project.current?.name ?? '' }}</span>
+            <ChevronDown class="opacity-60" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" class="w-56">
+          <DropdownMenuItem @select="onProjectCommand('rename')"><Pencil />重命名</DropdownMenuItem>
+          <DropdownMenuItem @select="onProjectCommand('create')"><FilePlus2 />新建工程</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem @select="onProjectCommand('import')"><FolderOpen />导入工程（.flycut）</DropdownMenuItem>
+          <DropdownMenuItem @select="onProjectCommand('export')"><Package />导出工程（.flycut）</DropdownMenuItem>
+          <DropdownMenuItem @select="onProjectCommand('jianying')"><Clapperboard />导出剪映草稿</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" @select="onProjectCommand('remove')"><Trash2 />删除当前工程</DropdownMenuItem>
+          <template v-if="otherProjects.length">
+            <DropdownMenuSeparator />
+            <DropdownMenuItem v-for="item in otherProjects" :key="item.id" @select="onProjectCommand(`open:${item.id}`)">
+              <FolderClosed />打开：{{ item.name }}
+            </DropdownMenuItem>
+          </template>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger as-child>
+          <Button variant="ghost" size="sm" class="canvas-ratio">
+            <RectangleHorizontal v-if="isLandscape" class="opacity-70" />
+            <RectangleVertical v-else class="opacity-70" />
+            画布 {{ playerState.canvasRatio }}
+            <ChevronDown class="opacity-60" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" class="w-40">
+          <DropdownMenuRadioGroup :model-value="playerState.canvasRatio" @update:model-value="onCanvasRatio">
+            <DropdownMenuRadioItem v-for="(item, ratio) in canvasRatios" :key="ratio" :value="ratio">
               {{ item.label }}
-            </ElDropdownItem>
-          </ElDropdownMenu>
-        </template>
-      </ElDropdown>
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
-    <div class="flex w-1/3 flex-row-reverse pr-10 items-center">
-      <ElButton color="#ff735c" size="default" :disabled="exporting" @click="onGenerate">
-        <ElIcon :size="size" class="mr-1">
-          <Download />
-        </ElIcon>
+    <div class="flex w-1/3 flex-row-reverse pr-6 items-center gap-4">
+      <Button size="sm" :disabled="exporting" @click="onGenerate">
+        <LoaderCircle v-if="exporting" class="animate-spin" />
+        <Download v-else />
         合成视频
-      </ElButton>
+      </Button>
       <AiConnect />
-      <el-switch
-        class="mr-10"
-        size="large"
-        :active-icon="Moon"
-        :inactive-icon="Sunny"
-        :inline-prompt="inner"
-        v-model="store.isDark"
-        :style="switchClass"
-      /> 
-</div>
+      <label class="flex items-center gap-2 text-muted-foreground">
+        <Sun class="size-4" aria-hidden="true" />
+        <Switch v-model="store.isDark" class="theme-switch" aria-label="深色模式" />
+        <Moon class="size-4" aria-hidden="true" />
+      </label>
+    </div>
   </header>
 </template>
 
 <script setup lang="ts">
   /* eslint-disable camelcase */
   import { ref, computed, toRaw } from 'vue';
-  import { ArrowDown, Download, Sunny, Moon } from '@element-plus/icons-vue';
+  import {
+    ChevronDown, Clapperboard, Download, FilePlus2, FolderClosed, FolderOpen, LoaderCircle, Moon, Package, Pencil,
+    RectangleHorizontal, RectangleVertical, Sun, Trash2
+  } from 'lucide-vue-next';
+  import type { AcceptableValue } from 'reka-ui';
+  import { Button } from '@/components/ui/button';
+  import { Switch } from '@/components/ui/switch';
+  import {
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+    DropdownMenuSeparator, DropdownMenuTrigger
+  } from '@/components/ui/dropdown-menu';
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
   import { usePlayerState } from '@/stores/playerState';
@@ -102,8 +110,13 @@
   const resources = useResourceState();
   const otherProjects = computed(() => project.projects.filter(({ id }) => id !== project.current?.id));
 
-  function onCanvasRatio(ratio: string) {
-    if (isCanvasRatio(ratio)) playerState.setCanvasRatio(ratio);
+  const isLandscape = computed(() => {
+    const { width, height } = canvasRatios[playerState.canvasRatio];
+    return width > height;
+  });
+
+  function onCanvasRatio(ratio: AcceptableValue) {
+    if (typeof ratio === 'string' && isCanvasRatio(ratio)) playerState.setCanvasRatio(ratio);
   }
 
   function download(blob: Blob, name: string) {
@@ -187,13 +200,7 @@
   }
 
   const store = usePageState();
-  const size = ref(14);
-  const inner = ref(true);
   const exporting = ref(false);
-  const switchClass = computed(() => ({
-    '--el-switch-border-color': store.isDark ? '#4B5563' : '#D1D5DB',
-    '--el-color-white': store.isDark ? '#F3F4F6' : '#374151'
-  }));
 
   async function chooseDestination() {
     try {

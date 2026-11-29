@@ -157,6 +157,7 @@
 </script>
 
 <style scoped>
+@reference "../../../assets/main.css";
   .formItem {
     @apply w-full leading-8 flex flex-row grow-0 shrink-0 mb-2 justify-start items-start;
   }

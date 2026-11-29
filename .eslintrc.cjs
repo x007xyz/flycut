@@ -38,6 +38,17 @@ module.exports = {
     'auto-imports.d.ts',
     'components.d.ts'
   ],
+  overrides: [
+    {
+      // shadcn-vue components use Vue 3.3+ macros the installed eslint-plugin-vue does not understand.
+      files: ['src/components/ui/**/*.vue'],
+      globals: { defineOptions: 'readonly' },
+      rules: {
+        'vue/no-undef-properties': 'off',
+        'vue/no-duplicate-attr-inheritance': 'off'
+      }
+    }
+  ],
   rules: {
     'linebreak-style': ['error', 'unix'], // 缩进风格
     'no-constant-condition': 'error', // 允许条件中的常量表达式。 if(true) 无意义

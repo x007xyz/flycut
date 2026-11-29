@@ -17,6 +17,7 @@ Website: [flycut.co](https://flycut.co)
 - **Subtitles**: in-browser Whisper speech recognition (Transformers.js), SRT import and export.
 - **Export**: MP4 export with [MediaBunny](https://github.com/Vanilagy/mediabunny), and JianYing (剪映) draft export.
 - **Projects**: projects and media are stored in the browser's OPFS and saved automatically. Multiple projects, `.flycut` package import and export.
+- **Interface**: dark and light themes from one set of color variables. The UI is moving to [shadcn-vue](https://www.shadcn-vue.com) + Tailwind CSS v4 + [Lucide](https://lucide.dev) icons; the header is done, the panels still use Element Plus.
 - **AI**: a local MCP server (with a pairing code) and WebMCP, so an AI can import media, edit the timeline, generate subtitles and export.
 
 ## Development

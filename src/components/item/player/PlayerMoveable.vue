@@ -266,6 +266,7 @@
 </script>
 
 <style>
+@reference "../../../assets/main.css";
   body .cc-move .moveable-control{
     @apply border w-3 h-3 bg-gray-50 -ml-1.5 -mt-1.5;
     border-color: #ff735c;

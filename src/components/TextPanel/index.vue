@@ -1,6 +1,6 @@
 <template>
   <div class="p-4 flex-1 overflow-hidden flex flex-col">
-    <div class="bg-zinc-200 h-10 flex items-center justify-center rounded text-sm text-gray-900 cursor-pointer" @click="addTrackItem({ fill: '#fff' })">
+    <div class="bg-zinc-200 h-10 flex items-center justify-center rounded-sm text-sm text-gray-900 cursor-pointer" @click="addTrackItem({ fill: '#fff' })">
       <i class="iconfont icon-tianjia_line mr-2" />
       添加文字
     </div>
