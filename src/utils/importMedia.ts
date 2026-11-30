@@ -10,6 +10,7 @@ import { peaksOf } from '@/timeline/mediaProvider';
 import { assetStore, assetUrl, type AssetKind, type AssetRecord } from '@/storage/assets';
 import { audioDecoder, imageDecoder, videoDecoder } from '@/utils/webcodecs';
 import { largeFileBytes, prepareMedia } from '@/utils/preprocessMedia';
+import { t } from '@/lib/i18n';
 
 export type MediaKind = AssetKind;
 
@@ -80,7 +81,7 @@ async function importAsset(file: File, kind: MediaKind, task: PendingAsset): Pro
     const item = resources.pending.find(({ key }) => key === task.key);
     if (item) item.stage = text;
   };
-  stage('读取文件');
+  stage(t('读取文件'));
   const sourceHash = await getMD5(await file.arrayBuffer());
   // 压缩转码过的素材以处理后内容的哈希为 id（工程包按它校验），原文件哈希记在 sourceHash 里，再次导入同一文件时直接复用
   let existing = await assetStore.meta(sourceHash) ?? (await assetStore.list()).find(record => record.sourceHash === sourceHash) ?? null;
@@ -90,8 +91,8 @@ async function importAsset(file: File, kind: MediaKind, task: PendingAsset): Pro
   }
   let id = sourceHash;
   try {
-    stage('压缩转码');
-    const prepared = await prepareMedia(file, kind, progress => stage(`压缩转码 ${Math.round(progress * 100)}%`));
+    stage(t('压缩转码'));
+    const prepared = await prepareMedia(file, kind, progress => stage(`${t('压缩转码')} ${Math.round(progress * 100)}%`));
     if (prepared !== file) {
       id = await getMD5(await prepared.arrayBuffer());
       existing = await assetStore.meta(id);
@@ -101,19 +102,19 @@ async function importAsset(file: File, kind: MediaKind, task: PendingAsset): Pro
       }
     }
     const format = prepared.type || (kind === 'video' ? 'video/mp4' : '');
-    stage('保存到本地');
+    stage(t('保存到本地'));
     await assetStore.putData(id, prepared);
-    stage('解析素材');
+    stage(t('解析素材'));
     const { meta, poster } = await describe(id, kind, format);
     const record: AssetRecord = {
       id, kind, name: prepared.name, format, size: prepared.size, createdAt: Date.now(), ...meta,
       ...(prepared === file ? {} : { sourceHash, originalSize: file.size })
     };
-    stage('生成封面');
+    stage(t('生成封面'));
     const image = await poster().catch(() => null);
     if (image) await assetStore.writeCache(id, 'poster.jpg', image);
     if (kind !== 'image') {
-      stage('生成波形');
+      stage(t('生成波形'));
       await peaksOf(id, kind).catch(error => console.warn(error));
     }
     await assetStore.putMeta(record);
@@ -122,7 +123,7 @@ async function importAsset(file: File, kind: MediaKind, task: PendingAsset): Pro
   } catch (error) {
     console.error(error);
     if (!existing) await assetStore.remove(id).catch(() => {});
-    message.error(`${failures[kind]}：${file.name}`);
+    message.error(t('{reason}：{name}', { reason: t(failures[kind]), name: file.name }));
     return null;
   }
 }
@@ -160,15 +161,15 @@ export async function importMedia(files: Iterable<File>) {
   const list = Array.from(files);
   const supported = list.flatMap(file => {
     const kind = mediaKind(file);
-    return kind ? [{ file, kind, task: { key: ++pendingKey, name: file.name, kind, stage: '等待处理' }}] : [];
+    return kind ? [{ file, kind, task: { key: ++pendingKey, name: file.name, kind, stage: t('等待处理') }}] : [];
   });
   const skipped = list.filter(file => !mediaKind(file)).map(file => file.name);
   const large = supported.filter(({ file }) => file.size > largeFileBytes).map(({ file }) => file.name);
   if (large.length) {
-    message.warning(`${large.join('、')} 超过 2 GB：导入时不会压缩，处理和导出会占用大量内存；工程包和剪映草稿不支持超过 4 GB`, { duration: 8000 });
+    message.warning(t('{files} 超过 2 GB：导入时不会压缩，处理和导出会占用大量内存；工程包和剪映草稿不支持超过 4 GB', { files: large.join('、') }), { duration: 8000 });
   }
-  if (!supported.length) message.warning('请导入视频、图片或音频文件');
-  else if (skipped.length) message.warning(`已跳过不支持的文件：${skipped.join('、')}`);
+  if (!supported.length) message.warning(t('请导入视频、图片或音频文件'));
+  else if (skipped.length) message.warning(t('已跳过不支持的文件：{files}', { files: skipped.join('、') }));
   resources.pending.push(...supported.map(({ task }) => task));
   const records: AssetRecord[] = [];
   // 依次处理，保持选择顺序

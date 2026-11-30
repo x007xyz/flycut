@@ -3,6 +3,7 @@ import { getMD5 } from '@/class/Base';
 import { assetStore, type AssetRecord } from './assets';
 import { projectStore, type ProjectMeta } from './projects';
 import { validateDraft } from '@/utils/editorDraft';
+import { t } from '@/lib/i18n';
 
 const manifestName = 'flycut.json';
 const assetMeta = /^assets\/([a-f0-9]{64})\/meta\.json$/;
@@ -57,7 +58,7 @@ export async function unpackProject(file: Blob): Promise<{ meta: ProjectMeta, as
     }
   }
 
-  const created = await projectStore.create(typeof manifest.name === 'string' ? manifest.name : '导入的工程');
+  const created = await projectStore.create(typeof manifest.name === 'string' ? manifest.name : t('导入的工程'));
   const meta = await projectStore.save(created, json, assets.map(({ id }) => id));
   return { meta, assets };
 }

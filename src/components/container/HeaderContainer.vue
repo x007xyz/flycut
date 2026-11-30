@@ -21,18 +21,18 @@
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" class="w-56">
-          <DropdownMenuItem @select="onProjectCommand('rename')"><Pencil />重命名</DropdownMenuItem>
-          <DropdownMenuItem @select="onProjectCommand('create')"><FilePlus2 />新建工程</DropdownMenuItem>
+          <DropdownMenuItem @select="onProjectCommand('rename')"><Pencil />{{ t('重命名') }}</DropdownMenuItem>
+          <DropdownMenuItem @select="onProjectCommand('create')"><FilePlus2 />{{ t('新建工程') }}</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem @select="onProjectCommand('import')"><FolderOpen />导入工程（.flycut）</DropdownMenuItem>
-          <DropdownMenuItem @select="onProjectCommand('export')"><Package />导出工程（.flycut）</DropdownMenuItem>
-          <DropdownMenuItem @select="onProjectCommand('jianying')"><Clapperboard />导出剪映草稿</DropdownMenuItem>
+          <DropdownMenuItem @select="onProjectCommand('import')"><FolderOpen />{{ t('导入工程（.flycut）') }}</DropdownMenuItem>
+          <DropdownMenuItem @select="onProjectCommand('export')"><Package />{{ t('导出工程（.flycut）') }}</DropdownMenuItem>
+          <DropdownMenuItem @select="onProjectCommand('jianying')"><Clapperboard />{{ t('导出剪映草稿') }}</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" @select="onProjectCommand('remove')"><Trash2 />删除当前工程</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" @select="onProjectCommand('remove')"><Trash2 />{{ t('删除当前工程') }}</DropdownMenuItem>
           <template v-if="otherProjects.length">
             <DropdownMenuSeparator />
             <DropdownMenuItem v-for="item in otherProjects" :key="item.id" @select="onProjectCommand(`open:${item.id}`)">
-              <FolderClosed />打开：{{ item.name }}
+              <FolderClosed />{{ t('打开：{name}', { name: item.name }) }}
             </DropdownMenuItem>
           </template>
         </DropdownMenuContent>
@@ -42,14 +42,14 @@
           <Button variant="ghost" size="sm" class="canvas-ratio">
             <RectangleHorizontal v-if="isLandscape" class="opacity-70" />
             <RectangleVertical v-else class="opacity-70" />
-            画布 {{ playerState.canvasRatio }}
+            {{ t('画布') }} {{ playerState.canvasRatio }}
             <ChevronDown class="opacity-60" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" class="w-40">
           <DropdownMenuRadioGroup :model-value="playerState.canvasRatio" @update:model-value="onCanvasRatio">
             <DropdownMenuRadioItem v-for="(item, ratio) in canvasRatios" :key="ratio" :value="ratio">
-              {{ item.label }}
+              {{ t(item.label) }}
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
@@ -59,12 +59,15 @@
       <Button size="sm" :disabled="exporting" @click="onGenerate">
         <LoaderCircle v-if="exporting" class="animate-spin" />
         <Download v-else />
-        合成视频
+        {{ t('合成视频') }}
       </Button>
       <AiConnect />
+      <Button variant="ghost" size="sm" class="locale-switch" :aria-label="t('界面语言')" @click="locale = locale === 'en' ? 'zh-CN' : 'en'">
+        <Languages />{{ locale === 'en' ? '中文' : 'EN' }}
+      </Button>
       <label class="flex items-center gap-2 text-muted-foreground">
         <Sun class="size-4" aria-hidden="true" />
-        <Switch v-model="store.isDark" class="theme-switch" aria-label="深色模式" />
+        <Switch v-model="store.isDark" class="theme-switch" :aria-label="t('深色模式')" />
         <Moon class="size-4" aria-hidden="true" />
       </label>
     </div>
@@ -72,10 +75,11 @@
 </template>
 
 <script setup lang="ts">
+  import { locale, t } from '@/lib/i18n';
   /* eslint-disable camelcase */
   import { ref, computed, toRaw } from 'vue';
   import {
-    ChevronDown, Clapperboard, Download, FilePlus2, FolderClosed, FolderOpen, LoaderCircle, Moon, Package, Pencil,
+    ChevronDown, Clapperboard, Download, FilePlus2, FolderClosed, FolderOpen, Languages, LoaderCircle, Moon, Package, Pencil,
     RectangleHorizontal, RectangleVertical, Sun, Trash2
   } from '@lucide/vue';
   import type { AcceptableValue } from 'reka-ui';
@@ -128,7 +132,7 @@
   async function exportProject() {
     const lines = captureTimeline(trackState.trackList);
     const json = encodeDraft(lines, trackState.trackScale, playerState.playStartFrame, playerState.canvasRatio);
-    const name = project.current?.name ?? '工程';
+    const name = project.current?.name ?? t('工程');
     const { packProject } = await import('@/storage/projectPackage');
     download(await packProject(name, json, assetIdsOf(lines)), `${name}.flycut`);
   }
@@ -136,16 +140,16 @@
   const jianyingRootKey = 'flycut.jianyingRoot';
 
   async function exportJianying() {
-    const value = await promptDialog('导出剪映草稿', {
-      message: '填写剪映的草稿位置（剪映“全局设置 → 草稿位置”），解压到这个目录后素材会自动链接。留空则导入剪映后需要手动重新链接素材。',
+    const value = await promptDialog(t('导出剪映草稿'), {
+      message: t('填写剪映的草稿位置（剪映“全局设置 → 草稿位置”），解压到这个目录后素材会自动链接。留空则导入剪映后需要手动重新链接素材。'),
       inputValue: localStorage.getItem(jianyingRootKey) ?? '',
-      inputPlaceholder: 'C:/Users/用户名/AppData/Local/JianyingPro/User Data/Projects/com.lveditor.draft',
-      confirmText: '导出'
+      inputPlaceholder: t('C:/Users/用户名/AppData/Local/JianyingPro/User Data/Projects/com.lveditor.draft'),
+      confirmText: t('导出')
     });
     if (value === null) return;
     const draftRoot = value.trim();
     localStorage.setItem(jianyingRootKey, draftRoot);
-    const name = project.current?.name ?? '工程';
+    const name = project.current?.name ?? t('工程');
     const lines = toRaw(trackState.trackList).map(line => ({ list: toRaw(line.list).map(track => toRaw(track)) }));
     const { buildJianyingDraft, safeName } = await import('@/jianying');
     const { blob, skipped, animated } = await buildJianyingDraft(lines, {
@@ -156,9 +160,9 @@
     });
     download(blob, `${safeName(name)}.zip`);
     if (skipped.length) {
-      alertDialog(`剪映没有以下动画的对应效果，草稿中已省略，请在剪映中手动添加：${skipped.join('、')}。其余动画已换成剪映内置的相近动画，缓动曲线不会保留。`, '部分动画未导出');
+      alertDialog(t('剪映没有以下动画的对应效果，草稿中已省略，请在剪映中手动添加：{list}。其余动画已换成剪映内置的相近动画，缓动曲线不会保留。', { list: skipped.join('、') }), t('部分动画未导出'));
     } else if (animated) {
-      message.info('动画已换成剪映内置的相近动画，缓动曲线不会保留');
+      message.info(t('动画已换成剪映内置的相近动画，缓动曲线不会保留'));
     }
   }
 
@@ -179,19 +183,19 @@
   async function onProjectCommand(command: string) {
     try {
       if (command === 'rename') {
-        const name = await prompt('重命名工程', project.current?.name ?? '');
+        const name = await prompt(t('重命名工程'), project.current?.name ?? '');
         if (name) await project.rename(name);
       } else if (command === 'create') await project.create();
       else if (command === 'import') await importProject();
       else if (command === 'export') await exportProject();
       else if (command === 'jianying') await exportJianying();
       else if (command === 'remove') {
-        if (await confirmDialog(`删除工程“${project.current?.name}”？素材会保留在素材库中。`, '删除工程', { confirmText: '删除' })) await project.removeCurrent();
+        if (await confirmDialog(t('删除工程“{name}”？素材会保留在素材库中。', { name: project.current?.name ?? '' }), t('删除工程'), { confirmText: t('删除') })) await project.removeCurrent();
       } else if (command.startsWith('open:')) await project.switchTo(command.slice(5));
     } catch (error) {
       if (error === 'cancel' || error === 'close') return;
       console.error(error);
-      message.error('工程操作失败');
+      message.error(t('工程操作失败'));
     }
   }
 
@@ -200,7 +204,7 @@
 
   async function chooseDestination() {
     // The save picker needs a fresh user gesture after rendering.
-    if (!await confirmDialog('视频已合成，是否保存 MP4？', '合成完成', { confirmText: '保存 MP4', dismissible: false })) return undefined;
+    if (!await confirmDialog(t('视频已合成，是否保存 MP4？'), t('合成完成'), { confirmText: t('保存 MP4'), dismissible: false })) return undefined;
     try {
       return await createFileWriter();
     } catch (error) {
@@ -213,19 +217,19 @@
 
   async function generateVideo() {
     if (!trackState.frameCount) {
-      message.warning('请先添加素材');
+      message.warning(t('请先添加素材'));
       return;
     }
     if (typeof window.showSaveFilePicker !== 'function') {
-      message.error('当前浏览器不支持保存视频，请使用 Chrome 或 Edge');
+      message.error(t('当前浏览器不支持保存视频，请使用 Chrome 或 Edge'));
       return;
     }
 
     const controller = new AbortController();
-    const loading = showLoading('正在合成视频', { onCancel: () => controller.abort() });
+    const loading = showLoading(t('正在合成视频'), { onCancel: () => controller.abort() });
     try {
       if (!await isExportSupported({ width: playerState.playerWidth, height: playerState.playerHeight })) {
-        message.error('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试');
+        message.error(t('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试'));
         return;
       }
 
@@ -238,14 +242,14 @@
         loading.close();
         return chooseDestination();
       });
-      if (saved) message.success('合成视频成功');
+      if (saved) message.success(t('合成视频成功'));
     } catch (error) {
       if (controller.signal.aborted) {
-        message.info('已取消合成');
+        message.info(t('已取消合成'));
         return;
       }
       console.error(error);
-      message.error('导出视频失败，请重试');
+      message.error(t('导出视频失败，请重试'));
     } finally {
       loading.close();
     }

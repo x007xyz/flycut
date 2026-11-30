@@ -11,6 +11,7 @@ import { assetStore } from '@/storage/assets';
 import { jianyingAnimations } from './animations';
 import contentTemplate from './draftContent.json';
 import metaTemplate from './draftMeta.json';
+import { t } from '@/lib/i18n';
 
 // 剪映草稿结构参考 pyJianYingDraft（Apache-2.0）的模板，剪映 5.9 及新版均可读取明文草稿
 
@@ -157,7 +158,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     const known = media.get(track.source.id);
     if (known) return known;
     const file = await assetStore.file(track.source.id);
-    if (!file) throw new Error(`素材 ${track.source.name} 不存在`);
+    if (!file) throw new Error(t('素材 {name} 不存在', { name: track.source.name }));
     const fileName = `${track.source.id.slice(0, 8)}_${safeName(track.source.name)}`;
     files[`${folder}/materials/${fileName}`] = [new Uint8Array(await file.arrayBuffer()), { level: 0 }];
     const path = root ? `${root}/${folder}/materials/${fileName}` : `materials/${fileName}`;

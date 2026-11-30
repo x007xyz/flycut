@@ -8,6 +8,7 @@ import { audioClips, mixAudio } from '@/utils/renderTimeline';
 import { fontOf, textPadding } from '@/render/text';
 import type { AsrChunk, AsrDevice, AsrMessage, AsrRequest } from './asrWorker';
 import type { SubtitleSegment } from './srt';
+import { t } from '@/lib/i18n';
 
 export const asrModels = [
   { id: 'onnx-community/whisper-tiny', label: 'Whisper Tiny（约 75MB，最快）' },
@@ -96,7 +97,7 @@ function recognize(request: AsrRequest, onProgress?: TranscribeOptions['onProgre
 export async function transcribeTimeline({ model = asrModels[0].id, language = defaultAsrLanguage(), onProgress }: TranscribeOptions = {}) {
   onProgress?.('audio', 0);
   const audio = await timelineSpeech();
-  if (!audio) throw new Error('时间轴上没有可识别的音频');
+  if (!audio) throw new Error(t('时间轴上没有可识别的音频'));
   const duration = audio.length / asrRate;
   const device = await preferredDevice();
   let chunks: AsrChunk[];

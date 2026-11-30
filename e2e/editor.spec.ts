@@ -622,6 +622,17 @@ test('encoding recovers after confirm and save-picker cancellation', async({ pag
   await renderAndCancel('取消', 1);
 });
 
+test('the interface language can be switched to English and is remembered', async({ page }) => {
+  await page.locator('.locale-switch').click();
+  await expect(page.getByRole('button', { name: 'Export video' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Export video' })).toBeVisible();
+  await expect(page.locator('.tabsToggle').getByText('Media', { exact: true })).toBeVisible();
+  await page.locator('.locale-switch').click();
+  await expect(page.getByRole('button', { name: '合成视频' })).toBeVisible();
+});
+
 test('export shows progress and can be cancelled while rendering', async({ page }) => {
   await addMedia(page);
   await expectImported(page);

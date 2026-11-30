@@ -2,9 +2,9 @@
   <div class="p-4 flex-1 overflow-hidden flex flex-col">
     <div class="bg-zinc-200 h-10 flex items-center justify-center rounded-sm text-sm text-gray-900 cursor-pointer" @click="onUpload">
       <i class="iconfont icon-shangchuan_line mr-2" />
-      导入资源
+      {{ t('导入资源') }}
     </div>
-    <p class="mt-3 text-xs text-gray-500 select-none">支持视频、图片和音频，导入时会自动压缩并转成 MP4、WebP、M4A 等格式。导入后在列表中点 + 、双击或拖到时间轴使用</p>
+    <p class="mt-3 text-xs text-gray-500 select-none">{{ t('支持视频、图片和音频，导入时会自动压缩并转成 MP4、WebP、M4A 等格式。导入后在列表中点 + 、双击或拖到时间轴使用') }}</p>
     <div class="mt-3 flex-1 overflow-y-auto grid grid-cols-2 gap-2 content-start">
       <div
         v-for="item in resources.pending"
@@ -35,19 +35,20 @@
         <span v-if="asset.duration" class="absolute right-1 top-14 text-xs px-1 rounded-sm bg-black/60 text-white">{{ formatDuration(asset.duration) }}</span>
         <div class="px-2 py-1 text-xs truncate">{{ asset.name }}</div>
         <div class="absolute top-1 right-1 hidden group-hover:flex gap-1">
-          <button class="media-add w-6 h-6 rounded-sm bg-black/60 text-white" title="添加到时间轴" @click.stop="insertAsset(asset)">+</button>
-          <button class="media-remove w-6 h-6 rounded-sm bg-black/60 text-white" title="删除素材" @click.stop="onRemove(asset)">×</button>
+          <button class="media-add w-6 h-6 rounded-sm bg-black/60 text-white" :title="t('添加到时间轴')" @click.stop="insertAsset(asset)">+</button>
+          <button class="media-remove w-6 h-6 rounded-sm bg-black/60 text-white" :title="t('删除素材')" @click.stop="onRemove(asset)">×</button>
         </div>
       </div>
     </div>
     <div class="pt-3 flex items-center justify-between text-xs text-gray-500">
-      <span class="storage-usage">已用 {{ formatSize(resources.usage.usage) }}</span>
-      <span class="cursor-pointer hover:text-gray-300" @click="onCleanup">清理未使用素材</span>
+      <span class="storage-usage">{{ t('已用 {size}', { size: formatSize(resources.usage.usage) }) }}</span>
+      <span class="cursor-pointer hover:text-gray-300" @click="onCleanup">{{ t('清理未使用素材') }}</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { t } from '@/lib/i18n';
   import { confirmDialog, message } from '@/lib/feedback';
   import { LoaderCircle } from '@lucide/vue';
   import { selectFile } from '@/utils/file';
@@ -99,27 +100,27 @@
   }
 
   function confirm(text: string) {
-    return confirmDialog(text, '提示', { confirmText: '删除' });
+    return confirmDialog(text, t('提示'), { confirmText: t('删除') });
   }
 
   async function onRemove(asset: AssetRecord) {
     if ((await usedAssets()).has(asset.id)) {
-      message.warning('素材正在被工程使用，无法删除');
+      message.warning(t('素材正在被工程使用，无法删除'));
       return;
     }
-    if (await confirm(`删除素材“${asset.name}”？`)) await resources.remove([asset.id]);
+    if (await confirm(t('删除素材“{name}”？', { name: asset.name }))) await resources.remove([asset.id]);
   }
 
   async function onCleanup() {
     const used = await usedAssets();
     const unused = resources.assets.filter(({ id }) => !used.has(id)).map(({ id }) => id);
     if (!unused.length) {
-      message.info('没有未使用的素材');
+      message.info(t('没有未使用的素材'));
       return;
     }
-    if (await confirm(`删除 ${unused.length} 个没有被任何工程使用的素材？`)) {
+    if (await confirm(t('删除 {count} 个没有被任何工程使用的素材？', { count: unused.length }))) {
       await resources.remove(unused);
-      message.success('已清理未使用素材');
+      message.success(t('已清理未使用素材'));
     }
   }
 </script>

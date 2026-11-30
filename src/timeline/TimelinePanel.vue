@@ -5,7 +5,7 @@
       class="flex justify-center items-center h-24 m-auto w-2/3 dark:bg-gray-500 bg-gray-200 rounded-md text-sm border-dashed border-2 dark:border-gray-500 border-gray-200"
     >
       <VideoIcon class="text-xl mr-4" />
-      从资源列表把视频、图片或音频拖到这里，开始编辑你的大作吧~
+      {{ t('从资源列表把视频、图片或音频拖到这里，开始编辑你的大作吧~') }}
     </div>
     <TimelineEditor
       v-else
@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+  import { t } from '@/lib/i18n';
   import { TimelineEditor } from '@flycut/timeline-kit/vue';
   import type { BeforeCommandHook, NativeTimelineEditor, TimelineCommand, TimelineEditorSnapshot } from '@flycut/timeline-kit';
   import VideoIcon from '@/components/icons/VideoIcon.vue';
@@ -113,7 +114,7 @@
     event.stopPropagation();
     const record = assetId && resources.assets.find(({ id }) => id === assetId);
     if (record) await insertAsset(record);
-    else if (!assetId) message.warning('请先在左侧“资源”中导入文件，再把资源拖到时间轴');
+    else if (!assetId) message.warning(t('请先在左侧“资源”中导入文件，再把资源拖到时间轴'));
   }
 </script>
 

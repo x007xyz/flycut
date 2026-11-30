@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+
 /**
  * 比较文件大小，第一个参数为文件大小，为纯数字，第二个参数为目标大小，是一个数字+单位的字符串，如'1MB'
  * @param size
@@ -48,7 +50,7 @@ export const selectFile = (options: FileUploadOptions): Promise<File[]> => {
           resolve(files);
         } else {
           // message.warning(`上传文件大小不能大于${options.max}`);
-          reject(new Error(`上传文件大小不能大于${options.max}`));
+          reject(new Error(t('上传文件大小不能大于 {max}', { max: String(options.max) })));
         }
       } else {
         reject(new Error('No files selected'));
