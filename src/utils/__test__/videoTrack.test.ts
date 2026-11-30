@@ -89,6 +89,24 @@ describe('clip speed', () => {
     expect(tail.sourceTime(90)).toBe(track.sourceTime(90));
   });
 
+  it('splits without a source gap when the clip length was rounded', () => {
+    // 210 帧素材 4 倍速是 52.5 帧，时间轴上取整为 53 帧
+    const { track } = speedClip(4);
+    const tail = track.split(60);
+    expect(track.frameCount - track.offsetR).toBe(tail.offsetL);
+    expect(tail).toMatchObject({ offsetL: 150, offsetR: 0 });
+  });
+
+  it('keeps the untouched trim when a rounded clip is trimmed on one side', () => {
+    const { store, track } = speedClip(4);
+    const doc = toDocument(store.trackList);
+    const [clip] = doc.tracks[0].clips;
+    clip.startMs += 500;
+    if (clip.trim) clip.trim.startMs += 500;
+    applyDocument(store.trackList, doc);
+    expect(track).toMatchObject({ offsetL: 90, offsetR: 0 });
+  });
+
   it('keeps source trims through the timeline document when moved or trimmed', () => {
     const { store, track } = speedClip(3);
     const original = { offsetL: track.offsetL, offsetR: track.offsetR };
