@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { gainAt, gainEnvelope, scheduleGain } from './audioGain';
 
 describe('audio gain envelope', () => {
@@ -29,5 +29,31 @@ describe('audio gain envelope', () => {
     // 混音窗口 5s–10s，片段淡出从 8s 开始
     scheduleGain(param, envelope, 5, 10, 5);
     expect(calls).toEqual([['set', 1, 0], ['ramp', 1, 3], ['ramp', 0, 5]]);
+  });
+});
+
+describe('preview element gain', () => {
+  it('connects the element while playing and disconnects it on release', async() => {
+    const node = () => ({ connect: vi.fn((next: unknown) => next), disconnect: vi.fn(), gain: { value: 1 }});
+    const source = node();
+    const gain = node();
+    class FakeContext {
+      state = 'running';
+      destination = {};
+      createMediaElementSource = vi.fn(() => source);
+      createGain = vi.fn(() => gain);
+    }
+    vi.stubGlobal('AudioContext', FakeContext);
+    const { setElementGain, releaseElementGain } = await import('./audioGain');
+    const element = {} as HTMLMediaElement;
+    setElementGain(element, 1.5);
+    setElementGain(element, 0.5);
+    expect(source.connect).toHaveBeenCalledTimes(1);
+    expect(gain.gain.value).toBe(0.5);
+    releaseElementGain(element);
+    expect(source.disconnect).toHaveBeenCalledTimes(1);
+    setElementGain(element, 1);
+    expect(source.connect).toHaveBeenCalledTimes(2);
+    Reflect.deleteProperty(window, 'AudioContext');
   });
 });

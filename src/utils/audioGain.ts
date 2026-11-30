@@ -46,18 +46,30 @@ export function scheduleGain(param: AudioParam, envelope: GainEnvelope, from: nu
 }
 
 let context: AudioContext | undefined;
-const elementGains = new WeakMap<HTMLMediaElement, GainNode>();
+interface ElementRoute { source: MediaElementAudioSourceNode, gain: GainNode, connected: boolean }
+const elementRoutes = new WeakMap<HTMLMediaElement, ElementRoute>();
 
 /** 预览播放时设置媒体元素的增益，通过 Web Audio 支持超过 100% 的音量 */
 export function setElementGain(element: HTMLMediaElement, gain: number) {
-  let node = elementGains.get(element);
-  if (!node) {
-    context ??= new AudioContext();
-    node = context.createGain();
-    context.createMediaElementSource(element).connect(node)
-      .connect(context.destination);
-    elementGains.set(element, node);
+  context ??= new AudioContext();
+  let route = elementRoutes.get(element);
+  if (!route) {
+    route = { source: context.createMediaElementSource(element), gain: context.createGain(), connected: false };
+    elementRoutes.set(element, route);
   }
-  if (context?.state === 'suspended') context.resume().catch(() => {});
-  node.gain.value = gain;
+  if (!route.connected) {
+    route.source.connect(route.gain).connect(context.destination);
+    route.connected = true;
+  }
+  if (context.state === 'suspended') context.resume().catch(() => {});
+  route.gain.gain.value = gain;
+}
+
+/** 暂停时断开：撤销会丢弃旧片段的媒体元素，仍连在音频图上的节点不会被回收 */
+export function releaseElementGain(element: HTMLMediaElement | null) {
+  const route = element && elementRoutes.get(element);
+  if (!route?.connected) return;
+  route.source.disconnect();
+  route.gain.disconnect();
+  route.connected = false;
 }

@@ -1,7 +1,7 @@
 import { uniqueId } from 'lodash-es';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
-import { gainAt, gainEnvelope, setElementGain } from '@/utils/audioGain';
+import { gainAt, gainEnvelope, releaseElementGain, setElementGain } from '@/utils/audioGain';
 
 export interface AudioSource {
   id: string,
@@ -61,5 +61,6 @@ export class AudioTrack implements BaseTractItem {
     if (this.audio && !this.audio.paused) {
       this.audio.pause();
     }
+    releaseElementGain(this.audio);
   }
 }

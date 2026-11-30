@@ -2,7 +2,7 @@ import { cloneDeep, uniqueId } from 'lodash-es';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
-import { gainAt, gainEnvelope, setElementGain } from '@/utils/audioGain';
+import { gainAt, gainEnvelope, releaseElementGain, setElementGain } from '@/utils/audioGain';
 
 export interface VideoSource {
   id: string,
@@ -105,6 +105,7 @@ export class VideoTrack implements BaseTractItem {
     if (this.audio && !this.audio.paused) {
       this.audio.pause();
     }
+    releaseElementGain(this.audio);
   }
   split(cutFrame: number) {
     const copy = new VideoTrack(this.source, cutFrame);
