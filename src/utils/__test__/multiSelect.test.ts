@@ -98,6 +98,24 @@ describe('multi-select', () => {
     expect(starts(store)).toEqual([[0, 200, 300], [0, 100, 200]]);
   });
 
+  it('keeps the main row free for clips from lower rows when pasting', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const [a, b] = [0, 0].map(start => {
+      const clip = new VideoTrack(source, start);
+      store.addTrack(clip);
+      return clip;
+    });
+    store.trackList[1].main = true;
+    store.addTrack(new VideoTrack(source, 200));
+    expect(starts(store)).toEqual([[0, 200], [0]]);
+    store.setSelection([b.id, a.id], a.id);
+    store.copySelected();
+    store.pasteAt(200);
+    expect(starts(store)).toEqual([[200], [0, 200], [0, 200]]);
+    expect(store.trackList[2].main).toBe(true);
+  });
+
   it('keeps the layer order of overlapping clips pasted onto new rows', () => {
     setActivePinia(createPinia());
     const store = useTrackState();
