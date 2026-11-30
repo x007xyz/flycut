@@ -125,6 +125,17 @@ test('several clips can be selected, moved, copied and deleted together', async(
   await expect.poll(async() => (await starts()).length).toBe(2);
   const row = (await page.locator('.tk-track-row:has(.tk-track-clip[data-type="text"])').boundingBox())!;
   const last = (await clips.nth(1).boundingBox())!;
+  // 框先拉大再缩回到最后一个片段，只删除框里的片段
+  await page.mouse.move(last.x + last.width + 30, row.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(row.x + 20, row.y + row.height - 2, { steps: 8 });
+  await page.mouse.move(last.x + last.width - 4, row.y + row.height - 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(selected).toHaveCount(1);
+  await page.keyboard.press('Backspace');
+  await expect.poll(async() => (await starts()).length).toBe(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async() => (await starts()).length).toBe(2);
   await page.mouse.move(last.x + last.width + 30, row.y + 2);
   await page.mouse.down();
   await page.mouse.move(row.x + 20, row.y + row.height - 2, { steps: 8 });

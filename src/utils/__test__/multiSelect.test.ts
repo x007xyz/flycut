@@ -49,6 +49,15 @@ describe('multi-select', () => {
     expect(store.selectResource).toBeNull();
   });
 
+  it('keeps the primary clip selected when the group jumps past another clip', () => {
+    const { store, ids } = threeClips();
+    store.setSelection([ids[0], ids[2]], ids[0]);
+    expect(store.moveSelected(300)).toBe(true);
+    expect(starts(store)).toEqual([[100, 300, 500]]);
+    expect(store.selectResource?.id).toBe(ids[0]);
+    expect(store.selectedTracks.map(({ id }) => id)).toEqual([ids[0], ids[2]]);
+  });
+
   it('moves selected clips together and refuses moves that overlap other clips', () => {
     const { store, ids } = threeClips();
     store.setSelection([ids[0], ids[1]], ids[0]);
@@ -71,5 +80,20 @@ describe('multi-select', () => {
     expect(store.selectedTracks.map(({ start }) => start)).toEqual([300, 400]);
     store.duplicateSelected();
     expect(starts(store)).toEqual([[0, 100, 200, 300, 400, 460, 560]]);
+  });
+
+  it('keeps the layer order of overlapping clips pasted onto new rows', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const bottom = new VideoTrack(source, 0);
+    store.addTrack(bottom);
+    const top = new VideoTrack(source, 0);
+    top.scale = 50;
+    store.addTrack(top);
+    expect(store.trackList.map(({ list }) => list[0].id)).toEqual([top.id, bottom.id]);
+    store.setSelection([top.id, bottom.id], top.id);
+    store.copySelected();
+    store.pasteAt(0);
+    expect(store.trackList.map(({ list }) => (list[0] as VideoTrack).scale)).toEqual([50, 100, 50, 100]);
   });
 });

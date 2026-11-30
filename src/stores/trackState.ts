@@ -192,12 +192,13 @@ export const useTrackState = defineStore('trackState', () => {
     const blocked = trackList.some(({ list }) => lineBlocked(list));
     if (blocked) return false;
     history.flushHistory();
+    // 排序前记下主选片段，排序后原序号可能指向别的片段
+    const primary = selectResource.value?.id;
     moving.forEach(track => {
       track.start += delta;
       track.end += delta;
     });
     trackList.forEach(({ list }) => list.sort((a, b) => a.start - b.start));
-    const primary = selectResource.value?.id;
     if (primary) selectTrackById(primary);
     return true;
   }
@@ -224,37 +225,57 @@ export const useTrackState = defineStore('trackState', () => {
     }
   }
 
-  // 复制得到的片段快照，粘贴时再复制一份并分配新 ID
+  // 复制得到的片段快照和它们所在的行号，粘贴时再复制一份并分配新 ID
   const clipboard = shallowRef<Track[]>([]);
+  let clipboardLines: number[] = [];
   function cloneTrack(track: Track) {
     const [{ list: [copy] }] = cloneTimeline([{ type: track.type, list: [track] }]);
     copy.id = uniqueId();
     return copy;
   }
-  /** 把一组片段的副本放到 start 处，保持彼此的相对位置 */
-  function insertCopies(sources: readonly Track[], start: number) {
+  function lineOf(track: Track) {
+    return trackList.findIndex(({ list }) => list.includes(track));
+  }
+  /** 从 from 行往下找能放下的同类型行，都放不下时在 newLine 处新建一行（不放到主轨下面） */
+  function placeFrom(copy: Track, from: number, newLine: number) {
+    for (let line = from; line < trackList.length; line++) {
+      const { type, list } = trackList[line];
+      const { hasOverlap, insertIndex } = type === copy.type ? checkTrackListOverlap(list, copy) : { hasOverlap: true, insertIndex: 0 };
+      if (!hasOverlap) {
+        list.splice(insertIndex, 0, copy);
+        return;
+      }
+    }
+    trackList.splice(trackList[newLine - 1]?.main ? newLine - 1 : newLine, 0, { type: copy.type, list: [copy] });
+  }
+  /** 把一组片段的副本放到 start 处，保持彼此的相对位置和上下层次；lines 是各片段原来的行号 */
+  function insertCopies(sources: readonly Track[], lines: readonly number[], start: number) {
     if (!sources.length) return;
     history.flushHistory();
     const offset = Math.max(0, start) - Math.min(...sources.map(track => track.start));
-    const copies = sources.map(source => {
+    let previous = -1;
+    const copies = sources.map((source, index) => {
       const copy = cloneTrack(source);
       copy.start += offset;
       copy.end += offset;
-      addTrack(copy, false);
+      if (previous < 0) addTrack(copy, false);
+      else placeFrom(copy, lines[index] === lines[index - 1] ? previous : previous + 1, previous + 1);
+      previous = lineOf(copy);
       return copy;
     });
     setSelection(copies.map(({ id }) => id), copies[copies.length - 1].id);
   }
   function copySelected() {
-    if (selectedTracks.value.length) clipboard.value = selectedTracks.value.map(cloneTrack);
+    if (!selectedTracks.value.length) return;
+    clipboard.value = selectedTracks.value.map(cloneTrack);
+    clipboardLines = selectedTracks.value.map(lineOf);
   }
   function pasteAt(frame: number) {
-    insertCopies(clipboard.value, frame);
+    insertCopies(clipboard.value, clipboardLines, frame);
   }
-  /** 在选中片段之后紧接着放一份副本 */
   function duplicateSelected() {
     const tracks = selectedTracks.value;
-    if (tracks.length) insertCopies(tracks, Math.max(...tracks.map(({ end }) => end)));
+    if (tracks.length) insertCopies(tracks, tracks.map(lineOf), Math.max(...tracks.map(({ end }) => end)));
   }
 
   const frameCount = computed(() => {
