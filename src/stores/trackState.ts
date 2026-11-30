@@ -236,8 +236,8 @@ export const useTrackState = defineStore('trackState', () => {
   function lineOf(track: Track) {
     return trackList.findIndex(({ list }) => list.includes(track));
   }
-  /** 从 from 行往下找能放下的同类型行，都放不下时在 newLine 处新建一行（不放到主轨下面） */
-  function placeFrom(copy: Track, from: number, newLine: number) {
+  /** 从 from 行往下找能放下的同类型行，都放不下时在 from 处新建一行（音频放到最下面，其他不放到主轨下面） */
+  function placeFrom(copy: Track, from: number) {
     for (let line = from; line < trackList.length; line++) {
       const { type, list } = trackList[line];
       const { hasOverlap, insertIndex } = type === copy.type ? checkTrackListOverlap(list, copy) : { hasOverlap: true, insertIndex: 0 };
@@ -246,22 +246,27 @@ export const useTrackState = defineStore('trackState', () => {
         return;
       }
     }
-    trackList.splice(trackList[newLine - 1]?.main ? newLine - 1 : newLine, 0, { type: copy.type, list: [copy] });
+    const line = { type: copy.type, list: [copy] };
+    if (copy.type === 'audio') trackList.push(line);
+    else trackList.splice(trackList[from - 1]?.main ? from - 1 : from, 0, line);
   }
   /** 把一组片段的副本放到 start 处，保持彼此的相对位置和上下层次；lines 是各片段原来的行号 */
   function insertCopies(sources: readonly Track[], lines: readonly number[], start: number) {
     if (!sources.length) return;
     history.flushHistory();
     const offset = Math.max(0, start) - Math.min(...sources.map(track => track.start));
-    let previous = -1;
-    const copies = sources.map((source, index) => {
+    // 同一源行的副本从 floor 行往下找位置；换到下一个源行时，floor 移到上一个源行副本中最低一行的下面
+    let floor = 0;
+    let lowest = -1;
+    const copies: Track[] = [];
+    sources.forEach((source, index) => {
+      if (index > 0 && lines[index] !== lines[index - 1]) floor = lowest + 1;
       const copy = cloneTrack(source);
       copy.start += offset;
       copy.end += offset;
-      if (previous < 0) addTrack(copy, false);
-      else placeFrom(copy, lines[index] === lines[index - 1] ? previous : previous + 1, previous + 1);
-      previous = lineOf(copy);
-      return copy;
+      placeFrom(copy, floor);
+      copies.push(copy);
+      lowest = Math.max(...copies.filter((_, i) => lines[i] === lines[index]).map(lineOf));
     });
     setSelection(copies.map(({ id }) => id), copies[copies.length - 1].id);
   }

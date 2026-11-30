@@ -4,6 +4,7 @@
     @dragover="onFileDragOver"
     @drop="onFileDrop"
     @pointerdown.capture="onPointerDown"
+    @pointerdown="pressing = false"
   >
     <div
       v-if="store.trackList.length === 0"
@@ -87,17 +88,18 @@
     store.setSelection(ids, payload?.clipId ?? ids[ids.length - 1]);
   }
   let additive = false;
-  let pressedClip: string | undefined;
+  // timeline-kit 在按下时选中片段，框选在拖动时才更新选择；pressing 只在按下事件分发期间为 true
+  let pressing = false;
   function onPointerDown(event: PointerEvent) {
     additive = event.ctrlKey || event.metaKey;
-    pressedClip = (event.target as Element | null)?.closest<HTMLElement>('[data-clip-id]')?.dataset.clipId;
+    pressing = true;
   }
   // 按住已多选的片段拖动时，timeline-kit 会先把选择改成这一个片段；保留多选，只切换属性面板显示的片段
   function keepGroup(command: TimelineCommand<{ clipId?: string | null, clipIds?: string[] }>) {
     const { clipId, clipIds } = command.payload ?? {};
     const group = selectedIds.value;
-    // 框选从空白处开始，框缩小到一个片段时不保留原来的多选
-    if (additive || command.type !== 'selection:set' || group.length < 2 || !clipId || clipId !== pressedClip
+    // 框选的选择变化发生在拖动中，框缩小到一个片段时不保留原来的多选
+    if (additive || !pressing || command.type !== 'selection:set' || group.length < 2 || !clipId
       || clipIds?.length !== 1 || !group.includes(clipId)) return command;
     return { ...command, payload: { clipIds: group, clipId }};
   }
