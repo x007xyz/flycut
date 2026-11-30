@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { effectScope, reactive, ref } from 'vue';
-import { cloneTimeline, useTimelineHistory } from './timelineHistory';
+import { cloneTimeline, shareUnchanged, useTimelineHistory } from './timelineHistory';
 import type { TrackLineItem } from '@/class/Track';
 
 class Clip {
@@ -152,5 +152,21 @@ describe('timeline history', () => {
     s.history.redo();
     expect(pause).toHaveBeenCalledTimes(3);
     s.scope.stop();
+  });
+  it('reuses unchanged clips and lines from the previous snapshot', () => {
+    const clip = (id: string, end: number) => Object.assign(new Clip(), { id, end }) as any;
+    const prev = cloneTimeline([
+      { type: 'video', main: true, list: [clip('a', 90), clip('b', 120)] },
+      { type: 'text', list: [clip('c', 30)] }
+    ]);
+    const next = shareUnchanged(cloneTimeline([
+      { type: 'video', main: true, list: [clip('a', 90), clip('b', 60)] },
+      { type: 'text', list: [clip('c', 30)] }
+    ]), prev);
+    expect(next[0]).not.toBe(prev[0]);
+    expect(next[0].list[0]).toBe(prev[0].list[0]);
+    expect(next[0].list[1]).not.toBe(prev[0].list[1]);
+    expect(next[0].list[1].end).toBe(60);
+    expect(next[1]).toBe(prev[1]);
   });
 });
