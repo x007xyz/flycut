@@ -121,13 +121,6 @@
     --brand: #ff735c;
     --heading: "Avenir Next", "Segoe UI", system-ui, sans-serif;
     --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
-    --el-color-primary: #ff735c;
-    --el-color-primary-light-3: #ff9d8d;
-    --el-color-primary-light-5: #ffb9ae;
-    --el-color-primary-light-7: #ffd5ce;
-    --el-color-primary-light-8: #ffe3de;
-    --el-color-primary-light-9: #fff1ef;
-    --el-color-primary-dark-2: #cc5c4a;
 }
 .dark {
     color-scheme: dark;
@@ -146,12 +139,6 @@
     --destructive: #ff5a4e;
     --border: #33343b;
     --input: #3a3b42;
-    --el-color-primary-light-3: #b85a4c;
-    --el-color-primary-light-5: #8f4a40;
-    --el-color-primary-light-7: #653a34;
-    --el-color-primary-light-8: #51322d;
-    --el-color-primary-light-9: #3c2a27;
-    --el-color-primary-dark-2: #ff927e;
 }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .moveable-control-box { --moveable-color: #ff735c; }
@@ -186,157 +173,10 @@ html, body, #vite-app {
     @apply bg-gray-200;
     @apply dark:bg-gray-900;
 }
-/* element style*/
-body .el-popper.is-dark {
-    background-color: #33343b;
-}
-body .el-popper.is-dark .el-popper__arrow::before{
-    background-color: #33343b;
-}
-body .el-slider{
-    --el-slider-button-size: 16px;
-    --el-slider-height: 4px;
-    --el-slider-main-bg-color: #ff735c;
-    --el-slider-runway-bg-color: #dcd7cc
-}
-body .el-slider__button{
-    border-width: 1px;
-    border-color: #ff927e;
-}
-body .el-switch{
-    --el-switch-on-color: #212227;
-    --el-switch-off-color: #f5f2eb;
-}
 
-body .el-tabs {
-    --el-text-color-primary: #f5f2eb;
-    --el-bg-color-overlay: #1b1c20;
-    --el-border-color: #77717a;
-
-}
-body .el-tabs--border-card{
-    --el-tabs-header-height: 32px;
-}
-body .el-popper.is-dark .el-popper__arrow::before{
-    background-color: #33343b;
-}
-body .el-tabs__nav-wrap::after{
-    height: 1px;
-    --el-border-color-light: #33343b
-}
-body .el-tabs__item.is-active{
-    @apply dark:text-gray-200 text-gray-600;
-}
-body .el-tabs__item{
-    @apply dark:text-gray-600 text-gray-400 pt-0 pb-0 pl-3 pr-3;
-}
-body .el-tabs__item:hover{
-    @apply dark:text-gray-200 text-gray-600;
-}
-body .el-tabs__content{
-    @apply absolute top-16 left-0 right-0 bottom-0 overflow-y-auto pb-4;
-}
-body .el-tabs--border-card .el-tabs__nav.is-top{
-    @apply flex flex-row w-full rounded-md;
-}
-body .el-tabs--border-card .el-tabs__item.is-top{
-    @apply flex-1 text-center dark:bg-gray-800 bg-gray-300 text-sm leading-8 hover:text-gray-100;
-}
-body .el-tabs--border-card>.el-tabs__header .el-tabs__item:not(.is-disabled):hover{
-    @apply bg-indigo-400 text-gray-100;
-}
-
-body .el-tabs--border-card .el-tabs__header .el-tabs__item.is-active{
-    @apply bg-indigo-400 text-gray-100;
-}
-body .el-tabs--border-card .el-tabs__content {
-    @apply pl-0 pr-0 pt-0 top-14;
-}
-body .el-collapse{
-    --el-collapse-border-color: #dcd7cc;
-    --el-collapse-header-height: 38px;
-    --el-collapse-header-bg-color: #dcd7cc;
-    --el-collapse-header-text-color: #1b1c20;
-    --el-collapse-header-font-size: 14px;
-    --el-collapse-content-bg-color: #faf8f3;
-    --el-collapse-content-font-size: 12px;
-    --el-collapse-content-text-color: #1b1c20;
-    border-top: none;
-    border-bottom: none;
-}
-.dark body .el-collapse {
-    --el-collapse-border-color: #1b1c20;
-    --el-collapse-header-height: 38px;
-    --el-collapse-header-bg-color: #212227;
-    --el-collapse-header-text-color: #f5f2eb;
-    --el-collapse-header-font-size: 14px;
-    --el-collapse-content-bg-color: #1b1c20;
-    --el-collapse-content-font-size: 12px;
-    --el-collapse-content-text-color: #f5f2eb;
-    border-top: none;
-    border-bottom: none;
-}
-.dark body .el-input{
-    --el-input-bg-color:  #212227;
-    --el-text-color-regular: #f5f2eb;
-}
-.dark body .el-input-number{
-    --el-fill-color-light: #212227;
-    --el-text-color-regular: #f5f2eb;
-}
-.dark .el-textarea {
-    --el-input-bg-color: #212227;
-    --el-input-text-color: #f5f2eb;
-}
-.dark body .el-switch{
-    --el-switch-on-color: #212227;
-    --el-switch-off-color: #f5f2eb;
-}
-body .el-collapse-item__content{
-    @apply pl-0 pr-2 pb-2 pt-2;
-}
-body .el-collapse-item__header{
-    @apply pl-2 rounded-sm;
-}
-body .el-radio-group{
-    @apply m-0;
-}
 body .formContent{
     @apply flex flex-row;
 }
-body .el-input-number{
-    @apply w-full border-gray-500
-}
 
-body .el-input-number.is-controls-right .el-input__wrapper{
-    @apply pl-0 pr-6
-}
-body .el-input-number__increase, body .el-input-number__decrease{
-    @apply border-gray-500;
-}
-body .el-input-number.is-controls-right .el-input-number__decrease{
-    @apply border-gray-500;
-}
-body .el-input-number.is-controls-right .el-input-number__increase{
-    @apply border-gray-500;
-}
-body .el-popover{
-    --el-popover-bg-color: #212227;
-    --el-popover-font-size: 14;
-    --el-popover-border-color: #212227;
-    --el-popover-padding: 0px;
-}
-.el-loading-mask.is-fullscreen {
-    @apply bg-gray-800/80;
-}
-/* body .el-loading-spinner .el-loading-text{
-    @apply text-yellow-300 text-sm mt-3;
-}*/
-body .el-loading-spinner .path{
-    stroke-width: 4;
-} 
+ 
 
-body .el-loading-spinner {
-    width: auto;
-    left: 50%;
-}

@@ -27,7 +27,6 @@
   },
   "dependencies": {
     "@ckpack/vue-color": "^1.4.1",
-    "@element-plus/icons-vue": "^2.0.10",
     "@flycut/timeline-kit": "0.2.1",
     "@huggingface/transformers": "3.7.1",
     "@lucide/vue": "^1.83.0",
@@ -35,7 +34,6 @@
     "animejs": "4.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "element-plus": "^2.2.29",
     "fflate": "0.8.2",
     "lodash-es": "^4.17.21",
     "mediabunny": "1.66.5",
@@ -45,6 +43,7 @@
     "vue": "^3.5.46",
     "vue-hooks-plus": "1.6.0-alpha.2",
     "vue-router": "^4.1.6",
+    "vue-sonner": "^2",
     "vue3-moveable": "^0.18.1"
   },
   "devDependencies": {

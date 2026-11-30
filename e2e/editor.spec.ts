@@ -106,7 +106,7 @@ async function expectImported(page: Page) {
 }
 
 async function expectIdle(page: Page, pickerCalls: number) {
-  await expect(page.locator('.el-loading-mask')).toHaveCount(0);
+  await expect(page.locator('.app-loading')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '合成视频' })).toBeEnabled();
   await expect.poll(() => page.evaluate(async() => {
     const root = await navigator.storage.getDirectory();
@@ -269,7 +269,7 @@ test('autosave restores split video, edited text and the playhead, then resumes 
   await expect(video).toHaveCount(2);
 
   await addText(page, 'Draft subtitle');
-  await page.locator('.el-slider').getByRole('slider')
+  await page.locator('[data-slot="slider"]').getByRole('slider')
 .last()
 .press('ArrowRight');
   await expect.poll(() => readDraft(page)).toContain('Draft subtitle');
@@ -289,13 +289,13 @@ test('autosave restores split video, edited text and the playhead, then resumes 
   await expect(video).toHaveCount(2);
   await expectImported(page);
   await expect(page.getByText('00:00:00:06', { exact: true })).toBeVisible();
-  await expect(page.locator('.el-slider').getByRole('slider')
+  await expect(page.locator('[data-slot="slider"]').getByRole('slider')
 .last()).toHaveAttribute('aria-valuenow', '70');
   await page.locator(textClip).click({ position: { x: 12, y: 14 }});
   await expect(page.getByPlaceholder('请输入内容')).toHaveValue('Draft subtitle');
 
   const playControl = page.locator('#player').locator('../..')
-.locator('.el-icon > svg:visible');
+.locator('.player-toggle > svg:visible');
   await playControl.click();
   await expect(page.locator('html')).toHaveAttribute('data-test-playing-src', /^blob:/);
   await playControl.click();
@@ -317,11 +317,11 @@ test('muted video does not play its audio in the preview', async({ page }) => {
   await addMedia(page);
   await expectImported(page);
   await page.locator('.move-target[data-kind="video"]').click();
-  const mute = page.locator('.formItem', { hasText: '静音' }).locator('.el-switch');
+  const mute = page.locator('.formItem', { hasText: '静音' }).getByRole('switch');
   await mute.click();
-  await expect(mute).toHaveClass(/is-checked/);
+  await expect(mute).toHaveAttribute('data-state', 'checked');
   const playControl = page.locator('#player').locator('../..')
-    .locator('.el-icon > svg:visible');
+    .locator('.player-toggle > svg:visible');
   await playControl.click();
   // 示例视频只有 0.5 秒，等待播放结束
   await page.waitForTimeout(1000);
@@ -400,7 +400,7 @@ test('missing cached media preserves the original draft until the timeline chang
   await expect(page.locator(tracks)).toHaveCount(0);
   await page.locator(textClip).click({ position: { x: 12, y: 14 }});
   await expect(page.getByPlaceholder('请输入内容')).toHaveValue('Still here');
-  const timelineZoom = page.locator('.el-slider').getByRole('slider')
+  const timelineZoom = page.locator('[data-slot="slider"]').getByRole('slider')
 .last();
   await timelineZoom.press('ArrowRight');
   await expect(timelineZoom).toHaveAttribute('aria-valuenow', '70');
@@ -612,7 +612,7 @@ test('encoding recovers after confirm and save-picker cancellation', async({ pag
     await exportButton.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('视频已合成，是否保存 MP4？')).toBeVisible({ timeout: 90000 });
-    await expect(page.locator('.el-loading-mask')).toHaveCount(0);
+    await expect(page.locator('.app-loading')).toHaveCount(0);
     await dialog.getByRole('button', { name: action, exact: true }).click();
     await expect(dialog).not.toBeVisible();
     await expectIdle(page, calls);
@@ -923,11 +923,11 @@ test('a fade-in animation shows in the DOM preview, persists and is drawn into t
   await expectImported(page);
   await page.locator('.tk-track-clip[data-type="video"]').click({ position: { x: 12, y: 14 }});
   await page.getByRole('tab', { name: '动画' }).click();
-  await page.locator('.el-collapse-item__header', { hasText: '入场' }).click();
-  const entrance = page.locator('.el-collapse-item', { hasText: '入场' });
-  await entrance.locator('.el-select').first()
+  await page.locator('.attr-collapse-header', { hasText: '入场' }).click();
+  const entrance = page.locator('.attr-collapse-item', { hasText: '入场' });
+  await entrance.getByRole('combobox').first()
     .click();
-  await page.locator('.el-select-dropdown__item:visible', { hasText: '淡入' }).click();
+  await page.getByRole('option', { name: '淡入' }).click();
 
   const picture = page.locator('.move-target[data-kind="video"] canvas');
   await expect(picture).toHaveCSS('opacity', '0');

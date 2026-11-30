@@ -11,7 +11,7 @@ export function isTypingTarget(target: EventTarget | null) {
 
 /** 对话框或全屏加载（如合成视频）打开时，快捷键不能修改背后的时间轴 */
 export function isEditorBlocked() {
-  return Array.from(document.querySelectorAll('.el-overlay, .el-loading-mask.is-fullscreen'))
+  return Array.from(document.querySelectorAll('[data-slot="dialog-content"], .app-loading'))
     .some(element => element.getClientRects().length > 0);
 }
 

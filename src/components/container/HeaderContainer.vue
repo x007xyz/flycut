@@ -92,8 +92,7 @@
   import { isExportSupported, renderTimeline, type Track } from '@/utils/renderTimeline';
   import { createFileWriter } from '@/utils/common';
   import { saveRenderedVideo } from '@/utils/videoExport';
-  import { ElLoading, ElMessage, ElMessageBox } from 'element-plus';
-  import 'element-plus/es/components/message-box/style/css';
+  import { alertDialog, confirmDialog, message, promptDialog, showLoading } from '@/lib/feedback';
   import AiConnect from '@/components/AiConnect.vue';
   import { useProjectState } from '@/stores/projectState';
   import { useResourceState } from '@/stores/resourceStore';
@@ -137,17 +136,14 @@
   const jianyingRootKey = 'flycut.jianyingRoot';
 
   async function exportJianying() {
-    const { value } = await ElMessageBox.prompt(
-      '填写剪映的草稿位置（剪映“全局设置 → 草稿位置”），解压到这个目录后素材会自动链接。留空则导入剪映后需要手动重新链接素材。',
-      '导出剪映草稿',
-      {
-        inputValue: localStorage.getItem(jianyingRootKey) ?? '',
-        inputPlaceholder: 'C:/Users/用户名/AppData/Local/JianyingPro/User Data/Projects/com.lveditor.draft',
-        confirmButtonText: '导出',
-        cancelButtonText: '取消'
-      }
-    );
-    const draftRoot = value?.trim() ?? '';
+    const value = await promptDialog('导出剪映草稿', {
+      message: '填写剪映的草稿位置（剪映“全局设置 → 草稿位置”），解压到这个目录后素材会自动链接。留空则导入剪映后需要手动重新链接素材。',
+      inputValue: localStorage.getItem(jianyingRootKey) ?? '',
+      inputPlaceholder: 'C:/Users/用户名/AppData/Local/JianyingPro/User Data/Projects/com.lveditor.draft',
+      confirmText: '导出'
+    });
+    if (value === null) return;
+    const draftRoot = value.trim();
     localStorage.setItem(jianyingRootKey, draftRoot);
     const name = project.current?.name ?? '工程';
     const lines = toRaw(trackState.trackList).map(line => ({ list: toRaw(line.list).map(track => toRaw(track)) }));
@@ -160,9 +156,9 @@
     });
     download(blob, `${safeName(name)}.zip`);
     if (skipped.length) {
-      ElMessageBox.alert(`剪映没有以下动画的对应效果，草稿中已省略，请在剪映中手动添加：${skipped.join('、')}。其余动画已换成剪映内置的相近动画，缓动曲线不会保留。`, '部分动画未导出', { type: 'warning' });
+      alertDialog(`剪映没有以下动画的对应效果，草稿中已省略，请在剪映中手动添加：${skipped.join('、')}。其余动画已换成剪映内置的相近动画，缓动曲线不会保留。`, '部分动画未导出');
     } else if (animated) {
-      ElMessage.info('动画已换成剪映内置的相近动画，缓动曲线不会保留');
+      message.info('动画已换成剪映内置的相近动画，缓动曲线不会保留');
     }
   }
 
@@ -176,8 +172,8 @@
   }
 
   async function prompt(title: string, value: string) {
-    const { value: name } = await ElMessageBox.prompt('', title, { inputValue: value, confirmButtonText: '确定', cancelButtonText: '取消' });
-    return name.trim();
+    const name = await promptDialog(title, { inputValue: value });
+    return name?.trim() ?? '';
   }
 
   async function onProjectCommand(command: string) {
@@ -190,13 +186,12 @@
       else if (command === 'export') await exportProject();
       else if (command === 'jianying') await exportJianying();
       else if (command === 'remove') {
-        await ElMessageBox.confirm(`删除工程“${project.current?.name}”？素材会保留在素材库中。`, '删除工程', { confirmButtonText: '删除', cancelButtonText: '取消' });
-        await project.removeCurrent();
+        if (await confirmDialog(`删除工程“${project.current?.name}”？素材会保留在素材库中。`, '删除工程', { confirmText: '删除' })) await project.removeCurrent();
       } else if (command.startsWith('open:')) await project.switchTo(command.slice(5));
     } catch (error) {
       if (error === 'cancel' || error === 'close') return;
       console.error(error);
-      ElMessage.error('工程操作失败');
+      message.error('工程操作失败');
     }
   }
 
@@ -204,16 +199,12 @@
   const exporting = ref(false);
 
   async function chooseDestination() {
+    // The save picker needs a fresh user gesture after rendering.
+    if (!await confirmDialog('视频已合成，是否保存 MP4？', '合成完成', { confirmText: '保存 MP4', dismissible: false })) return undefined;
     try {
-      // The save picker needs a fresh user gesture after rendering.
-      await ElMessageBox.confirm('视频已合成，是否保存 MP4？', '合成完成', {
-        confirmButtonText: '保存 MP4',
-        cancelButtonText: '取消',
-        closeOnClickModal: false
-      });
       return await createFileWriter();
     } catch (error) {
-      if (error === 'cancel' || error === 'close' || (error instanceof DOMException && error.name === 'AbortError')) {
+      if ((error instanceof DOMException && error.name === 'AbortError')) {
         return undefined;
       }
       throw error;
@@ -222,18 +213,18 @@
 
   async function generateVideo() {
     if (!trackState.frameCount) {
-      ElMessage.warning('请先添加素材');
+      message.warning('请先添加素材');
       return;
     }
     if (typeof window.showSaveFilePicker !== 'function') {
-      ElMessage.error('当前浏览器不支持保存视频，请使用 Chrome 或 Edge');
+      message.error('当前浏览器不支持保存视频，请使用 Chrome 或 Edge');
       return;
     }
 
-    const loading = ElLoading.service({ text: '正在合成视频' });
+    const loading = showLoading('正在合成视频');
     try {
       if (!await isExportSupported({ width: playerState.playerWidth, height: playerState.playerHeight })) {
-        ElMessage.error('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试');
+        message.error('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试');
         return;
       }
 
@@ -243,10 +234,10 @@
         loading.close();
         return chooseDestination();
       });
-      if (saved) ElMessage.success('合成视频成功');
+      if (saved) message.success('合成视频成功');
     } catch (error) {
       console.error(error);
-      ElMessage.error('导出视频失败，请重试');
+      message.error('导出视频失败，请重试');
     } finally {
       loading.close();
     }

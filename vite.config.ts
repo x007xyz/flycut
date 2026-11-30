@@ -5,7 +5,6 @@ import ViteProxyServer from './viteUtil/viteProxyServer/vite-plugin-proxy-server
 import AutoImport from 'unplugin-auto-import/vite';
 import Components from 'unplugin-vue-components/vite';
 import { VueHooksPlusResolver } from '@vue-hooks-plus/resolvers';
-import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
 import IconsResolver from 'unplugin-icons/resolver';
 import Icons from 'unplugin-icons/vite';
 import vue from '@vitejs/plugin-vue';
@@ -37,7 +36,6 @@ export default defineConfig({
     AutoImport({
       imports: ['vue'],
       resolvers: [
-        ElementPlusResolver(),
         VueHooksPlusResolver(),
         // 自动导入图标组件
         IconsResolver({
@@ -54,9 +52,7 @@ export default defineConfig({
         // 自动注册图标组件
         IconsResolver({
           enabledCollections: ['ep']
-        }),
-        // 自动导入 Element Plus 组件
-        ElementPlusResolver()
+        })
       ]
     }),
     Icons({
@@ -78,7 +74,6 @@ export default defineConfig({
         // 体积大、更新少的依赖单独成块，应用代码更新后浏览器仍能复用缓存
         manualChunks: {
           'vendor-vue': ['vue', 'vue-router', 'pinia', '@vueuse/core'],
-          'vendor-element-plus': ['element-plus', '@element-plus/icons-vue'],
           'vendor-media': ['mediabunny'],
           'vendor-moveable': ['vue3-moveable']
         }

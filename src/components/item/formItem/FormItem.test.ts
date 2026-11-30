@@ -2,25 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { nextTick } from 'vue';
-import { ElSlider } from 'element-plus';
 import FormItem from './FormItem.vue';
 import { useTrackState } from '@/stores/trackState';
 import type { TextTrack } from '@/class/TextTrack';
 
+// reka-ui 的滑块用 ResizeObserver 测量尺寸，jsdom 没有实现
+window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 vi.mock('./color/ColorPicker.vue', () => ({ default: { template: '<div />' }}));
-vi.mock('element-plus/es/components/tabs/style/css', () => ({}));
-vi.mock('element-plus/es/components/tab-pane/style/css', () => ({}));
-vi.mock('element-plus/es/components/collapse/style/css', () => ({}));
-vi.mock('element-plus/es/components/collapse-item/style/css', () => ({}));
-vi.mock('element-plus/es/components/radio/style/css', () => ({}));
-vi.mock('element-plus/es/components/radio-button/style/css', () => ({}));
-vi.mock('element-plus/es/components/radio-group/style/css', () => ({}));
-vi.mock('element-plus/es/components/slider/style/css', () => ({}));
-vi.mock('element-plus/es/components/input/style/css', () => ({}));
-vi.mock('element-plus/es/components/input-number/style/css', () => ({}));
-vi.mock('element-plus/es/components/switch/style/css', () => ({}));
-vi.mock('element-plus/es/components/select/style/css', () => ({}));
-vi.mock('element-plus/es/components/option/style/css', () => ({}));
 
 describe('selected track attribute values', () => {
   it('displays out-of-range scale without writing it back, but accepts user input', async() => {
@@ -31,13 +19,13 @@ describe('selected track attribute values', () => {
     store.flushHistory();
     const wrapper = mount(FormItem, {
       props: { componentData: { dataType: 'Slider', mappingKey: 'scale', attr: { min: 1, max: 200 }}},
-      global: { plugins: [pinia], components: { ElSlider }}
+      global: { plugins: [pinia] }
     });
     (store.selectResource as TextTrack).scale = 350;
     await nextTick();
     await nextTick();
     expect((store.selectResource as TextTrack).scale).toBe(350);
-    expect(wrapper.findComponent(ElSlider).props('modelValue')).toBe(200);
+    expect(wrapper.get('[role="slider"]').attributes('aria-valuenow')).toBe('200');
     expect(wrapper.text()).toContain('350');
     await wrapper.get('[role="slider"]').trigger('keydown', { key: 'ArrowLeft' });
     await nextTick();
@@ -45,7 +33,7 @@ describe('selected track attribute values', () => {
     (store.selectResource as TextTrack).scale = -10;
     await nextTick();
     expect((store.selectResource as TextTrack).scale).toBe(-10);
-    expect(wrapper.findComponent(ElSlider).props('modelValue')).toBe(1);
+    expect(wrapper.get('[role="slider"]').attributes('aria-valuenow')).toBe('1');
     wrapper.unmount();
     (pinia as unknown as { _s: Map<string, { $dispose(): void }> })._s.forEach(item => item.$dispose());
   });
@@ -60,7 +48,7 @@ describe('selected track attribute values', () => {
       global: {
         plugins: [pinia],
         stubs: {
-          ElInputNumber: {
+          NumberField: {
             props: ['modelValue'],
             emits: ['update:modelValue'],
             template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', Number($event.target.value))" />'

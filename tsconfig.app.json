@@ -13,9 +13,7 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "pages/*": ["./src/pages/*"],
-      "element-plus/es/*": ["./node_modules/element-plus/es/*"],
-      "@element-plus/icons-vue": ["./node_modules/@element-plus/icons-vue/dist/types/index.d.ts"]
+      "pages/*": ["./src/pages/*"]
     }
   }
 }

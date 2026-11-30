@@ -1,103 +1,94 @@
 <template>
-  <el-tabs
+  <Tabs
       v-if="componentData.dataType === 'Tabs'"
-      v-bind="componentData.attr || {}"
-      v-model="activeIndex"
+      v-model="activeTab"
+      class="attr-tabs gap-0"
   >
-      <AttrContainer :attrData="componentData.children" />
-  </el-tabs>
-  <el-tab-pane
-      v-else-if="componentData.dataType === 'TabPane'"
-      :label="componentData.name"
-      :name="index"
-      :key="index"
-  >
-    <AttrContainer :attrData="componentData.children" />
-  </el-tab-pane>
-  <el-collapse
+    <TabsList class="w-full rounded-none">
+      <TabsTrigger v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="paneIndex">{{ pane.name }}</TabsTrigger>
+    </TabsList>
+    <TabsContent v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="paneIndex" class="pt-2">
+      <AttrContainer :attrData="pane.children" />
+    </TabsContent>
+  </Tabs>
+  <Accordion
       v-else-if="componentData.dataType === 'Collapse'"
-      v-model="activeIndex"
+      v-model="activePanes"
+      type="multiple"
+      class="attr-collapse"
   >
-    <AttrContainer :attrData="componentData.children" />
-  </el-collapse>
-  <el-collapse-item
-      v-else-if="componentData.dataType === 'CollapsePane'"
-      :title="componentData.name"
-      :name="index"
-  >
-    <AttrContainer :attrData="componentData.children" />
-  </el-collapse-item>
-  <el-radio
-      v-else-if="componentData.dataType === 'RadioItem'"
-      :label="componentData.value"
-      size="large"
-  >
-    {{ componentData.name }}
-  </el-radio>
-  <el-radio-button
-      v-else-if="componentData.dataType === 'RadioButtonItem'"
-      :label="componentData.value"
-      size="small"
-  >
-    {{ componentData.name }}
-  </el-radio-button>
+    <AccordionItem v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="String(paneIndex)" class="attr-collapse-item">
+      <AccordionTrigger class="attr-collapse-header">{{ pane.name }}</AccordionTrigger>
+      <AccordionContent class="attr-collapse-content">
+        <AttrContainer :attrData="pane.children" />
+      </AccordionContent>
+    </AccordionItem>
+  </Accordion>
   <div class="formItem" v-else-if="componentData.dataType === 'Slider'">
     <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
     <div class="formContent">
-      <el-slider :model-value="sliderValue" v-bind="componentData.attr" @input="formValue = $event" />
+      <Slider :model-value="[sliderValue]" v-bind="componentData.attr" @update:model-value="value => value && (formValue = value[0])" />
     </div>
     <span class="ml-2 w-12 text-center text-sm leading-8">{{ formValue }}{{ componentData.label }}</span>
   </div>
-  <div class="formItem" v-else-if="componentData.dataType === 'String'">
+  <div class="formItem" v-else-if="componentData.dataType === 'String' || componentData.dataType === 'TextArea'">
     <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
     <div class="formContent">
-      <el-input v-model="formValue" type="textarea" v-bind="componentData.attr" />
+      <Textarea v-model="formValue" v-bind="componentData.attr" class="min-h-16" />
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Number'">
     <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
     <div class="formContent">
-      <el-input-number v-model="formValue" :value-on-clear="componentData.defaultValue ?? 0" v-bind="componentData.attr" />
+      <NumberField
+          :model-value="formValue"
+          :format-options="{ useGrouping: false, maximumFractionDigits: 3 }"
+          v-bind="numberAttr"
+          @update:model-value="value => formValue = Number.isFinite(value) ? value : componentData.defaultValue ?? 0"
+      >
+        <NumberFieldContent>
+          <NumberFieldDecrement />
+          <NumberFieldInput :placeholder="componentData.attr?.placeholder" />
+          <NumberFieldIncrement />
+        </NumberFieldContent>
+      </NumberField>
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Radio'">
     <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
     <div class="formContent">
-      <el-radio-group v-model="formValue" v-bind="componentData.attr">
-        <AttrContainer :attrData="componentData.children" />
-      </el-radio-group>
+      <RadioGroup v-model="formValue" class="flex flex-row flex-wrap gap-4">
+        <label v-for="option in componentData.children" :key="option.value" class="flex items-center gap-2 text-sm">
+          <RadioGroupItem :value="option.value" />{{ option.name }}
+        </label>
+      </RadioGroup>
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'RadioButton'">
     <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
     <div class="formContent">
-      <el-radio-group v-model="formValue" v-bind="componentData.attr">
-        <AttrContainer :attrData="componentData.children" />
-      </el-radio-group>
+      <ToggleGroup :model-value="formValue" type="single" variant="outline" size="sm" @update:model-value="value => value !== undefined && (formValue = value)">
+        <ToggleGroupItem v-for="option in componentData.children" :key="option.value" :value="option.value">{{ option.name }}</ToggleGroupItem>
+      </ToggleGroup>
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Select'">
     <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
     <div class="formContent">
-      <el-select v-model="formValue" size="small" v-bind="componentData.attr">
-        <el-option v-for="option in componentData.options" :key="option.value" :label="option.label" :value="option.value" />
-      </el-select>
+      <Select v-model="selectValue">
+        <SelectTrigger size="sm" class="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem v-for="option in componentData.options" :key="option.value" :value="option.value || emptyOption">{{ option.label }}</SelectItem>
+        </SelectContent>
+      </Select>
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Boolean'">
     <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
     <div class="formContent">
-      <el-switch v-model="formValue" v-bind="componentData.attr" />
-    </div>
-  </div>
-  <div class="formItem" v-else-if="componentData.dataType === 'TextArea'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
-    <div class="formContent">
-      <el-input
-          v-model="formValue"
-          v-bind="componentData.attr"
-          type="textarea"
-      />
+      <Switch v-model="formValue" v-bind="componentData.attr" />
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Color'">
@@ -116,6 +107,15 @@
 
 <script setup lang="ts">
   import ColorPicker from '@/components/item/formItem/color/ColorPicker.vue';
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+  import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+  import { Slider } from '@/components/ui/slider';
+  import { Textarea } from '@/components/ui/textarea';
+  import { NumberField, NumberFieldContent, NumberFieldDecrement, NumberFieldIncrement, NumberFieldInput } from '@/components/ui/number-field';
+  import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+  import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+  import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+  import { Switch } from '@/components/ui/switch';
   import AttrContainer from '@/components/item/formItem/AttrContainer.vue';
   import { ref, computed } from 'vue';
   import { useTrackState } from '@/stores/trackState';
@@ -134,7 +134,11 @@
     }
   });
   const trackStore = useTrackState();
-  const activeIndex = ref(props.componentData.defaultValue); // 内部状态
+  const activeTab = ref(props.componentData.dataType === 'Tabs' ? props.componentData.defaultValue ?? 0 : 0);
+  // 折叠面板 defaultValue 是默认展开的面板序号，可以是单个序号或数组
+  const activePanes = ref<string[]>(props.componentData.dataType === 'Collapse'
+    ? [props.componentData.defaultValue ?? []].flat().map(String)
+    : []);
   const { selectResource } = storeToRefs(trackStore);
   const formValue = computed({
     get() {
@@ -148,6 +152,18 @@
       if (selectResource.value && props.componentData.mappingKey) {
         set(selectResource.value, props.componentData.mappingKey, value);
       }
+    }
+  });
+  const numberAttr = computed(() => {
+    const { min, max, step } = props.componentData.attr || {};
+    return { min, max, step };
+  });
+  // 下拉选项不能用空字符串作为值，空值（如默认缓动）用占位值代替
+  const emptyOption = '__empty__';
+  const selectValue = computed({
+    get: () => formValue.value || emptyOption,
+    set: value => {
+      formValue.value = value === emptyOption ? '' : value;
     }
   });
   const sliderValue = computed(() => {

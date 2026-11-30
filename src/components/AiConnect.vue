@@ -1,32 +1,36 @@
 <template>
-  <ElPopover placement="bottom" :width="280" trigger="click">
-    <template #reference>
+  <Popover>
+    <PopoverTrigger as-child>
       <span class="ai-connect cursor-pointer select-none text-sm flex items-center mr-6">
         <span class="ai-status w-2 h-2 rounded-full mr-2" :data-status="bridgeStatus" :class="dotClass" />
         AI
       </span>
-    </template>
-    <div class="text-sm space-y-3">
+    </PopoverTrigger>
+    <PopoverContent align="center" class="w-70 text-sm space-y-3">
       <div class="flex items-center justify-between">
         <span>本地 MCP 服务</span>
-        <ElSwitch class="mcp-bridge-switch" :model-value="bridgeOn" @change="onBridge" />
+        <Switch class="mcp-bridge-switch" :model-value="bridgeOn" @update:model-value="onBridge" />
       </div>
       <p class="text-xs text-gray-500">{{ bridgeText }}</p>
       <div v-if="bridgeOn && bridgeStatus !== 'insecure'" class="flex items-center gap-2">
-        <ElInput v-model="code" class="mcp-pairing-code" size="small" placeholder="配对码" @keyup.enter="onPair" />
-        <ElButton size="small" :disabled="!code.trim()" @click="onPair">配对</ElButton>
+        <Input v-model="code" class="mcp-pairing-code h-8" placeholder="配对码" @keyup.enter="onPair" />
+        <Button size="sm" variant="outline" :disabled="!code.trim()" @click="onPair">配对</Button>
       </div>
       <div class="flex items-center justify-between">
         <span>WebMCP</span>
-        <ElSwitch class="webmcp-switch" :model-value="webMcpActive" :disabled="!webMcpSupported" @change="onWebMcp" />
+        <Switch class="webmcp-switch" :model-value="webMcpActive" :disabled="!webMcpSupported" @update:model-value="onWebMcp" />
       </div>
       <p class="text-xs text-gray-500">{{ webMcpSupported ? '把编辑命令注册为页面工具，供浏览器内的 AI 调用' : '当前浏览器不支持 WebMCP' }}</p>
-    </div>
-  </ElPopover>
+    </PopoverContent>
+  </Popover>
 </template>
 
 <script setup lang="ts">
   import { computed, onMounted, ref } from 'vue';
+  import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+  import { Switch } from '@/components/ui/switch';
+  import { Input } from '@/components/ui/input';
+  import { Button } from '@/components/ui/button';
   import { bridgeEnabled, bridgePort, bridgeStatus, pairingCode, setBridgeEnabled, setPairingCode, startBridge } from '@/commands/bridge';
   import { modelContext, setWebMcpEnabled, startWebMcp, webMcpActive } from '@/commands/webmcp';
 
@@ -48,7 +52,7 @@
     unpaired: '请输入配对码：本地 MCP 服务启动时会打印配对码，也可以让 AI 调用 get_pairing_code 获取'
   }[bridgeStatus.value]));
 
-  function onBridge(value: string | number | boolean) {
+  function onBridge(value: boolean) {
     bridgeOn.value = Boolean(value);
     if (bridgeOn.value && bridgeStatus.value === 'replaced') setBridgeEnabled(false);
     setBridgeEnabled(bridgeOn.value);
@@ -58,7 +62,7 @@
     if (code.value.trim()) setPairingCode(code.value);
   }
 
-  function onWebMcp(value: string | number | boolean) {
+  function onWebMcp(value: boolean) {
     setWebMcpEnabled(Boolean(value)).catch(error => console.error(error));
   }
 

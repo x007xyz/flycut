@@ -12,16 +12,14 @@
         class="absolute flex z-10 dark:bg-darker bg-gray-50 "
         :class="isVertical ? 'h-8 w-4 flex-col' : 'w-8 h-4 flex-row'"
       >
-        <el-icon class="flex-auto" :class="isVertical ? 'rotate-90' : ''" :color="iconColor">
-          <MoreFilled />
-        </el-icon>
+        <Ellipsis class="flex-auto size-4 self-center" :class="isVertical ? 'rotate-90' : ''" :color="iconColor" />
       </span>
     <i class="block dark:bg-darker bg-gray-300" :class="isVertical ? 'dark:w-0.5 w-px h-full' : 'dark:h-0.5 h-px w-full'" />
   </div>
 </template>
 
 <script setup lang="ts">
-  import { MoreFilled } from '@element-plus/icons-vue';
+  import { Ellipsis } from '@lucide/vue';
   import { usePageState } from '@/stores/pageState';
   import { computed, ref } from 'vue';
 

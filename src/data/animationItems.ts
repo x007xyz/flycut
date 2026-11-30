@@ -5,6 +5,7 @@ const titles: Record<AnimationKind, string> = { in: '入场', out: '出场', loo
 
 // 视频、图片、文字共用的动画设置；逐字效果只用于文字
 export const animationItems = (text: boolean) => (['in', 'out', 'loop'] as AnimationKind[]).map(kind => mappingFormItem('Collapse', {
+    defaultValue: [],
     children: [
         mappingFormItem('CollapsePane', {
             name: titles[kind],
