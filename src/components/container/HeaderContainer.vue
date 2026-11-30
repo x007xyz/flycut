@@ -92,7 +92,7 @@
   import { isExportSupported, renderTimeline, type Track } from '@/utils/renderTimeline';
   import { createFileWriter } from '@/utils/common';
   import { saveRenderedVideo } from '@/utils/videoExport';
-  import { alertDialog, confirmDialog, message, promptDialog, showLoading } from '@/lib/feedback';
+  import { alertDialog, confirmDialog, message, promptDialog, renderProgress, showLoading } from '@/lib/feedback';
   import AiConnect from '@/components/AiConnect.vue';
   import { useProjectState } from '@/stores/projectState';
   import { useResourceState } from '@/stores/resourceStore';
@@ -221,7 +221,8 @@
       return;
     }
 
-    const loading = showLoading('正在合成视频');
+    const controller = new AbortController();
+    const loading = showLoading('正在合成视频', { onCancel: () => controller.abort() });
     try {
       if (!await isExportSupported({ width: playerState.playerWidth, height: playerState.playerHeight })) {
         message.error('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试');
@@ -230,12 +231,17 @@
 
       const tracks = toRaw(trackState.trackList).flatMap(({ list }) => list.map(track => toRaw(track) as Track));
       const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
-      const saved = await saveRenderedVideo(target => renderTimeline(tracks, playerSize, target), () => {
+      const options = { onProgress: renderProgress(loading), signal: controller.signal };
+      const saved = await saveRenderedVideo(target => renderTimeline(tracks, playerSize, target, options), () => {
         loading.close();
         return chooseDestination();
       });
       if (saved) message.success('合成视频成功');
     } catch (error) {
+      if (controller.signal.aborted) {
+        message.info('已取消合成');
+        return;
+      }
       console.error(error);
       message.error('导出视频失败，请重试');
     } finally {
