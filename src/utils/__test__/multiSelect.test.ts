@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
+import { AudioTrack, type AudioSource } from '@/class/AudioTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { useTrackState } from '@/stores/trackState';
 
@@ -114,6 +115,21 @@ describe('multi-select', () => {
     store.pasteAt(200);
     expect(starts(store)).toEqual([[200], [0, 200], [0, 200]]);
     expect(store.trackList[2].main).toBe(true);
+  });
+
+  it('pastes a video onto the main row when only audio comes below it', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const video = new VideoTrack(source, 0);
+    store.addTrack(video);
+    store.trackList[0].main = true;
+    const audio = new AudioTrack({ id: 'audio', name: 'a.mp3', url: '', format: 'mp3', duration: 2 } as AudioSource, 0);
+    store.addTrack(audio);
+    store.setSelection([video.id, audio.id], audio.id);
+    store.copySelected();
+    store.pasteAt(200);
+    expect(starts(store)).toEqual([[0, 200], [0, 200]]);
+    expect(store.trackList.map(({ type }) => type)).toEqual(['video', 'audio']);
   });
 
   it('keeps the layer order of overlapping clips pasted onto new rows', () => {
