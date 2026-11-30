@@ -233,6 +233,8 @@
       const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
       const options = { onProgress: renderProgress(loading), signal: controller.signal };
       const saved = await saveRenderedVideo(target => renderTimeline(tracks, playerSize, target, options), () => {
+        // 合成收尾时点了取消，不再弹出保存确认
+        controller.signal.throwIfAborted();
         loading.close();
         return chooseDestination();
       });
