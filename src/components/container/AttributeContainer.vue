@@ -1,5 +1,5 @@
 <template>
-  <div class="select-none relative pl-2" :class="{ 'absolute inset-0': embedded }" :style="embedded ? undefined : attrWidth">
+  <div class="select-none pl-2" :class="embedded ? 'absolute inset-0' : 'relative'" :style="embedded ? undefined : attrWidth">
     <SplitLine
       v-if="!embedded"
 class="top-0 left-0 bottom-0" direction="vertical" :limitSize="limitSize" disabled
