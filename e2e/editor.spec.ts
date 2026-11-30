@@ -78,6 +78,61 @@ test('clips can be copied, pasted at the playhead and duplicated', async({ page 
   await expect.poll(starts).toEqual([0, 1800, 1800]);
 });
 
+test('several clips can be selected, moved, copied and deleted together', async({ page }) => {
+  const starts = async() => {
+    const draft = JSON.parse(await readDraft(page) ?? '{}');
+    const lines = draft.lines?.filter((line: { t: string }) => line.t === 'text') ?? [];
+    return lines.flatMap((line: { c: { s: number }[] }) => line.c.map(clip => clip.s)).sort((x: number, y: number) => x - y);
+  };
+  await addText(page, 'Group');
+  await page.locator(textClip).click({ position: { x: 12, y: 14 }});
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect.poll(starts).toEqual([0, 1800]);
+  // 缩小时间轴，两个片段都在可见范围内
+  // eslint-disable-next-line no-await-in-loop
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ControlOrMeta+-');
+  const clips = page.locator(textClip);
+  await expect(clips).toHaveCount(2);
+  await clips.nth(0).click({ position: { x: 4, y: 14 }, modifiers: ['ControlOrMeta'] });
+  const selected = page.locator('.tk-track-clip.is-selected');
+  await expect(selected).toHaveCount(2);
+  await clips.nth(0).click({ position: { x: 4, y: 14 }, modifiers: ['ControlOrMeta'] });
+  await expect(selected).toHaveCount(1);
+  await clips.nth(0).click({ position: { x: 4, y: 14 }, modifiers: ['ControlOrMeta'] });
+  await expect(selected).toHaveCount(2);
+
+  // 拖动其中一个，两个一起右移
+  const box = (await clips.nth(1).boundingBox())!;
+  await page.mouse.move(box.x + 6, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 46, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async() => {
+    const [a, b] = await starts();
+    return a > 0 && b - a === 1800;
+  }).toBe(true);
+
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('End');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect.poll(async() => (await starts()).length).toBe(4);
+  const [first, , third, fourth] = await starts();
+  expect(fourth - third).toBe(1800);
+  expect(third).toBeGreaterThan(first);
+
+  // 框选空白处到第一个片段，选中原来的两个片段后一起删除
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async() => (await starts()).length).toBe(2);
+  const row = (await page.locator('.tk-track-row:has(.tk-track-clip[data-type="text"])').boundingBox())!;
+  const last = (await clips.nth(1).boundingBox())!;
+  await page.mouse.move(last.x + last.width + 30, row.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(row.x + 20, row.y + row.height - 2, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press('Backspace');
+  await expect.poll(starts).toEqual([]);
+});
+
 async function removeClip(page: Page, selector: string) {
   await page.locator(selector).click({ position: { x: 12, y: 14 }});
   await page.keyboard.press('Backspace');

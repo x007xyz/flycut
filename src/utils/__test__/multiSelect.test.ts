@@ -1,0 +1,75 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { describe, expect, it, vi } from 'vitest';
+import { VideoTrack } from '@/class/VideoTrack';
+import { useTrackState } from '@/stores/trackState';
+
+vi.mock('@/utils/webcodecs', () => ({}));
+
+const source = {
+  id: 'video',
+  name: 'video.mp4',
+  url: '',
+  format: 'mp4',
+  duration: 2,
+  width: 640,
+  height: 360
+};
+
+// 一行上 0–60、100–160、200–260 三个片段
+function threeClips() {
+  setActivePinia(createPinia());
+  const store = useTrackState();
+  const clips = [0, 100, 200].map(start => {
+    const clip = new VideoTrack(source, start);
+    store.addTrack(clip);
+    return clip;
+  });
+  return { store, ids: clips.map(({ id }) => id) };
+}
+function starts(store: ReturnType<typeof useTrackState>) {
+  return store.trackList.map(({ list }) => list.map(({ start }) => start));
+}
+
+describe('multi-select', () => {
+  it('falls back to the single selected clip when another clip is selected directly', () => {
+    const { store, ids } = threeClips();
+    store.setSelection([ids[0], ids[1]], ids[1]);
+    expect(store.selectedTracks.map(({ id }) => id)).toEqual([ids[0], ids[1]]);
+    store.selectTrackById(ids[2]);
+    expect(store.selectedTracks.map(({ id }) => id)).toEqual([ids[2]]);
+    store.clearSelection();
+    expect(store.selectedTracks).toEqual([]);
+  });
+
+  it('deletes all selected clips', () => {
+    const { store, ids } = threeClips();
+    store.setSelection([ids[0], ids[2]]);
+    store.removeSelected();
+    expect(starts(store)).toEqual([[100]]);
+    expect(store.selectResource).toBeNull();
+  });
+
+  it('moves selected clips together and refuses moves that overlap other clips', () => {
+    const { store, ids } = threeClips();
+    store.setSelection([ids[0], ids[1]], ids[0]);
+    expect(store.moveSelected(20)).toBe(true);
+    expect(starts(store)).toEqual([[20, 120, 200]]);
+    expect(store.moveSelected(30)).toBe(false);
+    expect(starts(store)).toEqual([[20, 120, 200]]);
+    // 不能移到 0 之前
+    expect(store.moveSelected(-50)).toBe(true);
+    expect(starts(store)).toEqual([[0, 100, 200]]);
+    expect(store.selectResource?.id).toBe(ids[0]);
+  });
+
+  it('copies, pastes and duplicates a selection keeping relative positions', () => {
+    const { store, ids } = threeClips();
+    store.setSelection([ids[0], ids[1]]);
+    store.copySelected();
+    store.pasteAt(300);
+    expect(starts(store)).toEqual([[0, 100, 200, 300, 400]]);
+    expect(store.selectedTracks.map(({ start }) => start)).toEqual([300, 400]);
+    store.duplicateSelected();
+    expect(starts(store)).toEqual([[0, 100, 200, 300, 400, 460, 560]]);
+  });
+});

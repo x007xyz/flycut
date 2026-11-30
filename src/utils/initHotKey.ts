@@ -82,8 +82,7 @@ export const initHotKey = () => {
         seek(store.frameCount);
         break;
       case 'escape':
-        store.selectTrackItem.line = -1;
-        store.selectTrackItem.index = -1;
+        store.clearSelection();
         break;
       default:
         break;

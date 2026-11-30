@@ -39,6 +39,15 @@ export const useTrackState = defineStore('trackState', () => {
     }
     return trackList[selectTrackItem.line]?.list[selectTrackItem.index] || null;
   });
+  // 多选时的全部片段 ID；只有包含当前选中片段时才生效，其他地方改了单选就自动回到单选
+  const selectedIds = ref<string[]>([]);
+  const selectedTracks = computed(() => {
+    const active = selectResource.value;
+    if (!active) return [];
+    if (!selectedIds.value.includes(active.id)) return [active];
+    const ids = new Set(selectedIds.value);
+    return trackList.flatMap(({ list }) => list.filter(track => ids.has(track.id)));
+  });
   // 删除元素
   function removeTrack(lineIndex: number, itemIndex: number) {
     trackList[lineIndex].list.splice(itemIndex, 1);
@@ -108,6 +117,20 @@ export const useTrackState = defineStore('trackState', () => {
         });
     });
   }
+  function clearSelection() {
+    selectTrackItem.line = -1;
+    selectTrackItem.index = -1;
+    selectedIds.value = [];
+  }
+  /** 设置多选，primary 是属性面板显示的片段 */
+  function setSelection(ids: readonly string[], primary = ids[ids.length - 1]) {
+    if (!primary || !ids.includes(primary)) {
+      clearSelection();
+      return;
+    }
+    selectedIds.value = [...ids];
+    selectTrackById(primary);
+  }
   /**
    * 添加片段逻辑：
    * 输入：新增片段
@@ -146,22 +169,37 @@ export const useTrackState = defineStore('trackState', () => {
     }
   }
 
-  function removeSelected() {
-    const { line, index } = selectTrackItem;
-    if (line === -1 || index === -1) return;
-    history.flushHistory();
-    removeTrack(line, index);
-    selectTrackItem.line = -1;
-    selectTrackItem.index = -1;
-  }
   function removeTracks(ids: readonly string[]) {
     history.flushHistory();
     ids.forEach(id => {
       const line = trackList.findIndex(({ list }) => list.some(track => track.id === id));
       if (line !== -1) removeTrack(line, trackList[line].list.findIndex(track => track.id === id));
     });
-    selectTrackItem.line = -1;
-    selectTrackItem.index = -1;
+    clearSelection();
+  }
+  function removeSelected() {
+    if (selectedTracks.value.length) removeTracks(selectedTracks.value.map(({ id }) => id));
+  }
+  /** 选中的片段一起左右平移；会和其他片段重叠时不移动，返回是否移动了 */
+  function moveSelected(frames: number) {
+    const moving = selectedTracks.value;
+    if (!moving.length) return false;
+    const delta = Math.max(frames, -Math.min(...moving.map(({ start }) => start)));
+    if (!delta) return false;
+    const ids = new Set(moving.map(({ id }) => id));
+    const overlaps = (track: Track, other: Track) => other.start < track.end + delta && track.start + delta < other.end;
+    const lineBlocked = (list: Track[]) => list.some(track => ids.has(track.id) && list.some(other => !ids.has(other.id) && overlaps(track, other)));
+    const blocked = trackList.some(({ list }) => lineBlocked(list));
+    if (blocked) return false;
+    history.flushHistory();
+    moving.forEach(track => {
+      track.start += delta;
+      track.end += delta;
+    });
+    trackList.forEach(({ list }) => list.sort((a, b) => a.start - b.start));
+    const primary = selectResource.value?.id;
+    if (primary) selectTrackById(primary);
+    return true;
   }
   function splitSelected(frame: number) {
     const active = selectResource.value;
@@ -187,29 +225,36 @@ export const useTrackState = defineStore('trackState', () => {
   }
 
   // 复制得到的片段快照，粘贴时再复制一份并分配新 ID
-  const clipboard = shallowRef<Track | null>(null);
+  const clipboard = shallowRef<Track[]>([]);
   function cloneTrack(track: Track) {
     const [{ list: [copy] }] = cloneTimeline([{ type: track.type, list: [track] }]);
     copy.id = uniqueId();
     return copy;
   }
-  function insertCopy(source: Track, start: number) {
-    const copy = cloneTrack(source);
-    copy.end = Math.max(0, start) + copy.end - copy.start;
-    copy.start = Math.max(0, start);
-    addTrack(copy);
-    selectTrackById(copy.id);
+  /** 把一组片段的副本放到 start 处，保持彼此的相对位置 */
+  function insertCopies(sources: readonly Track[], start: number) {
+    if (!sources.length) return;
+    history.flushHistory();
+    const offset = Math.max(0, start) - Math.min(...sources.map(track => track.start));
+    const copies = sources.map(source => {
+      const copy = cloneTrack(source);
+      copy.start += offset;
+      copy.end += offset;
+      addTrack(copy, false);
+      return copy;
+    });
+    setSelection(copies.map(({ id }) => id), copies[copies.length - 1].id);
   }
   function copySelected() {
-    if (selectResource.value) clipboard.value = cloneTrack(selectResource.value);
+    if (selectedTracks.value.length) clipboard.value = selectedTracks.value.map(cloneTrack);
   }
   function pasteAt(frame: number) {
-    if (clipboard.value) insertCopy(clipboard.value, frame);
+    insertCopies(clipboard.value, frame);
   }
   /** 在选中片段之后紧接着放一份副本 */
   function duplicateSelected() {
-    const active = selectResource.value;
-    if (active) insertCopy(active, active.end);
+    const tracks = selectedTracks.value;
+    if (tracks.length) insertCopies(tracks, Math.max(...tracks.map(({ end }) => end)));
   }
 
   const frameCount = computed(() => {
@@ -230,6 +275,11 @@ export const useTrackState = defineStore('trackState', () => {
     moveTrackData,
     selectTrackItem,
     selectResource,
+    selectedIds,
+    selectedTracks,
+    setSelection,
+    clearSelection,
+    moveSelected,
     trackScale,
     trackList,
     addTrack,
