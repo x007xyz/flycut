@@ -12,28 +12,25 @@ import { AudioTrack } from '@/class/AudioTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
 import { buildScene, type Size, type Track } from '@/render/scene';
-import { outputSize } from '@/data/canvas';
 import { drawFrame, loadFrameSources, type FrameLoader } from '@/render/drawFrame';
 import { gainEnvelope, scheduleGain, type GainEnvelope } from './audioGain';
+import { encoderConfig, loadExportSettings, type ExportSettings } from './exportSettings';
 import { audioDecoder, imageDecoder, videoDecoder, type MediaAsset } from './webcodecs';
 
 export type { Track };
 
 export const exportOptions = {
-  fps: baseFps,
-  videoCodec: 'avc1.42E032',
-  bitrate: 5e6,
   audioBitrate: 128e3,
   sampleRate: 48000,
   numberOfChannels: 2
 };
 
-export async function isExportSupported(playerSize: Size) {
+export async function isExportSupported(playerSize: Size, settings: ExportSettings = loadExportSettings()) {
   const { VideoEncoder, AudioEncoder } = window;
   if (!VideoEncoder || !AudioEncoder) return false;
-  const { width, height } = outputSize(playerSize);
-  const { videoCodec, bitrate, audioBitrate, sampleRate, numberOfChannels } = exportOptions;
-  const video = await VideoEncoder.isConfigSupported({ codec: videoCodec, width, height, bitrate });
+  const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
+  const { audioBitrate, sampleRate, numberOfChannels } = exportOptions;
+  const video = await VideoEncoder.isConfigSupported({ codec: videoCodec, width, height, bitrate, framerate: fps });
   if (!video.supported) return false;
   const audio = await AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate, numberOfChannels, bitrate: audioBitrate });
   return Boolean(audio.supported);
@@ -87,20 +84,26 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
   return context.startRendering();
 }
 
-async function *videoTimes(track: VideoTrack, asset: MediaAsset) {
-  for (let frame = track.start; frame < track.end; frame++) yield asset.sampleTime(track.sourceTime(frame));
+// 输出第 index 帧对应的时间轴帧位置，帧率不是 30 时为小数
+const timelineFrame = (index: number, fps: number) => index * baseFps / fps;
+
+async function *videoTimes(track: VideoTrack, asset: MediaAsset, fps: number) {
+  for (let index = Math.ceil(track.start * fps / baseFps); timelineFrame(index, fps) < track.end; index++) {
+    yield asset.sampleTime(track.sourceTime(timelineFrame(index, fps)));
+  }
 }
 
 export interface RenderOptions {
   /** 每合成一帧调用一次，参数为已完成帧数和总帧数 */
   onProgress?: (done: number, total: number) => void;
   signal?: AbortSignal;
+  settings?: ExportSettings;
 }
 
-export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal }: RenderOptions = {}) {
-  const { fps, videoCodec, bitrate, audioBitrate } = exportOptions;
-  const { width, height } = outputSize(playerSize);
-  const frameCount = Math.max(0, ...tracks.map(track => track.end));
+export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, settings = loadExportSettings() }: RenderOptions = {}) {
+  const { audioBitrate } = exportOptions;
+  const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
+  const frameCount = Math.ceil(Math.max(0, ...tracks.map(track => track.end)) * fps / baseFps);
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('ctx is null');
@@ -119,7 +122,7 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
     let iterator = samples.get(layer.clipId);
     if (!iterator) {
       const asset = await videoDecoder.decode({ id: layer.sourceId });
-      iterator = asset.videoSink.samplesAtTimestamps(videoTimes(clips.get(layer.clipId) as VideoTrack, asset));
+      iterator = asset.videoSink.samplesAtTimestamps(videoTimes(clips.get(layer.clipId) as VideoTrack, asset, fps));
       samples.set(layer.clipId, iterator);
     }
     return (await iterator.next()).value ?? null;
@@ -135,7 +138,7 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
       if (frame % framesPerWindow === 0) {
         await audioSource.add(await mixAudio(audioSources, frame / fps, Math.min(frame + framesPerWindow, frameCount) / fps));
       }
-      const scene = buildScene(tracks, frame, playerSize);
+      const scene = buildScene(tracks, timelineFrame(frame, fps), playerSize);
       const sources = await loadFrameSources(scene, load);
       try {
         drawFrame(ctx, scene, sources, { scale: ratio });
@@ -144,7 +147,7 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
       }
       await videoSource.add(frame / fps, 1 / fps);
       for (const [clipId, iterator] of samples) {
-        if (clips.get(clipId)?.end === frame + 1) {
+        if (timelineFrame(frame + 1, fps) >= (clips.get(clipId)?.end ?? 0)) {
           samples.delete(clipId);
           await iterator.return(undefined);
         }

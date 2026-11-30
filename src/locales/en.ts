@@ -26,6 +26,12 @@ const en: Record<string, string> = {
   '3:4 竖屏': '3:4 Portrait',
   '4:3 横屏': '4:3 Landscape',
   合成视频: 'Export video',
+  导出设置: 'Export settings',
+  分辨率: 'Resolution',
+  帧率: 'Frame rate',
+  码率: 'Bitrate',
+  自动: 'Auto',
+  '输出 {width}×{height}，{fps} fps，{bitrate} Mbps': 'Output {width}×{height}, {fps} fps, {bitrate} Mbps',
   深色模式: 'Dark mode',
   界面语言: 'Language',
   '填写剪映的草稿位置（剪映“全局设置 → 草稿位置”），解压到这个目录后素材会自动链接。留空则导入剪映后需要手动重新链接素材。':
