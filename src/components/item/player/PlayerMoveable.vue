@@ -19,7 +19,8 @@
           left: `${item.left}px`,
           width: `${item.w}px`,
           height: `${item.h}px`,
-          transform: `translate(${item.x}px, ${item.y}px) scale(${item.scale})`
+          transform: `translate(${item.x}px, ${item.y}px) scale(${item.scale})`,
+          pointerEvents: item.crop ? 'none' : undefined
         }"
         class="move-target absolute"
         @click.stop="selectItem(item.id)"
@@ -37,6 +38,8 @@
             ...motionStyle(item)
           }"
       />
+      <!-- 裁剪后只有留下的画面响应点击，下面露出的片段可以被选中 -->
+      <div v-if="item.crop" class="absolute pointer-events-auto" :style="cropHitArea(item)" />
     </div>
     </div>
     <Moveable
@@ -58,7 +61,7 @@
   import { ref, nextTick, reactive, computed, watch, onBeforeUnmount, toRaw } from 'vue';
   import { usePlayerState } from '@/stores/playerState';
   import { useTrackState } from '@/stores/trackState';
-  import { buildScene, frameKey, type Layer, type Track } from '@/render/scene';
+  import { buildScene, croppedRect, frameKey, type Crop, type Layer, type Track } from '@/render/scene';
   import { drawLayer, loadFrameSources } from '@/render/drawFrame';
   import { textPadding } from '@/render/text';
   import type { VideoTrack } from '@/class/VideoTrack';
@@ -94,6 +97,12 @@
     left: number;
     top: number;
     motion?: Layer['motion'];
+    crop?: Crop;
+  }
+  function cropHitArea({ crop, w, h }: TargetItem) {
+    if (!crop) return {};
+    const { x, y, width, height } = croppedRect({ x: 0, y: 0, width: w, height: h }, crop);
+    return { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` };
   }
   // 动画只作用在画面上，Moveable 拖拽的元素保持片段的基础位置；与导出的 drawFrame 变换一致
   function motionStyle({ motion, scale, pad, w, h }: TargetItem) {
@@ -142,7 +151,8 @@
         pad: bleedOf(layer) / scale,
         left: store.playerWidth / 2 - track.width / 2,
         top: store.playerHeight / 2 - track.height / 2,
-        motion: layer.motion
+        motion: layer.motion,
+        crop: layer.kind === 'text' ? undefined : layer.crop
       }];
     });
   });

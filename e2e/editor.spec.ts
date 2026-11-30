@@ -850,6 +850,12 @@ test('cropping hides the cut edge in the preview and is saved', async({ page }) 
   });
   await expect.poll(async() => (await opaque()).cut).toBe(0);
   expect((await opaque()).kept).toBeGreaterThan(0);
+  // 裁掉的区域不再响应点击
+  const box = (await target.boundingBox())!;
+  const hits = (x: number) => page.evaluate(([px, py]) => Boolean(document.elementFromPoint(px, py)?.closest('.move-target')),
+    [box.x + box.width * x, box.y + box.height / 2]);
+  expect(await hits(0.3)).toBe(false);
+  expect(await hits(0.95)).toBe(true);
 });
 
 test('exported MP4 keeps the position the video was dragged to', async({ page }) => {
