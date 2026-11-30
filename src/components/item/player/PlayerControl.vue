@@ -14,7 +14,7 @@
 
 <script setup lang="ts">
   import { CirclePause, CirclePlay } from '@lucide/vue';
-  import { ref, computed, watch } from 'vue';
+  import { ref, computed, watch, onBeforeUnmount } from 'vue';
   import { formatPlayerTime, preciseInterval } from '@/utils/common';
   import { usePlayerState } from '@/stores/playerState';
   import { useTrackState } from '@/stores/trackState';
@@ -92,6 +92,8 @@
   watch(() => store.playStartFrame, () => {
     if (!store.isPause) syncAudio();
   });
+  // 布局切换会重建播放器，卸载时停掉计时器和音频，避免留下无法暂停的播放
+  onBeforeUnmount(pauseVideo);
 </script>
 
 <style scoped>
