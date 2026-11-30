@@ -127,6 +127,23 @@ describe('clip speed', () => {
   });
 });
 
+describe('crop drafts', () => {
+  it('stores crop compactly and keeps it through split', async() => {
+    const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');
+    const track = new VideoTrack({ ...source, id: 'a'.repeat(64) }, 0);
+    const plain = JSON.parse(encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track] }]), 60, 0));
+    expect(plain.lines[0].c[0]).not.toHaveProperty('cp');
+    track.crop = { left: 10, top: 0, right: 25.5, bottom: 5 };
+    const tail = track.split(60);
+    expect(tail.crop).toEqual(track.crop);
+    expect(tail.crop).not.toBe(track.crop);
+    const json = encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track, tail] }]), 60, 0);
+    expect(JSON.parse(json).lines[0].c.map((clip: { cp: number[] }) => clip.cp)).toEqual([[10, 0, 25.5, 5], [10, 0, 25.5, 5]]);
+    expect(() => validateDraft(json)).not.toThrow();
+    expect(() => validateDraft(json.replace('[10,0,25.5,5]', '[100,0,0,0]'))).toThrow();
+  });
+});
+
 describe('clip speed drafts', () => {
   it('stores non-default speed compactly', async() => {
     const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');

@@ -8,6 +8,9 @@ import { motionAt, type Motion } from './animation';
 export type Track = AudioTrack | ImageTrack | TextTrack | VideoTrack;
 export type Size = { width: number, height: number };
 export type Rect = { x: number, y: number, width: number, height: number };
+// 四边各裁掉的百分比
+export type Crop = { left: number, top: number, right: number, bottom: number };
+export const noCrop = (): Crop => ({ left: 0, top: 0, right: 0, bottom: 0 });
 
 export interface TextStyle {
   content: string,
@@ -20,8 +23,8 @@ export interface TextStyle {
 
 // motion 为动画叠加在基础位置上的变换：x、y 为像素偏移，围绕图层中心缩放和旋转
 export type Layer = (
-  | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect }
-  | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect }
+  | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect, crop?: Crop }
+  | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect, crop?: Crop }
   | { kind: 'text', clipId: string, x: number, y: number, style: TextStyle }
 ) & { motion?: Omit<Motion, 'reveal'> };
 
@@ -35,6 +38,20 @@ export interface Scene {
 
 function rectOf(track: ImageTrack | VideoTrack, { width, height }: Size): Rect {
   return { x: track.getDrawX(width), y: track.getDrawY(height), width: track.drawWidth, height: track.drawHeight };
+}
+
+function cropOf({ crop }: ImageTrack | VideoTrack) {
+  return crop && (crop.left || crop.top || crop.right || crop.bottom) ? { crop: { ...crop }} : {};
+}
+
+/** 裁剪后留下的区域，素材留在原位置，不重新居中 */
+export function croppedRect({ x, y, width, height }: Rect, { left, top, right, bottom }: Crop): Rect {
+  return {
+    x: x + width * left / 100,
+    y: y + height * top / 100,
+    width: width * Math.max(0, 100 - left - right) / 100,
+    height: height * Math.max(0, 100 - top - bottom) / 100
+  };
 }
 
 function withMotion(layer: Layer, track: Exclude<Track, AudioTrack>, frame: number, size: Size): Layer {
@@ -51,11 +68,11 @@ function withMotion(layer: Layer, track: Exclude<Track, AudioTrack>, frame: numb
 
 function layerOf(track: Exclude<Track, AudioTrack>, frame: number, size: Size): Layer {
   if (track instanceof VideoTrack) {
-    return { kind: 'video', clipId: track.id, sourceId: track.source.id, time: track.sourceTime(frame), rect: rectOf(track, size) };
+    return { kind: 'video', clipId: track.id, sourceId: track.source.id, time: track.sourceTime(frame), rect: rectOf(track, size), ...cropOf(track) };
   }
   if (track instanceof ImageTrack) {
     const time = Math.max(frame - track.start, 0) / baseFps;
-    return { kind: 'image', clipId: track.id, sourceId: track.source.id, format: track.source.format, time, rect: rectOf(track, size) };
+    return { kind: 'image', clipId: track.id, sourceId: track.source.id, format: track.source.format, time, rect: rectOf(track, size), ...cropOf(track) };
   }
   return {
     kind: 'text',

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TextTrack } from '@/class/TextTrack';
 import { VideoTrack } from '@/class/VideoTrack';
-import { buildScene, frameKey } from './scene';
+import { buildScene, croppedRect, frameKey } from './scene';
 
 vi.mock('@/utils/common', () => ({ getTextRect: () => ({ width: 40, height: 20 }) }));
 
@@ -28,6 +28,16 @@ describe('buildScene', () => {
     const track = video();
     expect(buildScene([track], track.end, size).layers).toHaveLength(0);
     expect(buildScene([track], track.end, size, { includeEnd: true }).layers).toHaveLength(1);
+  });
+
+  it('keeps the uncropped part of the picture in place', () => {
+    const track = video();
+    expect(buildScene([track], 0, size).layers[0]).not.toHaveProperty('crop');
+    track.crop = { left: 50, top: 10, right: 0, bottom: 30 };
+    const [layer] = buildScene([track], 0, size).layers;
+    if (layer.kind !== 'video' || !layer.crop) throw new Error('expected a cropped video layer');
+    expect(croppedRect(layer.rect, layer.crop)).toEqual({ x: 90, y: 32, width: 90, height: 192 });
+    expect(croppedRect(layer.rect, { left: 60, top: 0, right: 60, bottom: 0 }).width).toBe(0);
   });
 
   it('changes the frame key only when the picture changes', () => {

@@ -1,6 +1,6 @@
 import type { VideoSample } from 'mediabunny';
 import { imageDecoder, videoDecoder } from '@/utils/webcodecs';
-import type { Layer, Rect, Scene } from './scene';
+import { croppedRect, type Layer, type Rect, type Scene } from './scene';
 import { drawText, layoutText } from './text';
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -41,7 +41,15 @@ function drawMedia(ctx: Context, source: Drawable, { x, y, width, height }: Rect
 
 export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
   if (layer.kind === 'text') drawText(ctx, layer.x, layer.y, layer.style);
-  else if (image) drawMedia(ctx, image, layer.rect);
+  else if (image && layer.crop) {
+    const { x, y, width, height } = croppedRect(layer.rect, layer.crop);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, width, height);
+    ctx.clip();
+    drawMedia(ctx, image, layer.rect);
+    ctx.restore();
+  } else if (image) drawMedia(ctx, image, layer.rect);
 }
 
 function boxOf(ctx: Context, layer: Layer): Rect {

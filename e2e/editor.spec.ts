@@ -813,6 +813,34 @@ test('export shows progress and can be cancelled while rendering', async({ page 
   await expectIdle(page, 0);
 });
 
+test('cropping hides the cut edge in the preview and is saved', async({ page }) => {
+  await addMedia(page);
+  await expectImported(page);
+  const target = page.locator('.move-target[data-kind="video"]');
+  await target.click();
+  await page.getByRole('button', { name: '裁剪' }).click();
+  const left = page.locator('.formItem', { hasText: /^左/ });
+  await left.getByRole('slider').focus();
+  await page.keyboard.press('End');
+  await expect(left).toContainText('90%');
+  await expect.poll(async() => videoClips(await readDraft(page))?.[0]?.cp).toEqual([90, 0, 0, 0]);
+  const opaque = () => target.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    const columns = (from: number, to: number) => {
+      let count = 0;
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = Math.floor(from * canvas.width); x < Math.floor(to * canvas.width); x++) {
+          if (data[(y * canvas.width + x) * 4 + 3]) count++;
+        }
+      }
+      return count;
+    };
+    return { cut: columns(0, 0.85), kept: columns(0.92, 1) };
+  });
+  await expect.poll(async() => (await opaque()).cut).toBe(0);
+  expect((await opaque()).kept).toBeGreaterThan(0);
+});
+
 test('exported MP4 keeps the position the video was dragged to', async({ page }) => {
   await addMedia(page);
   await expectImported(page);
