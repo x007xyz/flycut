@@ -43,6 +43,7 @@
       <NumberField
           :model-value="formValue"
           :format-options="{ useGrouping: false, maximumFractionDigits: 3 }"
+          :step-snapping="false"
           v-bind="numberAttr"
           @update:model-value="value => formValue = Number.isFinite(value) ? value : componentData.defaultValue ?? 0"
       >
