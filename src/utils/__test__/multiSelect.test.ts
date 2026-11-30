@@ -49,6 +49,15 @@ describe('multi-select', () => {
     expect(store.selectResource).toBeNull();
   });
 
+  it('keeps the primary clip selected when the group jumps past another clip', () => {
+    const { store, ids } = threeClips();
+    store.setSelection([ids[0], ids[2]], ids[0]);
+    expect(store.moveSelected(300)).toBe(true);
+    expect(starts(store)).toEqual([[100, 300, 500]]);
+    expect(store.selectResource?.id).toBe(ids[0]);
+    expect(store.selectedTracks.map(({ id }) => id)).toEqual([ids[0], ids[2]]);
+  });
+
   it('moves selected clips together and refuses moves that overlap other clips', () => {
     const { store, ids } = threeClips();
     store.setSelection([ids[0], ids[1]], ids[0]);

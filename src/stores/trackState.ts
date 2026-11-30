@@ -192,12 +192,13 @@ export const useTrackState = defineStore('trackState', () => {
     const blocked = trackList.some(({ list }) => lineBlocked(list));
     if (blocked) return false;
     history.flushHistory();
+    // 排序前记下主选片段，排序后原序号可能指向别的片段
+    const primary = selectResource.value?.id;
     moving.forEach(track => {
       track.start += delta;
       track.end += delta;
     });
     trackList.forEach(({ list }) => list.sort((a, b) => a.start - b.start));
-    const primary = selectResource.value?.id;
     if (primary) selectTrackById(primary);
     return true;
   }
