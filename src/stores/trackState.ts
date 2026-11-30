@@ -175,6 +175,7 @@ export const useTrackState = defineStore('trackState', () => {
   function setSpeed(speed: number) {
     const active = selectResource.value;
     if (!active || (active.type !== 'video' && active.type !== 'audio') || !(speed > 0)) return;
+    history.flushHistory();
     active.speed = speed;
     active.end = active.start + Math.max(1, Math.round((active.frameCount - active.offsetL - active.offsetR) / speed));
     const { line, index } = selectTrackItem;
