@@ -55,6 +55,8 @@ test('the local MCP server edits the project open in the browser', async({ page 
     await expect(page.locator('.tk-track-clip[data-type="text"]')).toHaveCount(1);
     expect(await call('update_clip', { clipId: text.id, y: -40, fontSize: 40 })).toMatchObject({ y: -40, fontSize: 40 });
     await expect(call('update_clip', { clipId: video.id, fontSize: 40 })).rejects.toThrow('apply to text clips');
+    expect(await call('update_clip', { clipId: video.id, volume: 50, fadeIn: 0.2 })).toMatchObject({ volume: 50, fadeIn: 0.2, fadeOut: 0 });
+    await expect(call('update_clip', { clipId: text.id, volume: 50 })).rejects.toThrow('apply to video and audio clips');
     await expect(call('update_clip', { clipId: text.id, bogus: 1 })).rejects.toThrow('arguments.bogus is not allowed');
     expect(await call('set_animation', { clipId: text.id, kind: 'in', preset: 'typewriter', duration: 0.4 }))
       .toMatchObject({ animations: { in: { preset: 'typewriter', duration: 0.4 }}});

@@ -16,7 +16,7 @@ type Timing = { start: number; end: number; frameCount: number };
 type Placement = { centerX: number; centerY: number; scale: number };
 type Size = { width: number; height: number };
 type Animations = { animations?: Partial<ClipAnimations> };
-type Trim = { offsetL: number; offsetR: number; silent?: boolean };
+type Trim = { offsetL: number; offsetR: number; silent?: boolean; volume?: number; fadeIn?: number; fadeOut?: number };
 type MediaSource = AudioSource | ImageSource | VideoSource;
 
 type DraftTrack = Timing & (
@@ -46,12 +46,16 @@ function geometryOf(placement: Placement & Size): Placement & Size {
   return { ...placementOf(placement), width: placement.width, height: placement.height };
 }
 
+function audioOf({ offsetL, offsetR, silent = false, volume = 100, fadeIn = 0, fadeOut = 0 }: Trim) {
+  return { offsetL, offsetR, silent, volume, fadeIn, fadeOut };
+}
+
 function captureBase(track: Track): DraftTrack {
   const { start, end, frameCount } = track;
   const timing = { start, end, frameCount };
   if (track instanceof AudioTrack || track instanceof VideoTrack) {
-    const { offsetL, offsetR, silent } = track as typeof track & { silent?: boolean };
-    const trim = { offsetL, offsetR, silent };
+    const { offsetL, offsetR, silent, volume, fadeIn, fadeOut } = track;
+    const trim = { offsetL, offsetR, silent, volume, fadeIn, fadeOut };
     if (track instanceof AudioTrack) {
       return { ...timing, type: 'audio', source: mediaReference(track.source), trim };
     }
@@ -93,6 +97,8 @@ interface PackedClip {
   a?: number; t?: string; n?: string; st?: number;
   s: number; e: number; fc?: number;
   l?: number; r?: number; m?: 1;
+  // 音量百分比、淡入淡出秒数
+  vo?: number; fi?: number; fo?: number;
   x?: number; y?: number; z?: number; w?: number; h?: number;
   // 动画：{ i: 入场, o: 出场, l: 循环 }，见 packAnimations
   an?: ReturnType<typeof packAnimations>;
@@ -155,6 +161,9 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
       if (item.trim.offsetL) clip.l = item.trim.offsetL;
       if (item.trim.offsetR) clip.r = item.trim.offsetR;
       if (item.trim.silent) clip.m = 1;
+      if (item.trim.volume !== undefined && item.trim.volume !== 100) clip.vo = item.trim.volume;
+      if (item.trim.fadeIn) clip.fi = item.trim.fadeIn;
+      if (item.trim.fadeOut) clip.fo = item.trim.fadeOut;
     }
     if ('placement' in item) {
       const placement = item.placement as Placement & Partial<Size>;
@@ -203,7 +212,7 @@ function unpack(packed: Record<string, unknown>): Draft {
     if (!record(asset)) throw new Error('Invalid asset reference');
     const source = compact({ id: asset.id, name: asset.n, format: asset.f, duration: asset.d, width: asset.w, height: asset.h });
     const item: Record<string, unknown> = { ...timing, type, source };
-    if (type !== 'image') item.trim = { offsetL: clip.l ?? 0, offsetR: clip.r ?? 0, silent: clip.m === 1 };
+    if (type !== 'image') item.trim = { offsetL: clip.l ?? 0, offsetR: clip.r ?? 0, silent: clip.m === 1, volume: clip.vo ?? 100, fadeIn: clip.fi ?? 0, fadeOut: clip.fo ?? 0 };
     if (type !== 'audio') {
       item.placement = { ...placement, width: clip.w, height: clip.h };
       if (clip.an !== undefined) item.animations = unpackAnimations(clip.an);
@@ -253,7 +262,8 @@ function validTrack(track: unknown, type: string) {
   // Media references are content hashes from the importers, not filesystem paths.
   if (typeof source.id !== 'string' || !/^[a-f0-9]{64}$/.test(source.id) || !strings(source, 'format')) return false;
   if (type !== 'image' && (!numbers(source, 'duration') || !record(trim) || !numbers(trim, 'offsetL', 'offsetR')
-    || (trim.silent !== undefined && typeof trim.silent !== 'boolean'))) return false;
+    || (trim.silent !== undefined && typeof trim.silent !== 'boolean')
+    || ['volume', 'fadeIn', 'fadeOut'].some(key => trim[key] !== undefined && !(Number.isFinite(trim[key]) && (trim[key] as number) >= 0)))) return false;
   return type === 'audio' || (numbers(source, 'width', 'height') && numbers(placement, 'centerX', 'centerY', 'scale', 'width', 'height'));
 }
 
@@ -322,15 +332,13 @@ export async function restoreDraft(json: string) {
 
     // Constructors allocate fresh IDs, avoiding collisions with newly inserted clips.
     if (type === 'audio') {
-      const { offsetL, offsetR, silent } = item.trim;
-      return Object.assign(new AudioTrack({ ...item.source, url }, start), timing, { offsetL, offsetR, silent });
+      return Object.assign(new AudioTrack({ ...item.source, url }, start), timing, audioOf(item.trim));
     }
     if (type === 'image') {
       return Object.assign(new ImageTrack({ ...item.source, url }, start), timing, geometryOf(item.placement), { animations: withDefaults(item.animations) });
     }
-    const { offsetL, offsetR, silent } = item.trim;
     return Object.assign(new VideoTrack({ ...item.source, url }, start), timing, geometryOf(item.placement), {
-      offsetL, offsetR, silent, animations: withDefaults(item.animations)
+      ...audioOf(item.trim), animations: withDefaults(item.animations)
     });
   }
 

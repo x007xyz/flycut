@@ -1,6 +1,7 @@
 import { uniqueId } from 'lodash-es';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
+import { gainAt, gainEnvelope, setElementGain } from '@/utils/audioGain';
 
 export interface AudioSource {
   id: string,
@@ -22,6 +23,10 @@ export class AudioTrack implements BaseTractItem {
   offsetL: number;
   offsetR: number;
   silent = false;
+  // 音量百分比；淡入、淡出时长（秒）
+  volume = 100;
+  fadeIn = 0;
+  fadeOut = 0;
   constructor(source: AudioSource, curFrame: number) {
     // 设置ID
     this.id = uniqueId();
@@ -50,6 +55,7 @@ export class AudioTrack implements BaseTractItem {
       this.audio.currentTime = (currentFrame - this.start + this.offsetL) / baseFps;
       this.audio.play();
     }
+    setElementGain(this.audio, gainAt(gainEnvelope(this), currentFrame / baseFps));
   }
   pause() {
     if (this.audio && !this.audio.paused) {

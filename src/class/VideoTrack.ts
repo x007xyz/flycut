@@ -2,6 +2,7 @@ import { cloneDeep, uniqueId } from 'lodash-es';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
+import { gainAt, gainEnvelope, setElementGain } from '@/utils/audioGain';
 
 export interface VideoSource {
   id: string,
@@ -84,6 +85,10 @@ export class VideoTrack implements BaseTractItem {
     this.height = this.source.height * scale;
   }
   silent = false;
+  // 音量百分比；淡入、淡出时长（秒）
+  volume = 100;
+  fadeIn = 0;
+  fadeOut = 0;
   audio: HTMLAudioElement | null = null;
   play(currentFrame: number) {
     if (!this.audio) {
@@ -94,6 +99,7 @@ export class VideoTrack implements BaseTractItem {
       console.log('🚀 ~ VideoTrack ~ play ~ this.audio.currentTime:', this.audio.currentTime);
       this.audio.play();
     }
+    setElementGain(this.audio, gainAt(gainEnvelope(this), currentFrame / baseFps));
   }
   pause() {
     if (this.audio && !this.audio.paused) {
@@ -106,6 +112,10 @@ export class VideoTrack implements BaseTractItem {
     copy.offsetL = this.offsetL + cutFrame - this.start;
     copy.offsetR = this.offsetR;
     copy.silent = this.silent;
+    // 淡入留在前半段，淡出移到后半段
+    copy.volume = this.volume;
+    copy.fadeOut = this.fadeOut;
+    this.fadeOut = 0;
     // 后半段沿用前半段的位置和尺寸，画布比例改过时也不会在分割处跳变
     Object.assign(copy, { width: this.width, height: this.height, centerX: this.centerX, centerY: this.centerY, scale: this.scale });
     // 入场动画留在前半段，出场动画移到后半段

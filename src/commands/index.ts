@@ -104,7 +104,7 @@ function describeClip(track: Track, line: number) {
   };
   if ('source' in track && 'id' in track.source) clip.assetId = track.source.id;
   if (track.type === 'video' || track.type === 'audio') {
-    Object.assign(clip, { trimStart: seconds(track.offsetL), trimEnd: seconds(track.offsetR), muted: Boolean(track.silent) });
+    Object.assign(clip, { trimStart: seconds(track.offsetL), trimEnd: seconds(track.offsetR), muted: Boolean(track.silent), volume: track.volume, fadeIn: track.fadeIn, fadeOut: track.fadeOut });
   }
   if (track.type !== 'audio') {
     Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale });
@@ -204,13 +204,13 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().addTrack(track);
     return describeById(track.id);
   },
-  update_clip({ clipId, start, duration, x, y, scale, muted, content, fontSize, fill, stroke }) {
+  update_clip({ clipId, start, duration, x, y, scale, muted, volume, fadeIn, fadeOut, content, fontSize, fill, stroke }) {
     const { track, line } = findClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
     const isText = track instanceof TextTrack;
     if ((content ?? fontSize ?? fill ?? stroke) !== undefined && !isText) throw new Error('content, fontSize, fill and stroke apply to text clips');
-    if (muted !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted applies to video and audio clips');
+    if ((muted ?? volume ?? fadeIn ?? fadeOut) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn and fadeOut apply to video and audio clips');
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
     if ((x ?? y ?? scale) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
     const previous = { start: track.start, end: track.end, frameCount: track.frameCount };
@@ -234,7 +234,12 @@ const handlers: Record<string, (args: Args) => unknown> = {
       if (typeof y === 'number') track.centerY = y;
       if (typeof scale === 'number') track.scale = scale;
     }
-    if (typeof muted === 'boolean' && (track.type === 'video' || track.type === 'audio')) track.silent = muted;
+    if (track.type === 'video' || track.type === 'audio') {
+      if (typeof muted === 'boolean') track.silent = muted;
+      if (typeof volume === 'number') track.volume = volume;
+      if (typeof fadeIn === 'number') track.fadeIn = fadeIn;
+      if (typeof fadeOut === 'number') track.fadeOut = fadeOut;
+    }
     if (isText) {
       if (typeof content === 'string') track.content = content;
       if (typeof fontSize === 'number') track.fontSize = fontSize;

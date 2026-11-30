@@ -14,6 +14,7 @@ import { baseFps } from '@/data/trackConfig';
 import { buildScene, type Size, type Track } from '@/render/scene';
 import { outputSize } from '@/data/canvas';
 import { drawFrame, loadFrameSources, type FrameLoader } from '@/render/drawFrame';
+import { gainEnvelope, scheduleGain, type GainEnvelope } from './audioGain';
 import { audioDecoder, imageDecoder, videoDecoder, type MediaAsset } from './webcodecs';
 
 export type { Track };
@@ -45,7 +46,7 @@ export function sourceWindow({ start, end, offsetL }: { start: number, end: numb
 }
 
 type AudioBuffers = { buffers(from: number, to: number): AsyncIterable<{ buffer: AudioBuffer, timestamp: number }> };
-export type AudioClip = ReturnType<typeof sourceWindow> & { sink: AudioBuffers };
+export type AudioClip = ReturnType<typeof sourceWindow> & { sink: AudioBuffers, envelope: GainEnvelope };
 
 export async function audioClips(tracks: Track[]) {
   const clips: AudioClip[] = [];
@@ -54,7 +55,7 @@ export async function audioClips(tracks: Track[]) {
     const asset = track instanceof AudioTrack
       ? await audioDecoder.decode({ id: track.source.id })
       : await videoDecoder.decode({ id: track.source.id });
-    if (asset.audioSink) clips.push({ ...sourceWindow(track), sink: asset.audioSink });
+    if (asset.audioSink) clips.push({ ...sourceWindow(track), sink: asset.audioSink, envelope: gainEnvelope(track) });
   }
   return clips;
 }
@@ -64,10 +65,13 @@ const audioWindow = 10;
 
 export async function mixAudio(clips: AudioClip[], start: number, end: number, { numberOfChannels, sampleRate }: { numberOfChannels: number, sampleRate: number } = exportOptions) {
   const context = new OfflineAudioContext(numberOfChannels, Math.max(1, Math.round((end - start) * sampleRate)), sampleRate);
-  for (const { sink, from, to, offset } of clips) {
+  for (const { sink, from, to, offset, envelope } of clips) {
     const clipStart = Math.max(start, offset);
     const clipEnd = Math.min(end, offset + to - from);
     if (clipEnd <= clipStart) continue;
+    const gain = context.createGain();
+    scheduleGain(gain.gain, envelope, clipStart, clipEnd, start);
+    gain.connect(context.destination);
     const sourceFrom = from + clipStart - offset;
     const sourceTo = from + clipEnd - offset;
     for await (const { buffer, timestamp } of sink.buffers(sourceFrom, sourceTo)) {
@@ -76,7 +80,7 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
       if (length <= 0) continue;
       const node = context.createBufferSource();
       node.buffer = buffer;
-      node.connect(context.destination);
+      node.connect(gain);
       node.start(clipStart - start + Math.max(0, timestamp - sourceFrom), skip, length);
     }
   }
