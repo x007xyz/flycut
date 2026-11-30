@@ -125,7 +125,8 @@ export class VideoTrack implements BaseTractItem {
     copy.animations = { ...cloneDeep(this.animations), in: defaultAnimations().in };
     this.animations.out = defaultAnimations().out;
 
-    this.offsetR += (this.end - cutFrame) * this.speed;
+    // 前半段的素材终点就是后半段的起点，避免时长取整后两段之间出现空隙或重叠
+    this.offsetR = this.frameCount - copy.offsetL;
     this.end = cutFrame;
     return copy;
   }
