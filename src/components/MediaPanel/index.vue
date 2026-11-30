@@ -34,7 +34,7 @@
         </div>
         <span v-if="asset.duration" class="absolute right-1 top-14 text-xs px-1 rounded-sm bg-black/60 text-white">{{ formatDuration(asset.duration) }}</span>
         <div class="px-2 py-1 text-xs truncate">{{ asset.name }}</div>
-        <div class="absolute top-1 right-1 hidden group-hover:flex gap-1">
+        <div class="absolute top-1 right-1 hidden group-hover:flex [@media(hover:none)]:flex gap-1">
           <button class="media-add w-6 h-6 rounded-sm bg-black/60 text-white" :title="t('添加到时间轴')" @click.stop="insertAsset(asset)">+</button>
           <button class="media-remove w-6 h-6 rounded-sm bg-black/60 text-white" :title="t('删除素材')" @click.stop="onRemove(asset)">×</button>
         </div>

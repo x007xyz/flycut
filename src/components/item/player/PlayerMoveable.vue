@@ -24,6 +24,7 @@
         class="move-target absolute"
         @click.stop="selectItem(item.id)"
         @mousedown="mousedown($event, item.id)"
+        @touchstart.passive="mousedown($event, item.id)"
     >
       <canvas
           :ref="el => setCanvas(item.id, el)"
@@ -241,7 +242,7 @@
     visualTrack(lineindex, itemindex).scale = newScale;
     target.style.transform = transform;
   }
-  function mousedown(event: MouseEvent, eleid: string) {
+  function mousedown(event: MouseEvent | TouchEvent, eleid: string) {
     event.stopPropagation();
     store.isPause = true;
     trackStore.selectTrackById(eleid);

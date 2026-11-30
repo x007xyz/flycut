@@ -1,6 +1,7 @@
 <template>
-  <div class="select-none relative pl-2" :style="attrWidth">
+  <div class="select-none relative pl-2" :class="{ 'absolute inset-0': embedded }" :style="embedded ? undefined : attrWidth">
     <SplitLine
+      v-if="!embedded"
 class="top-0 left-0 bottom-0" direction="vertical" :limitSize="limitSize" disabled
       v-model:newWidth="pageStore.attrWidth"
 />
@@ -21,6 +22,7 @@ class="top-0 left-0 bottom-0" direction="vertical" :limitSize="limitSize" disabl
   import SplitLine from '@/components/SplitLine.vue';
   import { usePageState } from '@/stores/pageState';
   import { computed, reactive, ref } from 'vue';
+  defineProps<{ embedded?: boolean }>();
   const pageStore = usePageState();
   const trackStore = useTrackState();
 
