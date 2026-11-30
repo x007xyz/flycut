@@ -89,11 +89,12 @@
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
   }
 
-  // 所有工程 meta.json 记录的素材（含其他标签页保存的当前工程），加上当前时间轴和撤销记录引用的素材
+  // 所有工程 meta.json 记录的素材（含其他标签页保存的当前工程），加上当前时间轴、撤销记录和剪贴板引用的素材
   async function usedAssets() {
     await project.refresh();
     const used = new Set(project.projects.flatMap(({ assets }) => assets));
-    [tracks.trackList, ...tracks.historyLines()].forEach(lines => lines.forEach(({ list }) => list.forEach(track => {
+    const clipboard = tracks.clipboard ? [{ type: tracks.clipboard.type, list: [tracks.clipboard] }] : [];
+    [tracks.trackList, ...tracks.historyLines(), clipboard].forEach(lines => lines.forEach(({ list }) => list.forEach(track => {
       if (track.type !== 'text') used.add((track as { source: { id: string }}).source.id);
     })));
     return used;
