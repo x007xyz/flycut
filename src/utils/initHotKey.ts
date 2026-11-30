@@ -46,6 +46,15 @@ export const initHotKey = () => {
       store.splitSelected(player.playStartFrame);
       return;
     }
+    if (mod && !shiftKey && !altKey && (key === 'c' || key === 'v' || key === 'd')) {
+      // 页面上有选中的文字时保留浏览器的复制
+      if (key === 'c' && window.getSelection()?.toString()) return;
+      event.preventDefault();
+      if (key === 'c') store.copySelected();
+      else if (key === 'v') store.pasteAt(player.playStartFrame);
+      else store.duplicateSelected();
+      return;
+    }
     if (mod && (key === '=' || key === '+' || key === '-')) {
       event.preventDefault();
       zoom(key === '-' ? -10 : 10);

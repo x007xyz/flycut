@@ -1,8 +1,9 @@
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, shallowRef } from 'vue';
+import { uniqueId } from 'lodash-es';
 import { defineStore } from 'pinia';
 import { checkTrackListOverlap } from '@/utils/storeUtil';
 import type { Track, TrackLineItem } from '@/class/Track';
-import { useTimelineHistory } from './timelineHistory';
+import { cloneTimeline, useTimelineHistory } from './timelineHistory';
 import { usePlayerState } from './playerState';
 
 export const useTrackState = defineStore('trackState', () => {
@@ -170,6 +171,32 @@ export const useTrackState = defineStore('trackState', () => {
     addTrack(tail, false);
   }
 
+  // 复制得到的片段快照，粘贴时再复制一份并分配新 ID
+  const clipboard = shallowRef<Track | null>(null);
+  function cloneTrack(track: Track) {
+    const [{ list: [copy] }] = cloneTimeline([{ type: track.type, list: [track] }]);
+    copy.id = uniqueId();
+    return copy;
+  }
+  function insertCopy(source: Track, start: number) {
+    const copy = cloneTrack(source);
+    copy.end = Math.max(0, start) + copy.end - copy.start;
+    copy.start = Math.max(0, start);
+    addTrack(copy);
+    selectTrackById(copy.id);
+  }
+  function copySelected() {
+    if (selectResource.value) clipboard.value = cloneTrack(selectResource.value);
+  }
+  function pasteAt(frame: number) {
+    if (clipboard.value) insertCopy(clipboard.value, frame);
+  }
+  /** 在选中片段之后紧接着放一份副本 */
+  function duplicateSelected() {
+    const active = selectResource.value;
+    if (active) insertCopy(active, active.end);
+  }
+
   const frameCount = computed(() => {
     return trackList.reduce((res, { list }) => {
       return Math.max(list.reduce((max, track) => Math.max(max, track.end), 0), res);
@@ -196,6 +223,10 @@ export const useTrackState = defineStore('trackState', () => {
     removeSelected,
     removeTracks,
     splitSelected,
+    clipboard,
+    copySelected,
+    pasteAt,
+    duplicateSelected,
     frameCount
   };
 });
