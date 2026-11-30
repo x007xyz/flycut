@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import { AudioTrack, type AudioSource } from '@/class/AudioTrack';
+import { ImageTrack, type ImageSource } from '@/class/ImageTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { useTrackState } from '@/stores/trackState';
 
@@ -115,6 +116,26 @@ describe('multi-select', () => {
     store.pasteAt(200);
     expect(starts(store)).toEqual([[200], [0, 200], [0, 200]]);
     expect(store.trackList[2].main).toBe(true);
+  });
+
+  it('keeps a pasted image below the video it was under', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    store.addTrack(new VideoTrack(source, 0));
+    store.trackList[0].main = true;
+    const image = new ImageTrack({ id: 'image', name: 'a.png', url: '', format: 'png', width: 640, height: 360 } as ImageSource, 0);
+    store.addTrack(image);
+    const video = new VideoTrack(source, 0);
+    store.addTrack(video);
+    store.addTrack(new VideoTrack(source, 200));
+    expect(store.trackList.map(({ type }) => type)).toEqual(['video', 'image', 'video']);
+    store.setSelection([video.id, image.id], image.id);
+    store.copySelected();
+    store.pasteAt(200);
+    const rowOf = (id: string) => store.trackList.findIndex(({ list }) => list.some(track => track.id === id));
+    const [videoCopy, imageCopy] = store.selectedTracks;
+    expect(videoCopy.type).toBe('video');
+    expect(rowOf(videoCopy.id)).toBeLessThan(rowOf(imageCopy.id));
   });
 
   it('pastes a video onto the main row when only audio comes below it', () => {

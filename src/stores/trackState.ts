@@ -238,7 +238,7 @@ export const useTrackState = defineStore('trackState', () => {
   }
   /**
    * 从 from 行往下找能放下的同类型行，都放不下时在 from 处新建一行（音频放到最下面，其他不放到主轨下面）。
-   * 主轨是最下面的视频行，后面还有更低层的同类型副本要放时不能占用主轨，否则它们只能放到主轨上面，层次会反过来
+   * 主轨下面只能放音频，后面还有更低层的画面副本要放时不能占用主轨，否则它们只能放到主轨上面，层次会反过来
    */
   function placeFrom(copy: Track, from: number, allowMain: boolean) {
     for (let line = from; line < trackList.length; line++) {
@@ -269,8 +269,8 @@ export const useTrackState = defineStore('trackState', () => {
       const copy = cloneTrack(source);
       copy.start += offset;
       copy.end += offset;
-      const lowerOfSameType = sources.some((other, i) => i > index && lines[i] !== lines[index] && other.type === source.type);
-      placeFrom(copy, floor, !lowerOfSameType);
+      const lowerVisual = sources.some((other, i) => i > index && lines[i] !== lines[index] && other.type !== 'audio');
+      placeFrom(copy, floor, !lowerVisual);
       copies.push(copy);
       lowest = Math.max(...copies.filter((_, i) => lines[i] === lines[index]).map(lineOf));
     });
