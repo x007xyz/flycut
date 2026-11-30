@@ -12,7 +12,7 @@ export interface AudioSource {
 
 export class AudioTrack implements BaseTractItem {
   id: string;
-  type: TrackType = 'audio';
+  type = 'audio' as const;
   source: AudioSource;
   name: string;
   format: string;

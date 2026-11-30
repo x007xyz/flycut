@@ -14,7 +14,7 @@
   });
 
   function calcStyle(item: { fill: string, stroke?: string, textBackgroundColor?: string }) {
-    const style = { color: item.fill };
+    const style: Record<string, string> = { color: item.fill };
     const strokeWidth = 2;
     const strokeColor = item.stroke;
     if (strokeColor) {

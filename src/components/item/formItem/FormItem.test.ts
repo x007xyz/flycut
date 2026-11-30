@@ -5,6 +5,7 @@ import { nextTick } from 'vue';
 import { ElSlider } from 'element-plus';
 import FormItem from './FormItem.vue';
 import { useTrackState } from '@/stores/trackState';
+import type { TextTrack } from '@/class/TextTrack';
 
 vi.mock('./color/ColorPicker.vue', () => ({ default: { template: '<div />' }}));
 vi.mock('element-plus/es/components/tabs/style/css', () => ({}));
@@ -32,21 +33,21 @@ describe('selected track attribute values', () => {
       props: { componentData: { dataType: 'Slider', mappingKey: 'scale', attr: { min: 1, max: 200 }}},
       global: { plugins: [pinia], components: { ElSlider }}
     });
-    store.selectResource.scale = 350;
+    (store.selectResource as TextTrack).scale = 350;
     await nextTick();
     await nextTick();
-    expect(store.selectResource.scale).toBe(350);
+    expect((store.selectResource as TextTrack).scale).toBe(350);
     expect(wrapper.findComponent(ElSlider).props('modelValue')).toBe(200);
     expect(wrapper.text()).toContain('350');
     await wrapper.get('[role="slider"]').trigger('keydown', { key: 'ArrowLeft' });
     await nextTick();
-    expect(store.selectResource.scale).toBe(199);
-    store.selectResource.scale = -10;
+    expect((store.selectResource as TextTrack).scale).toBe(199);
+    (store.selectResource as TextTrack).scale = -10;
     await nextTick();
-    expect(store.selectResource.scale).toBe(-10);
+    expect((store.selectResource as TextTrack).scale).toBe(-10);
     expect(wrapper.findComponent(ElSlider).props('modelValue')).toBe(1);
     wrapper.unmount();
-    pinia._s.forEach(item => item.$dispose());
+    (pinia as unknown as { _s: Map<string, { $dispose(): void }> })._s.forEach(item => item.$dispose());
   });
   it('refreshes edited values after undo and redo replace a track at the same selection', async() => {
     const pinia = createPinia();
@@ -84,6 +85,6 @@ describe('selected track attribute values', () => {
     await nextTick();
     expect(wrapper.get('input').element.value).toBe('');
     wrapper.unmount();
-    pinia._s.forEach(item => item.$dispose());
+    (pinia as unknown as { _s: Map<string, { $dispose(): void }> })._s.forEach(item => item.$dispose());
   });
 });

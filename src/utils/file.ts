@@ -10,68 +10,6 @@ export const compareSize = (size: number, target: string): boolean => {
   return size > parseInt(target) * k ** i;
 };
 
-interface OSSPolicy {
-  expire: number;
-  policy: string;
-  signature: string;
-  accessid: string;
-  host: string;
-  dir: string;
-}
-
-let policy: OSSPolicy | undefined;
-
-(async() => {
-  const response = await fetch('https://zpoftcpzawaz.cloud.sealos.io');
-  policy = await response.json();
-})();
-
-// 上传文件并获取URL
-export const uploadFile = (file: File, onProgress?: (percentComplete: string) => any): Promise<string> => {
-  if (!policy) {
-    console.error('OSS policy is not set');
-    throw new Error('OSS policy is not set');
-  }
-  const formData = new FormData();
-
-  // 'key' : g_object_name,
-  // 'policy': policyBase64,
-  // 'OSSAccessKeyId': accessid, 
-  // 'success_action_status' : '200', //让服务端返回200,不然，默认会返回204
-  // 'callback' : callbackbody,
-  // 'signature': signature,
-  formData.append('policy', policy.policy);
-  formData.append('OSSAccessKeyId', policy.accessid);
-  formData.append('signature', policy.signature);
-  const key = policy.dir + Date.now().toString();
-  formData.append('key', key);
-  formData.append('success_action_status', '200');
-  formData.append('file', file);
-
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    // 为请求设置headers
-    xhr.open('POST', policy.host);
-    xhr.onload = () => {
-      if (xhr.status === 200) {
-        resolve(`${policy?.host}/${key}`);
-      } else {
-        reject(xhr);
-      }
-    };
-    xhr.upload.onprogress = event => {
-      if (event.lengthComputable) {
-        const percentComplete = ((event.loaded / event.total) * 100).toFixed(0);
-        onProgress && onProgress(percentComplete);
-      }
-    };
-    xhr.onerror = () => {
-      reject(xhr.statusText);
-    };
-    xhr.send(formData);
-  });
-};
-
 interface FileUploadOptions {
   accept: string
   multiple: boolean
@@ -91,8 +29,8 @@ export const selectFile = (options: FileUploadOptions): Promise<File[]> => {
       input.removeAttribute('multiple');
     }
     // 绑定事件
-    input.onchange = function() {
-      let files = Array.from(this.files);
+    input.onchange = () => {
+      let files = Array.from(input.files ?? []);
       // 获取文件列表
       if (files) {
         const length = files.length;
@@ -117,37 +55,11 @@ export const selectFile = (options: FileUploadOptions): Promise<File[]> => {
       }
     };
 
-    input.oncancel = function() {
+    input.oncancel = () => {
       reject(new Error('No files selected'));
     };
     input.click();
   });
-};
-
-export const fileAsDataUrl = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      resolve(reader.result as string);
-    };
-    reader.onerror = () => {
-      reject(reader.error);
-    };
-    reader.readAsDataURL(file);
-  });
-};
-
-export const getVideoCoverUrl = (url: string) => {
-  return `${url}?x-oss-process=video/snapshot,t_0,f_png,w_720,m_fast,ar_auto`;
-};
-
-// 计算文件大小
-export const getFileSize = (size: number): string => {
-  if (!size) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
-  const i = Math.floor(Math.log(size) / Math.log(k));
-  return `${(size / k ** i).toFixed(2)} ${sizes[i]}`;
 };
 
 // 将Base64数据转换为Blob对象
@@ -170,36 +82,4 @@ export function base64ToBlob(base64Data: string, contentType: string) {
   }
 
   return new Blob(byteArrays, { type: contentType });
-}
-
-// 将Blob对象转换为File对象
-export function blobToFile(blob: Blob, fileName: string) {
-  const file = new File([blob], fileName, { type: blob.type });
-  return file;
-}
-
-// const fontList = fontJson
-
-// // 下载贴图字体
-// export function downStickerFont(layers) {
-//   return Promise.all(
-//     layers.map((item: any) => {
-//       if (item.fontFamily && fontList.find((font) => font.name === item.fontFamily)) {
-//         const font = new FontFaceObserver(item.fontFamily)
-//         return font.load(null, 150000)
-//       }
-//       return Promise.resolve()
-//     }),
-//   )
-// }
-
-export async function getResourceType4Response(url: string) {
-  try {
-    const response = await fetch(url);
-    const contentType = response.headers.get('Content-Type');
-    return contentType || null; // 如果没有 Content-Type 头，返回null
-  } catch (error) {
-    console.error('Error fetching image type:', error);
-    return null;
-  }
 }

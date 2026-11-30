@@ -62,7 +62,7 @@ export async function audioClips(tracks: Track[]) {
 // 按时间窗口混音，避免长时间轴一次性分配整段未压缩音频
 const audioWindow = 10;
 
-export async function mixAudio(clips: AudioClip[], start: number, end: number, { numberOfChannels, sampleRate } = exportOptions) {
+export async function mixAudio(clips: AudioClip[], start: number, end: number, { numberOfChannels, sampleRate }: { numberOfChannels: number, sampleRate: number } = exportOptions) {
   const context = new OfflineAudioContext(numberOfChannels, Math.max(1, Math.round((end - start) * sampleRate)), sampleRate);
   for (const { sink, from, to, offset } of clips) {
     const clipStart = Math.max(start, offset);

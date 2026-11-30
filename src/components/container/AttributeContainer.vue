@@ -27,8 +27,8 @@ class="top-0 left-0 bottom-0" direction="vertical" :limitSize="limitSize" disabl
   // 将data下的配置导入
   const attributeFiles = import.meta.glob('@/data/options/*.ts', { eager: true });
   for (const path in attributeFiles) {
-    const name = path.match(/(?<=\/)(\w+)(?=\.ts)/) || [];
-    TrackOptionsConfig[name[0]] = (attributeFiles[path] as { Options: Record<string, any> }).Options;
+    const [name] = path.match(/(?<=\/)(\w+)(?=\.ts)/) ?? [''];
+    TrackOptionsConfig[name] = (attributeFiles[path] as { Options: Record<string, any> }).Options;
   }
 
   const selectTrackOptionsConfig = computed(() => {

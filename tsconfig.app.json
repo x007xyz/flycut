@@ -1,21 +1,21 @@
 {
-  "extends": "@vue/tsconfig/tsconfig.web.json",
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
   "include": ["env.d.ts", "src/**/*", "src/**/*.vue", "*.d.ts", "src/types/index.d.ts"],
   "exclude": ["src/**/__tests__/*"],
   "compilerOptions": {
     "composite": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "baseUrl": ".",
     "types": [
       "node",
       "lodash-es",
-      "vite/client",
-      "element-plus/global"
+      "vite/client"
     ],
     "paths": {
       "@/*": ["./src/*"],
       "pages/*": ["./src/pages/*"],
-      "@flycut/timeline-kit/core": ["./node_modules/@flycut/timeline-kit/dist/types/src/core-entry.d.ts"],
-      "@flycut/timeline-kit/vue": ["./node_modules/@flycut/timeline-kit/dist/types/adapters/vue/index.d.ts"]
+      "element-plus/es/*": ["./node_modules/element-plus/es/*"],
+      "@element-plus/icons-vue": ["./node_modules/@element-plus/icons-vue/dist/types/index.d.ts"]
     }
   }
 }

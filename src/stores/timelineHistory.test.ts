@@ -24,7 +24,9 @@ function setup(limit = 50) {
   const add = () => lines.push({ type: 'video', main: true, list: [new Clip() as any] });
   return { scope, lines, selection, dragging, apply, history, add };
 }
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('timeline history', () => {
   it('uses a restored timeline as the baseline and cancels pending commits', () => {

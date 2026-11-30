@@ -77,7 +77,7 @@
   import {
     ChevronDown, Clapperboard, Download, FilePlus2, FolderClosed, FolderOpen, LoaderCircle, Moon, Package, Pencil,
     RectangleHorizontal, RectangleVertical, Sun, Trash2
-  } from 'lucide-vue-next';
+  } from '@lucide/vue';
   import type { AcceptableValue } from 'reka-ui';
   import { Button } from '@/components/ui/button';
   import { Switch } from '@/components/ui/switch';

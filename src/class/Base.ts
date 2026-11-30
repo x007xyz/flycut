@@ -1,6 +1,3 @@
-// import { file2ArrayBuffer } from '@/utils/common';
-import SparkMD5 from 'spark-md5';
-
 // export const getVideoMetaInfo = async(url: string): Promise<{ duration: number, width: number, height: number }> => {
 //   const video = document.createElement('video');
 //   video.muted = true;

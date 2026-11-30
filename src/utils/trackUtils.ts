@@ -1,7 +1,7 @@
 import { AudioTrack } from '@/class/AudioTrack';
 import type { BaseTractItem } from '@/class/Base';
 import { VideoTrack } from '@/class/VideoTrack';
-import type { TrackLineItem } from '@/stores/trackState';
+import type { TrackLineItem } from '@/class/Track';
 
 /**
  * 检查 checkItem 是否与当前 trackList 存在帧重叠部分

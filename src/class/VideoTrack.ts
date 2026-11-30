@@ -15,7 +15,7 @@ export interface VideoSource {
 
 export class VideoTrack implements BaseTractItem {
   id: string;
-  type: TrackType = 'video';
+  type = 'video' as const;
   source: VideoSource;
   animations: ClipAnimations = defaultAnimations();
   name: string;
