@@ -81,4 +81,19 @@ describe('multi-select', () => {
     store.duplicateSelected();
     expect(starts(store)).toEqual([[0, 100, 200, 300, 400, 460, 560]]);
   });
+
+  it('keeps the layer order of overlapping clips pasted onto new rows', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const bottom = new VideoTrack(source, 0);
+    store.addTrack(bottom);
+    const top = new VideoTrack(source, 0);
+    top.scale = 50;
+    store.addTrack(top);
+    expect(store.trackList.map(({ list }) => list[0].id)).toEqual([top.id, bottom.id]);
+    store.setSelection([top.id, bottom.id], top.id);
+    store.copySelected();
+    store.pasteAt(0);
+    expect(store.trackList.map(({ list }) => (list[0] as VideoTrack).scale)).toEqual([50, 100, 50, 100]);
+  });
 });
