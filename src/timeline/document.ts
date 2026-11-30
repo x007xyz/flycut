@@ -54,12 +54,12 @@ export function applyDocument(lines: TrackLineItem[], document: TimelineDocument
       track.start = msFrame(clip.startMs);
       track.end = moved ? track.start + length : Math.max(track.start + 1, msFrame(clip.endMs));
       if (trimmable(track) && clip.trim) {
-        const { speed } = track;
-        const offsetL = clip.trim.startMs === frameMs(track.offsetL / speed) ? track.offsetL : Math.round(clip.trim.startMs * baseFps / 1000 * speed);
-        // 只移动时保留原裁剪量，避免速度换算的取整误差累积
-        if (!moved || offsetL !== track.offsetL) {
-          track.offsetL = offsetL;
-          track.offsetR = Math.max(0, track.frameCount - offsetL - Math.round((track.end - track.start) * speed));
+        const { speed, frameCount } = track;
+        const sourceFrame = (ms: number) => Math.round(ms * baseFps / 1000 * speed);
+        // 只改动被拖动的一侧，另一侧保留原裁剪量，避免速度换算的取整误差累积
+        if (Math.abs(clip.trim.startMs - frameMs(track.offsetL / speed)) >= 0.5) track.offsetL = sourceFrame(clip.trim.startMs);
+        if (Math.abs(clip.trim.endMs - frameMs((frameCount - track.offsetR) / speed)) >= 0.5) {
+          track.offsetR = Math.max(0, frameCount - sourceFrame(clip.trim.endMs));
         }
       }
       return [track];
