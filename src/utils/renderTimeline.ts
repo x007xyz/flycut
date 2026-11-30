@@ -37,9 +37,9 @@ export async function isExportSupported(playerSize: Size, settings: ExportSettin
 }
 
 // 片段在素材中的可见区间与在时间轴上的起点，单位为秒
-export function sourceWindow({ start, end, offsetL }: { start: number, end: number, offsetL: number }) {
+export function sourceWindow({ start, end, offsetL, speed = 1 }: { start: number, end: number, offsetL: number, speed?: number }) {
   const from = offsetL / baseFps;
-  return { from, to: from + (end - start) / baseFps, offset: start / baseFps };
+  return { from, to: from + (end - start) * speed / baseFps, offset: start / baseFps, speed };
 }
 
 type AudioBuffers = { buffers(from: number, to: number): AsyncIterable<{ buffer: AudioBuffer, timestamp: number }> };
@@ -62,23 +62,25 @@ const audioWindow = 10;
 
 export async function mixAudio(clips: AudioClip[], start: number, end: number, { numberOfChannels, sampleRate }: { numberOfChannels: number, sampleRate: number } = exportOptions) {
   const context = new OfflineAudioContext(numberOfChannels, Math.max(1, Math.round((end - start) * sampleRate)), sampleRate);
-  for (const { sink, from, to, offset, envelope } of clips) {
+  for (const { sink, from, to, offset, speed, envelope } of clips) {
     const clipStart = Math.max(start, offset);
-    const clipEnd = Math.min(end, offset + to - from);
+    const clipEnd = Math.min(end, offset + (to - from) / speed);
     if (clipEnd <= clipStart) continue;
     const gain = context.createGain();
     scheduleGain(gain.gain, envelope, clipStart, clipEnd, start);
     gain.connect(context.destination);
-    const sourceFrom = from + clipStart - offset;
-    const sourceTo = from + clipEnd - offset;
+    const sourceFrom = from + (clipStart - offset) * speed;
+    const sourceTo = from + (clipEnd - offset) * speed;
     for await (const { buffer, timestamp } of sink.buffers(sourceFrom, sourceTo)) {
       const skip = Math.max(0, sourceFrom - timestamp);
       const length = Math.min(buffer.duration - skip, sourceTo - Math.max(timestamp, sourceFrom));
       if (length <= 0) continue;
       const node = context.createBufferSource();
       node.buffer = buffer;
+      node.playbackRate.value = speed;
       node.connect(gain);
-      node.start(clipStart - start + Math.max(0, timestamp - sourceFrom), skip, length);
+      // offset 与 duration 以素材秒计，开始时间以时间轴秒计
+      node.start(clipStart - start + Math.max(0, timestamp - sourceFrom) / speed, skip, length);
     }
   }
   return context.startRendering();

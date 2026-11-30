@@ -152,7 +152,10 @@
       }
     },
     set(value) {
-      if (selectResource.value && props.componentData.mappingKey) {
+      // update 用于需要联动其他属性的字段（如速度会改变片段长度）
+      if (selectResource.value && props.componentData.update) {
+        props.componentData.update(value);
+      } else if (selectResource.value && props.componentData.mappingKey) {
         set(selectResource.value, props.componentData.mappingKey, value);
       }
     }

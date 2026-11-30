@@ -104,7 +104,7 @@ function describeClip(track: Track, line: number) {
   };
   if ('source' in track && 'id' in track.source) clip.assetId = track.source.id;
   if (track.type === 'video' || track.type === 'audio') {
-    Object.assign(clip, { trimStart: seconds(track.offsetL), trimEnd: seconds(track.offsetR), muted: Boolean(track.silent), volume: track.volume, fadeIn: track.fadeIn, fadeOut: track.fadeOut });
+    Object.assign(clip, { trimStart: seconds(track.offsetL), trimEnd: seconds(track.offsetR), muted: Boolean(track.silent), volume: track.volume, fadeIn: track.fadeIn, fadeOut: track.fadeOut, speed: track.speed });
   }
   if (track.type !== 'audio') {
     Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale });
@@ -204,20 +204,24 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().addTrack(track);
     return describeById(track.id);
   },
-  update_clip({ clipId, start, duration, x, y, scale, muted, volume, fadeIn, fadeOut, content, fontSize, fill, stroke }) {
+  update_clip({ clipId, start, duration, x, y, scale, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke }) {
     const { track, line } = findClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
     const isText = track instanceof TextTrack;
     if ((content ?? fontSize ?? fill ?? stroke) !== undefined && !isText) throw new Error('content, fontSize, fill and stroke apply to text clips');
-    if ((muted ?? volume ?? fadeIn ?? fadeOut) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn and fadeOut apply to video and audio clips');
+    if ((muted ?? volume ?? fadeIn ?? fadeOut ?? speed) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn, fadeOut and speed apply to video and audio clips');
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
     if ((x ?? y ?? scale) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
-    const previous = { start: track.start, end: track.end, frameCount: track.frameCount };
+    const previous = { start: track.start, end: track.end, frameCount: track.frameCount, ...('speed' in track ? { speed: track.speed } : {}) };
     if (typeof start === 'number') {
       const length = track.end - track.start;
       track.start = frames(start);
       track.end = track.start + length;
+    }
+    if (typeof speed === 'number' && (track.type === 'video' || track.type === 'audio')) {
+      track.speed = speed;
+      track.end = track.start + Math.max(1, Math.round((track.frameCount - track.offsetL - track.offsetR) / speed));
     }
     if (typeof duration === 'number') {
       track.frameCount = Math.max(1, frames(duration));
@@ -269,7 +273,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if (left + right >= track.frameCount) throw new Error(`Trim leaves nothing of the ${seconds(track.frameCount)}s source`);
     useTrackState().flushHistory();
     const previous = { offsetL: track.offsetL, offsetR: track.offsetR, end: track.end };
-    Object.assign(track, { offsetL: left, offsetR: right, end: track.start + track.frameCount - left - right });
+    Object.assign(track, { offsetL: left, offsetR: right, end: track.start + Math.max(1, Math.round((track.frameCount - left - right) / track.speed)) });
     try {
       placeOnLine(track, findClip(clipId).line);
     } catch (error) {

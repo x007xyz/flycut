@@ -171,6 +171,20 @@ export const useTrackState = defineStore('trackState', () => {
     addTrack(tail, false);
   }
 
+  /** 改变选中音视频片段的速度：起点不动，按素材可见长度重新计算终点；与同轨片段重叠时挪到其他轨道 */
+  function setSpeed(speed: number) {
+    const active = selectResource.value;
+    if (!active || (active.type !== 'video' && active.type !== 'audio') || !(speed > 0)) return;
+    active.speed = speed;
+    active.end = active.start + Math.max(1, Math.round((active.frameCount - active.offsetL - active.offsetR) / speed));
+    const { line, index } = selectTrackItem;
+    if (trackList[line].list.some(other => other !== active && other.start < active.end && active.start < other.end)) {
+      removeTrack(line, index);
+      addTrack(active, false);
+      selectTrackById(active.id);
+    }
+  }
+
   // 复制得到的片段快照，粘贴时再复制一份并分配新 ID
   const clipboard = shallowRef<Track | null>(null);
   function cloneTrack(track: Track) {
@@ -223,6 +237,7 @@ export const useTrackState = defineStore('trackState', () => {
     removeSelected,
     removeTracks,
     splitSelected,
+    setSpeed,
     clipboard,
     copySelected,
     pasteAt,
