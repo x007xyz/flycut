@@ -2,12 +2,12 @@
   <Tabs
       v-if="componentData.dataType === 'Tabs'"
       v-model="activeTab"
-      class="attr-tabs gap-0"
+      class="attr-tabs h-full gap-0"
   >
     <TabsList class="w-full rounded-none">
       <TabsTrigger v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="paneIndex">{{ pane.name }}</TabsTrigger>
     </TabsList>
-    <TabsContent v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="paneIndex" class="pt-2">
+    <TabsContent v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="paneIndex" class="min-h-0 overflow-y-auto pt-2 pb-4">
       <AttrContainer :attrData="pane.children" />
     </TabsContent>
   </Tabs>
