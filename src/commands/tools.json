@@ -111,7 +111,7 @@
   },
   {
     "name": "update_clip",
-    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted, volume (percent, 100 = original), fadeIn and fadeOut (seconds) and speed (playback rate, 1 = original; changes the clip length) apply to video and audio; crop (percent cut from each side, the rest stays in place) applies to video and image; content, fontSize, fill and stroke apply to text.",
+    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted, volume (percent, 100 = original), fadeIn and fadeOut (seconds) and speed (playback rate, 1 = original; changes the clip length) apply to video and audio; crop (percent cut from each side, the rest stays in place) and adjust (filter: brightness, contrast and saturation in percent, 100 = original; hue rotation in degrees) apply to video and image; content, fontSize, fill and stroke apply to text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -143,6 +143,16 @@
             "top": { "type": "number", "minimum": 0, "maximum": 90 },
             "right": { "type": "number", "minimum": 0, "maximum": 90 },
             "bottom": { "type": "number", "minimum": 0, "maximum": 90 }
+          },
+          "additionalProperties": false
+        },
+        "adjust": {
+          "type": "object",
+          "properties": {
+            "brightness": { "type": "number", "minimum": 0, "maximum": 200 },
+            "contrast": { "type": "number", "minimum": 0, "maximum": 200 },
+            "saturation": { "type": "number", "minimum": 0, "maximum": 200 },
+            "hue": { "type": "number", "minimum": -180, "maximum": 180 }
           },
           "additionalProperties": false
         },

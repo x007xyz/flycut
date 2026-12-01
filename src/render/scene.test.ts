@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TextTrack } from '@/class/TextTrack';
 import { VideoTrack } from '@/class/VideoTrack';
-import { buildScene, croppedRect, frameKey } from './scene';
+import { adjustFilter, buildScene, croppedRect, frameKey, noAdjust } from './scene';
 
 vi.mock('@/utils/common', () => ({ getTextRect: () => ({ width: 40, height: 20 }) }));
 
@@ -38,6 +38,15 @@ describe('buildScene', () => {
     if (layer.kind !== 'video' || !layer.crop) throw new Error('expected a cropped video layer');
     expect(croppedRect(layer.rect, layer.crop)).toEqual({ x: 90, y: 32, width: 90, height: 192 });
     expect(croppedRect(layer.rect, { left: 60, top: 0, right: 60, bottom: 0 }).width).toBe(0);
+  });
+
+  it('turns the filter into a canvas filter string', () => {
+    expect(adjustFilter(noAdjust())).toBe('');
+    expect(adjustFilter({ brightness: 120, contrast: 100, saturation: 0, hue: -30 })).toBe('brightness(120%) saturate(0%) hue-rotate(-30deg)');
+    const track = video();
+    expect(buildScene([track], 0, size).layers[0]).not.toHaveProperty('filter');
+    track.adjust = { ...noAdjust(), contrast: 150 };
+    expect(buildScene([track], 0, size).layers[0]).toMatchObject({ filter: 'contrast(150%)' });
   });
 
   it('changes the frame key only when the picture changes', () => {

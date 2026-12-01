@@ -11,6 +11,19 @@ export type Rect = { x: number, y: number, width: number, height: number };
 // 四边各裁掉的百分比
 export type Crop = { left: number, top: number, right: number, bottom: number };
 export const noCrop = (): Crop => ({ left: 0, top: 0, right: 0, bottom: 0 });
+// 滤镜调色：亮度、对比度、饱和度为百分比（100 为原样），色相为旋转角度
+export type Adjust = { brightness: number, contrast: number, saturation: number, hue: number };
+export const noAdjust = (): Adjust => ({ brightness: 100, contrast: 100, saturation: 100, hue: 0 });
+
+/** 转成 canvas / CSS 的 filter 字符串，原样时返回空字符串 */
+export function adjustFilter({ brightness, contrast, saturation, hue }: Adjust) {
+  return [
+    brightness !== 100 && `brightness(${brightness}%)`,
+    contrast !== 100 && `contrast(${contrast}%)`,
+    saturation !== 100 && `saturate(${saturation}%)`,
+    hue && `hue-rotate(${hue}deg)`
+  ].filter(Boolean).join(' ');
+}
 
 export interface TextStyle {
   content: string,
@@ -23,8 +36,8 @@ export interface TextStyle {
 
 // motion 为动画叠加在基础位置上的变换：x、y 为像素偏移，围绕图层中心缩放和旋转
 export type Layer = (
-  | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect, crop?: Crop }
-  | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect, crop?: Crop }
+  | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect, crop?: Crop, filter?: string }
+  | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect, crop?: Crop, filter?: string }
   | { kind: 'text', clipId: string, x: number, y: number, style: TextStyle }
 ) & { motion?: Omit<Motion, 'reveal'> };
 
@@ -40,8 +53,12 @@ function rectOf(track: ImageTrack | VideoTrack, { width, height }: Size): Rect {
   return { x: track.getDrawX(width), y: track.getDrawY(height), width: track.drawWidth, height: track.drawHeight };
 }
 
-function cropOf({ crop }: ImageTrack | VideoTrack) {
-  return crop && (crop.left || crop.top || crop.right || crop.bottom) ? { crop: { ...crop }} : {};
+function cropOf({ crop, adjust }: ImageTrack | VideoTrack) {
+  const filter = adjust ? adjustFilter(adjust) : '';
+  return {
+    ...(crop && (crop.left || crop.top || crop.right || crop.bottom) ? { crop: { ...crop }} : {}),
+    ...(filter ? { filter } : {})
+  };
 }
 
 /** 裁剪后留下的区域，素材留在原位置，不重新居中 */

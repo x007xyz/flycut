@@ -858,6 +858,30 @@ test('cropping hides the cut edge in the preview and is saved', async({ page }) 
   expect(await hits(0.95)).toBe(true);
 });
 
+test('a zero-saturation filter turns the preview grey and is saved', async({ page }) => {
+  await addMedia(page);
+  await expectImported(page);
+  const target = page.locator('.move-target[data-kind="video"]');
+  await target.click();
+  // 统计 RGB 三个分量不同的不透明像素
+  const colorful = () => target.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] && Math.max(Math.abs(data[i] - data[i + 1]), Math.abs(data[i + 1] - data[i + 2])) > 2) count++;
+    }
+    return count;
+  });
+  await expect.poll(colorful).toBeGreaterThan(0);
+  await page.getByRole('button', { name: '滤镜' }).click();
+  const saturation = page.locator('.formItem', { hasText: /^饱和度/ });
+  await saturation.getByRole('slider').focus();
+  await page.keyboard.press('Home');
+  await expect(saturation).toContainText('0%');
+  await expect.poll(async() => videoClips(await readDraft(page))?.[0]?.ad).toEqual([100, 100, 0, 0]);
+  await expect.poll(colorful).toBe(0);
+});
+
 test('exported MP4 keeps the position the video was dragged to', async({ page }) => {
   await addMedia(page);
   await expectImported(page);

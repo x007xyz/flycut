@@ -144,6 +144,23 @@ describe('crop drafts', () => {
   });
 });
 
+describe('filter drafts', () => {
+  it('stores the filter compactly and keeps it through split', async() => {
+    const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');
+    const track = new VideoTrack({ ...source, id: 'a'.repeat(64) }, 0);
+    const plain = JSON.parse(encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track] }]), 60, 0));
+    expect(plain.lines[0].c[0]).not.toHaveProperty('ad');
+    track.adjust = { brightness: 110, contrast: 100, saturation: 0, hue: 30 };
+    const tail = track.split(60);
+    expect(tail.adjust).toEqual(track.adjust);
+    expect(tail.adjust).not.toBe(track.adjust);
+    const json = encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track] }]), 60, 0);
+    expect(JSON.parse(json).lines[0].c[0].ad).toEqual([110, 100, 0, 30]);
+    expect(() => validateDraft(json)).not.toThrow();
+    expect(() => validateDraft(json.replace('[110,100,0,30]', '[-1,100,0,30]'))).toThrow();
+  });
+});
+
 describe('clip speed drafts', () => {
   it('stores non-default speed compactly', async() => {
     const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');

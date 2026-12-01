@@ -50,9 +50,19 @@ function drawCropped(ctx: Context, source: Drawable, rect: Rect, crop: Crop) {
 }
 
 export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
-  if (layer.kind === 'text') drawText(ctx, layer.x, layer.y, layer.style);
-  else if (image && layer.crop) drawCropped(ctx, image, layer.rect, layer.crop);
-  else if (image) drawMedia(ctx, image, layer.rect);
+  if (layer.kind === 'text') {
+    drawText(ctx, layer.x, layer.y, layer.style);
+    return;
+  }
+  if (!image) return;
+  if (layer.filter) {
+    ctx.save();
+    // 叠加在动画的模糊之后
+    ctx.filter = ctx.filter && ctx.filter !== 'none' ? `${ctx.filter} ${layer.filter}` : layer.filter;
+  }
+  if (layer.crop) drawCropped(ctx, image, layer.rect, layer.crop);
+  else drawMedia(ctx, image, layer.rect);
+  if (layer.filter) ctx.restore();
 }
 
 function boxOf(ctx: Context, layer: Layer): Rect {
