@@ -74,6 +74,12 @@
       </ToggleGroup>
     </div>
   </div>
+  <div class="formItem" v-else-if="componentData.dataType === 'Keyframe'">
+    <span class="formTitle">{{ t(componentData.name) }}</span>
+    <div class="formContent">
+      <KeyframeControl />
+    </div>
+  </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Select'">
     <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContent">
@@ -120,6 +126,7 @@
   import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
   import { Switch } from '@/components/ui/switch';
   import AttrContainer from '@/components/item/formItem/AttrContainer.vue';
+  import KeyframeControl from '@/components/item/formItem/KeyframeControl.vue';
   import { ref, computed } from 'vue';
   import { useTrackState } from '@/stores/trackState';
   import { storeToRefs } from 'pinia';
@@ -145,7 +152,10 @@
   const { selectResource } = storeToRefs(trackStore);
   const formValue = computed({
     get() {
-      if (selectResource.value) {
+      // value 用于显示值不直接存在片段上的字段（如有关键帧时的位置）
+      if (selectResource.value && props.componentData.value) {
+        return props.componentData.value(selectResource.value);
+      } else if (selectResource.value) {
         return get(selectResource.value, props.componentData.mappingKey);
       } else {
         return null;

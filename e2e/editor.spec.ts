@@ -950,6 +950,42 @@ test('a dissolve transition keeps the previous clip on screen over the next one 
   expect(await targets.evaluateAll(elements => elements.map(element => getComputedStyle(element).pointerEvents === 'none'))).toEqual([false, true]);
 });
 
+test('position and opacity keyframes animate the preview and are saved', async({ page }) => {
+  await addMedia(page);
+  await expectImported(page);
+  const target = page.locator('.move-target[data-kind="video"]');
+  await target.click();
+  await page.keyboard.press('Home');
+  const count = page.getByTestId('keyframe-count');
+  await page.getByRole('button', { name: '添加关键帧' }).click();
+  await expect(count).toHaveText('1');
+  const press = (key: string, times: number) => Array.from({ length: times })
+    .reduce<Promise<void>>(done => done.then(() => page.keyboard.press(key)), Promise.resolve());
+  await press('ArrowRight', 10);
+  const x = page.locator('.formItem:visible', { hasText: /^x/ }).getByRole('spinbutton');
+  await x.fill('100');
+  await x.press('Enter');
+  await page.locator('.formItem:visible', { hasText: /^不透明度/ }).getByRole('slider')
+    .press('Home');
+  await expect(count).toHaveText('2');
+  await expect(page.getByRole('button', { name: '删除关键帧' })).toBeVisible();
+  await expect.poll(async() => videoClips(await readDraft(page))?.[0]?.kf).toEqual([[0, 0, 0, 100, 100], [10, 100, 0, 100, 0]]);
+  expect(videoClips(await readDraft(page))?.[0]?.x).toBeUndefined();
+  const left = async() => (await target.boundingBox())!.x;
+  const end = await left();
+  const opacity = () => target.locator('canvas').evaluate(canvas => Number(getComputedStyle(canvas).opacity));
+  await expect.poll(opacity).toBe(0);
+  await press('ArrowLeft', 5);
+  await expect.poll(opacity).toBeCloseTo(0.5, 1);
+  const middle = await left();
+  await page.keyboard.press('Home');
+  await expect.poll(left).toBeLessThan(middle);
+  expect(middle).toBeLessThan(end);
+  await expect(page.getByRole('button', { name: '删除关键帧' })).toBeVisible();
+  await page.getByRole('button', { name: '删除关键帧' }).click();
+  await expect(count).toHaveText('1');
+});
+
 test('exported MP4 keeps the position the video was dragged to', async({ page }) => {
   await addMedia(page);
   await expectImported(page);

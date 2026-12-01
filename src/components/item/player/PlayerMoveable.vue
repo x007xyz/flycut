@@ -64,6 +64,7 @@
   import { buildScene, croppedRect, frameKey, hasTransition, previousClips, type Crop, type Layer, type Mask, type Track } from '@/render/scene';
   import { drawLayer, loadFrameSources, maskClipPath } from '@/render/drawFrame';
   import { textPadding } from '@/render/text';
+  import { poseAt, setPose } from '@/render/keyframes';
   import type { VideoTrack } from '@/class/VideoTrack';
   import type { TextTrack } from '@/class/TextTrack';
   import type { ImageTrack } from '@/class/ImageTrack';
@@ -140,15 +141,17 @@
       const entry = trackIndex.value.get(layer.clipId);
       if (!entry) return [];
       const { lineIndex, itemIndex, track } = entry;
-      const scale = track.scale / 100;
+      // 有关键帧时元素停在当前帧的位置，拖动和缩放改的是播放头处的关键帧
+      const pose = track.type === 'text' ? track : poseAt(track, store.playStartFrame);
+      const scale = pose.scale / 100;
       return [{
         lineIndex,
         itemIndex,
         id: track.id,
         kind: layer.kind,
         scale,
-        x: track.centerX,
-        y: track.centerY,
+        x: pose.centerX,
+        y: pose.centerY,
         w: track.width,
         h: track.height,
         pad: bleedOf(layer) / scale,
@@ -184,14 +187,16 @@
         const bleed = bleedOf(layer);
         const x = (layer.kind === 'text' ? layer.x : layer.rect.x) - bleed;
         const y = (layer.kind === 'text' ? layer.y : layer.rect.y) - bleed;
-        const width = Math.max(1, Math.round((track.drawWidth + bleed * 2) * ratio));
-        const height = Math.max(1, Math.round((track.drawHeight + bleed * 2) * ratio));
+        const drawWidth = layer.kind === 'text' ? track.drawWidth : layer.rect.width;
+        const drawHeight = layer.kind === 'text' ? track.drawHeight : layer.rect.height;
+        const width = Math.max(1, Math.round((drawWidth + bleed * 2) * ratio));
+        const height = Math.max(1, Math.round((drawHeight + bleed * 2) * ratio));
         if (canvas.width !== width || canvas.height !== height) {
           canvas.width = width;
           canvas.height = height;
         }
-        const scaleX = width / (track.drawWidth + bleed * 2);
-        const scaleY = height / (track.drawHeight + bleed * 2);
+        const scaleX = width / (drawWidth + bleed * 2);
+        const scaleY = height / (drawHeight + bleed * 2);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, width, height);
         ctx.setTransform(scaleX, 0, 0, scaleY, -x * scaleX, -y * scaleY);
@@ -224,8 +229,7 @@
     let { target, transform, translate } = params;
     const { lineindex, itemindex } = target.dataset;
     const [x, y] = translate;
-    visualTrack(lineindex, itemindex).centerX = x;
-    visualTrack(lineindex, itemindex).centerY = y;
+    setPose(visualTrack(lineindex, itemindex), store.playStartFrame, { centerX: x, centerY: y });
     target.style.transform = transform;
   }
   let transforming = false;
@@ -254,7 +258,7 @@
     let { target, scale, transform } = params;
     const { lineindex, itemindex } = target.dataset;
     const newScale = Math.max(Math.round(scale[0] * 100), 1);
-    visualTrack(lineindex, itemindex).scale = newScale;
+    setPose(visualTrack(lineindex, itemindex), store.playStartFrame, { scale: newScale });
     target.style.transform = transform;
   }
   function mousedown(event: MouseEvent | TouchEvent, eleid: string) {

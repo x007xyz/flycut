@@ -1,4 +1,5 @@
 import { maskShapes, transitionKinds, type Adjust, type Crop, type Mask, type MaskShape, type Transition, type TransitionKind } from '@/render/scene';
+import type { Keyframe } from '@/render/keyframes';
 import { AudioTrack, type AudioSource } from '@/class/AudioTrack';
 import { activeAnimations, packAnimations, unpackAnimations, validAnimations, withDefaults, type ClipAnimations } from '@/render/animation';
 import { ImageTrack, type ImageSource } from '@/class/ImageTrack';
@@ -15,7 +16,7 @@ export const draftKey = 'flycut.editorDraft';
 
 type Timing = { start: number; end: number; frameCount: number };
 type Placement = { centerX: number; centerY: number; scale: number };
-type Size = { width: number; height: number; crop?: Crop; adjust?: Adjust; transition?: Transition; mask?: Mask };
+type Size = { width: number; height: number; crop?: Crop; adjust?: Adjust; transition?: Transition; mask?: Mask; opacity?: number; keyframes?: Keyframe[] };
 type Animations = { animations?: Partial<ClipAnimations> };
 type Trim = { offsetL: number; offsetR: number; silent?: boolean; volume?: number; fadeIn?: number; fadeOut?: number; speed?: number };
 type MediaSource = AudioSource | ImageSource | VideoSource;
@@ -44,14 +45,16 @@ function placementOf({ centerX, centerY, scale }: Placement): Placement {
 }
 
 function geometryOf(placement: Placement & Size): Placement & Size {
-  const { crop, adjust, transition, mask } = placement;
+  const { crop, adjust, transition, mask, opacity = 100, keyframes } = placement;
   const cropped = crop && (crop.left || crop.top || crop.right || crop.bottom);
   const adjusted = adjust && (adjust.brightness !== 100 || adjust.contrast !== 100 || adjust.saturation !== 100 || adjust.hue);
   return {
     ...placementOf(placement), width: placement.width, height: placement.height,
     ...(cropped ? { crop: { ...crop }} : {}), ...(adjusted ? { adjust: { ...adjust }} : {}),
     ...(transition && transition.kind !== 'none' ? { transition: { ...transition }} : {}),
-    ...(mask && mask.shape !== 'none' ? { mask: { ...mask }} : {})
+    ...(mask && mask.shape !== 'none' ? { mask: { ...mask }} : {}),
+    ...(opacity !== 100 ? { opacity } : {}),
+    ...(keyframes?.length ? { keyframes: keyframes.map(keyframe => ({ ...keyframe })) } : {})
   };
 }
 
@@ -119,6 +122,9 @@ interface PackedClip {
   tr?: [string, number];
   // 蒙版 [形状, 大小, 反转 0/1]
   mk?: [string, number, number];
+  // 不透明度百分比；关键帧 [[帧, x, y, 缩放, 不透明度]]，视频的帧按素材计
+  op?: number;
+  kf?: [number, number, number, number, number][];
   // 动画：{ i: 入场, o: 出场, l: 循环 }，见 packAnimations
   an?: ReturnType<typeof packAnimations>;
 }
@@ -204,6 +210,10 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
       }
       if (placement.transition) clip.tr = [placement.transition.kind, placement.transition.duration];
       if (placement.mask) clip.mk = [placement.mask.shape, round(placement.mask.size), placement.mask.invert ? 1 : 0];
+      if (placement.opacity !== undefined) clip.op = round(placement.opacity);
+      if (placement.keyframes) {
+        clip.kf = placement.keyframes.map(({ frame, centerX, centerY, scale, opacity }) => [frame, centerX, centerY, scale, opacity].map(round) as [number, number, number, number, number]);
+      }
     }
     const animations = 'animations' in item ? packAnimations(item.animations) : undefined;
     if (animations) clip.an = animations;
@@ -260,6 +270,12 @@ function unpack(packed: Record<string, unknown>): Draft {
       if (Array.isArray(clip.mk)) {
         const [shape, size, invert] = clip.mk;
         (item.placement as Record<string, unknown>).mask = { shape, size, invert: invert === 1 };
+      }
+      if (clip.op !== undefined) (item.placement as Record<string, unknown>).opacity = clip.op;
+      if (Array.isArray(clip.kf)) {
+        (item.placement as Record<string, unknown>).keyframes = clip.kf.map(keyframe => (Array.isArray(keyframe)
+          ? { frame: keyframe[0], centerX: keyframe[1], centerY: keyframe[2], scale: keyframe[3], opacity: keyframe[4] }
+          : keyframe));
       }
       if (clip.an !== undefined) item.animations = unpackAnimations(clip.an);
     }
@@ -321,6 +337,10 @@ function validTrack(track: unknown, type: string) {
   const mask = record(placement) ? placement.mask : undefined;
   if (mask !== undefined && !(record(mask) && maskShapes.includes(mask.shape as MaskShape) && typeof mask.invert === 'boolean'
     && Number.isFinite(mask.size) && (mask.size as number) > 0 && (mask.size as number) <= 100)) return false;
+  const opacity = record(placement) ? placement.opacity : undefined;
+  if (opacity !== undefined && !(Number.isFinite(opacity) && (opacity as number) >= 0 && (opacity as number) <= 100)) return false;
+  const keyframes = record(placement) ? placement.keyframes : undefined;
+  if (keyframes !== undefined && !(Array.isArray(keyframes) && keyframes.every(keyframe => numbers(keyframe, 'frame', 'centerX', 'centerY', 'scale', 'opacity')))) return false;
   return type === 'audio' || (numbers(source, 'width', 'height') && numbers(placement, 'centerX', 'centerY', 'scale', 'width', 'height'));
 }
 

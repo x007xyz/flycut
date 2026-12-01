@@ -66,6 +66,10 @@ const BaseOptionConfig: Record<string, any> = {
         component: FormItem,
         dataType: 'Boolean'
     },
+    Keyframe: {
+        component: FormItem,
+        dataType: 'Keyframe'
+    },
     Color: {
         component: FormItem,
         dataType: 'Color'

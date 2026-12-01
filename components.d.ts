@@ -54,6 +54,7 @@ declare module '@vue/runtime-core' {
     ImageIcon: typeof import('./src/components/icons/ImageIcon.vue')['default']
     Input: typeof import('./src/components/ui/input/Input.vue')['default']
     ItemList: typeof import('./src/components/ItemList.vue')['default']
+    KeyframeControl: typeof import('./src/components/item/formItem/KeyframeControl.vue')['default']
     Loading: typeof import('./src/components/Loading.vue')['default']
     MediaPanel: typeof import('./src/components/MediaPanel/index.vue')['default']
     MenuList: typeof import('./src/components/MenuList.vue')['default']

@@ -227,7 +227,13 @@ const en: Record<string, string> = {
   先加速后减速: 'Ease in-out',
   回弹: 'Back',
   弹性: 'Elastic',
-  弹跳: 'Bounce'
+  弹跳: 'Bounce',
+  不透明度: 'Opacity',
+  关键帧: 'Keyframes',
+  添加关键帧: 'Add keyframe',
+  删除关键帧: 'Remove keyframe',
+  上一个关键帧: 'Previous keyframe',
+  下一个关键帧: 'Next keyframe'
 };
 
 export default en;
