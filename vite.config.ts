@@ -50,9 +50,7 @@ export default defineConfig({
     Components({
       resolvers: [
         // 自动注册图标组件
-        IconsResolver({
-          enabledCollections: ['ep']
-        })
+        IconsResolver()
       ]
     }),
     Icons({
