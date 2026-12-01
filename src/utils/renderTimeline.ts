@@ -6,6 +6,7 @@ import {
   Output,
   StreamTarget,
   type StreamTargetChunk,
+  canEncodeAudio,
   type VideoSample
 } from 'mediabunny';
 import { AudioTrack } from '@/class/AudioTrack';
@@ -15,6 +16,7 @@ import { buildScene, type Size, type Track } from '@/render/scene';
 import { drawFrame, loadFrameSources, type FrameLoader } from '@/render/drawFrame';
 import { gainEnvelope, scheduleGain, type GainEnvelope } from './audioGain';
 import { encoderConfig, loadExportSettings, type ExportSettings } from './exportSettings';
+import { stretchChannels } from './timeStretch';
 import { audioDecoder, imageDecoder, videoDecoder, type MediaAsset } from './webcodecs';
 
 export type { Track };
@@ -25,15 +27,21 @@ export const exportOptions = {
   numberOfChannels: 2
 };
 
+/** 优先 AAC，QuickTime 等播放器不支持 MP4 里的 Opus；没有 AAC 编码器（如部分 Linux 版 Chrome）时用 Opus */
+export async function exportAudioCodec() {
+  const { audioBitrate: bitrate, sampleRate, numberOfChannels } = exportOptions;
+  for (const codec of ['aac', 'opus'] as const) {
+    if (await canEncodeAudio(codec, { numberOfChannels, sampleRate, bitrate })) return codec;
+  }
+  return null;
+}
+
 export async function isExportSupported(playerSize: Size, settings: ExportSettings = loadExportSettings()) {
   const { VideoEncoder, AudioEncoder } = window;
   if (!VideoEncoder || !AudioEncoder) return false;
   const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
-  const { audioBitrate, sampleRate, numberOfChannels } = exportOptions;
   const video = await VideoEncoder.isConfigSupported({ codec: videoCodec, width, height, bitrate, framerate: fps });
-  if (!video.supported) return false;
-  const audio = await AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate, numberOfChannels, bitrate: audioBitrate });
-  return Boolean(audio.supported);
+  return Boolean(video.supported) && await exportAudioCodec() !== null;
 }
 
 // 片段在素材中的可见区间与在时间轴上的起点，单位为秒
@@ -57,12 +65,57 @@ export async function audioClips(tracks: Track[]) {
   return clips;
 }
 
+// 各变速片段的帧偏移，按窗口分段混音时接着上一段算
+const stretchOffsets = new WeakMap<AudioClip, number[]>();
+
+/**
+ * 变速片段先把素材区间拼成一段再做变速不变调，按原采样率交给混音器重采样。
+ * 前后在片段素材范围内多取一点，供首尾帧和相似位置搜索使用。
+ */
+async function stretchedBuffer(context: BaseAudioContext, clip: AudioClip, outputFrom: number, outputTo: number) {
+  const { sink, from, to, speed } = clip;
+  const margin = 0.02 * speed + 0.1;
+  const readFrom = Math.max(from, from + outputFrom * speed - margin);
+  const readTo = Math.min(to, from + outputTo * speed + margin);
+  const channels: Float32Array[] = [];
+  let sampleRate = 0;
+  let first = 0;
+  for await (const { buffer, timestamp } of sink.buffers(readFrom, readTo)) {
+    if (!channels.length) {
+      sampleRate = buffer.sampleRate;
+      first = Math.round(readFrom * sampleRate);
+      const length = Math.round(readTo * sampleRate) - first;
+      for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(new Float32Array(length));
+    }
+    const target = Math.round(timestamp * sampleRate) - first;
+    const skip = Math.max(0, -target);
+    for (let c = 0; c < channels.length; c++) {
+      const data = buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1));
+      channels[c].set(data.subarray(skip, skip + channels[c].length - Math.max(0, target)), Math.max(0, target));
+    }
+  }
+  if (!channels.length || !channels[0].length) return null;
+  if (!stretchOffsets.has(clip)) stretchOffsets.set(clip, []);
+  const start = Math.round(outputFrom * sampleRate);
+  const stretched = stretchChannels(channels, speed, sampleRate, {
+    origin: Math.round(from * sampleRate) - first,
+    outputFrom: start,
+    length: Math.round(outputTo * sampleRate) - start,
+    offsets: stretchOffsets.get(clip)
+  });
+  if (!stretched[0].length) return null;
+  const buffer = context.createBuffer(stretched.length, stretched[0].length, sampleRate);
+  stretched.forEach((channel, c) => buffer.copyToChannel(channel, c));
+  return buffer;
+}
+
 // 按时间窗口混音，避免长时间轴一次性分配整段未压缩音频
 const audioWindow = 10;
 
 export async function mixAudio(clips: AudioClip[], start: number, end: number, { numberOfChannels, sampleRate }: { numberOfChannels: number, sampleRate: number } = exportOptions) {
   const context = new OfflineAudioContext(numberOfChannels, Math.max(1, Math.round((end - start) * sampleRate)), sampleRate);
-  for (const { sink, from, to, offset, speed, envelope } of clips) {
+  for (const clip of clips) {
+    const { sink, from, to, offset, speed, envelope } = clip;
     const clipStart = Math.max(start, offset);
     const clipEnd = Math.min(end, offset + (to - from) / speed);
     if (clipEnd <= clipStart) continue;
@@ -71,13 +124,21 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
     gain.connect(context.destination);
     const sourceFrom = from + (clipStart - offset) * speed;
     const sourceTo = from + (clipEnd - offset) * speed;
+    if (speed !== 1) {
+      const stretched = await stretchedBuffer(context, clip, clipStart - offset, clipEnd - offset);
+      if (!stretched) continue;
+      const node = context.createBufferSource();
+      node.buffer = stretched;
+      node.connect(gain);
+      node.start(clipStart - start);
+      continue;
+    }
     for await (const { buffer, timestamp } of sink.buffers(sourceFrom, sourceTo)) {
       const skip = Math.max(0, sourceFrom - timestamp);
       const length = Math.min(buffer.duration - skip, sourceTo - Math.max(timestamp, sourceFrom));
       if (length <= 0) continue;
       const node = context.createBufferSource();
       node.buffer = buffer;
-      node.playbackRate.value = speed;
       node.connect(gain);
       // offset 与 duration 以素材秒计，开始时间以时间轴秒计
       node.start(clipStart - start + Math.max(0, timestamp - sourceFrom) / speed, skip, length);
@@ -114,7 +175,9 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
 
   const output = new Output({ format: new Mp4OutputFormat(), target: new StreamTarget(writable) });
   const videoSource = new CanvasSource(canvas, { codec: 'avc', fullCodecString: videoCodec, bitrate });
-  const audioSource = new AudioBufferSource({ codec: 'opus', bitrate: audioBitrate });
+  const audioCodec = await exportAudioCodec();
+  if (!audioCodec) throw new Error('No AAC or Opus audio encoder');
+  const audioSource = new AudioBufferSource({ codec: audioCodec, bitrate: audioBitrate });
   output.addVideoTrack(videoSource, { frameRate: fps });
   output.addAudioTrack(audioSource);
 

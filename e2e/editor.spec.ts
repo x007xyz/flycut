@@ -521,7 +521,7 @@ for (const encoder of ['VideoEncoder', 'AudioEncoder']) {
       (window as any)[encoderName].isConfigSupported = async(config: unknown) => ({ supported: false, config });
     }, encoder);
     await page.getByRole('button', { name: '合成视频' }).click();
-    await expect(page.getByText('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试')).toBeVisible();
+    await expect(page.getByText('当前浏览器不支持 MP4 所需的 H.264 或 AAC/Opus 编码，请更换浏览器后重试')).toBeVisible();
     await expectIdle(page, 0);
   });
 }
@@ -547,7 +547,7 @@ test('video with a text overlay checks the MP4 output encoder settings', async({
   await expect(page.locator('.tk-track-row:has(.tk-track-clip[data-type="text"])')).toHaveCount(1);
 
   await page.getByRole('button', { name: '合成视频' }).click();
-  await expect(page.getByText('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试')).toBeVisible();
+  await expect(page.getByText('当前浏览器不支持 MP4 所需的 H.264 或 AAC/Opus 编码，请更换浏览器后重试')).toBeVisible();
   expect(videoConfigs).toEqual([{
     codec: 'avc1.42E032',
     width: 1080,
@@ -581,7 +581,7 @@ test('canvas ratio switches the preview and export size and is saved with the pr
   await page.getByText('文字', { exact: true }).click();
   await page.getByText('添加文字', { exact: true }).click();
   await page.getByRole('button', { name: '合成视频' }).click();
-  await expect(page.getByText('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试')).toBeVisible();
+  await expect(page.getByText('当前浏览器不支持 MP4 所需的 H.264 或 AAC/Opus 编码，请更换浏览器后重试')).toBeVisible();
   expect(videoConfigs).toMatchObject([{ width: 1920, height: 1080 }]);
 
   await expect.poll(() => readDraft(page)).toContain('"cr":"16:9"');

@@ -377,7 +377,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const timeline = useTrackState();
     const player = usePlayerState();
     if (!timeline.frameCount) throw new Error('The timeline is empty');
-    if (!await isExportSupported({ width: player.playerWidth, height: player.playerHeight })) throw new Error('This browser cannot encode H.264/Opus MP4');
+    if (!await isExportSupported({ width: player.playerWidth, height: player.playerHeight })) throw new Error('This browser cannot encode H.264 with AAC or Opus MP4');
     const tracks = toRaw(timeline.trackList).flatMap(({ list }) => list.map(track => toRaw(track) as Track));
     const name = typeof fileName === 'string' && fileName ? fileName : `${useProjectState().current?.name ?? 'flycut'}.mp4`;
     const chunks: Blob[] = [];
