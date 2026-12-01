@@ -100,9 +100,11 @@ export interface RenderOptions {
   onProgress?: (done: number, total: number) => void;
   signal?: AbortSignal;
   settings?: ExportSettings;
+  /** 同一行的前一个片段，见 previousClips */
+  previous?: ReadonlyMap<string, Track>;
 }
 
-export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, settings = loadExportSettings() }: RenderOptions = {}) {
+export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, settings = loadExportSettings(), previous }: RenderOptions = {}) {
   const { audioBitrate } = exportOptions;
   const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
   const frameCount = Math.ceil(Math.max(0, ...tracks.map(track => track.end)) * fps / baseFps);
@@ -121,6 +123,8 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
   // 导出逐帧顺序推进，每个视频片段使用一个顺序解码器
   const load: FrameLoader = async layer => {
     if (layer.kind === 'image') return imageDecoder.getFrame(layer.sourceId, layer.time, layer.format);
+    // 转场中退出的前一个片段已超出自身范围，单独按时间取帧
+    if (layer.ghost) return videoDecoder.getFrame(layer.sourceId, layer.time);
     let iterator = samples.get(layer.clipId);
     if (!iterator) {
       const asset = await videoDecoder.decode({ id: layer.sourceId });
@@ -140,7 +144,7 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
       if (frame % framesPerWindow === 0) {
         await audioSource.add(await mixAudio(audioSources, frame / fps, Math.min(frame + framesPerWindow, frameCount) / fps));
       }
-      const scene = buildScene(tracks, timelineFrame(frame, fps), playerSize);
+      const scene = buildScene(tracks, timelineFrame(frame, fps), playerSize, { previous });
       const sources = await loadFrameSources(scene, load);
       try {
         drawFrame(ctx, scene, sources, { scale: ratio });

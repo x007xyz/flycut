@@ -161,6 +161,22 @@ describe('filter drafts', () => {
   });
 });
 
+describe('transition drafts', () => {
+  it('stores the transition compactly and leaves it on the first half of a split', async() => {
+    const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');
+    const track = new VideoTrack({ ...source, id: 'a'.repeat(64) }, 0);
+    const plain = JSON.parse(encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track] }]), 60, 0));
+    expect(plain.lines[0].c[0]).not.toHaveProperty('tr');
+    track.transition = { kind: 'wipe', duration: 0.8 };
+    expect(track.split(60).transition.kind).toBe('none');
+    const json = encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track] }]), 60, 0);
+    expect(JSON.parse(json).lines[0].c[0].tr).toEqual(['wipe', 0.8]);
+    expect(() => validateDraft(json)).not.toThrow();
+    expect(() => validateDraft(json.replace('["wipe",0.8]', '["spin",0.8]'))).toThrow();
+    expect(() => validateDraft(json.replace('["wipe",0.8]', '["wipe",0]'))).toThrow();
+  });
+});
+
 describe('clip speed drafts', () => {
   it('stores non-default speed compactly', async() => {
     const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');

@@ -139,6 +139,7 @@
   import { usePlayerState } from '@/stores/playerState';
   import { canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
   import { isExportSupported, renderTimeline, type Track } from '@/utils/renderTimeline';
+  import { previousClips } from '@/render/scene';
   import { createFileWriter } from '@/utils/common';
   import { saveRenderedVideo } from '@/utils/videoExport';
   import { alertDialog, confirmDialog, message, promptDialog, renderProgress, showLoading } from '@/lib/feedback';
@@ -288,7 +289,7 @@
 
       const tracks = toRaw(trackState.trackList).flatMap(({ list }) => list.map(track => toRaw(track) as Track));
       const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
-      const options = { onProgress: renderProgress(loading), signal: controller.signal, settings };
+      const options = { onProgress: renderProgress(loading), signal: controller.signal, settings, previous: previousClips(toRaw(trackState.trackList) as { list: Track[] }[]) };
       const saved = await saveRenderedVideo(target => renderTimeline(tracks, playerSize, target, options), () => {
         // 合成收尾时点了取消，不再弹出保存确认
         controller.signal.throwIfAborted();

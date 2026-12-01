@@ -20,7 +20,7 @@
           width: `${item.w}px`,
           height: `${item.h}px`,
           transform: `translate(${item.x}px, ${item.y}px) scale(${item.scale})`,
-          pointerEvents: item.crop ? 'none' : undefined
+          pointerEvents: item.crop || item.ghost ? 'none' : undefined
         }"
         class="move-target absolute"
         @click.stop="selectItem(item.id)"
@@ -39,7 +39,7 @@
           }"
       />
       <!-- 裁剪后只有留下的画面响应点击，下面露出的片段可以被选中 -->
-      <div v-if="item.crop" class="absolute pointer-events-auto" :style="cropHitArea(item)" />
+      <div v-if="item.crop && !item.ghost" class="absolute pointer-events-auto" :style="cropHitArea(item)" />
     </div>
     </div>
     <Moveable
@@ -61,7 +61,7 @@
   import { ref, nextTick, reactive, computed, watch, onBeforeUnmount, toRaw } from 'vue';
   import { usePlayerState } from '@/stores/playerState';
   import { useTrackState } from '@/stores/trackState';
-  import { buildScene, croppedRect, frameKey, type Crop, type Layer, type Track } from '@/render/scene';
+  import { buildScene, croppedRect, frameKey, hasTransition, previousClips, type Crop, type Layer, type Track } from '@/render/scene';
   import { drawLayer, loadFrameSources } from '@/render/drawFrame';
   import { textPadding } from '@/render/text';
   import type { VideoTrack } from '@/class/VideoTrack';
@@ -98,6 +98,7 @@
     top: number;
     motion?: Layer['motion'];
     crop?: Crop;
+    ghost?: boolean;
   }
   function cropHitArea({ crop, w, h }: TargetItem) {
     if (!crop) return {};
@@ -117,10 +118,10 @@
   // 预览即 DOM：每个可见图层是一个元素，画面绘制在元素内的 canvas 上，Moveable 直接拖拽该元素
   const scene = computed(() => {
     const frame = store.playStartFrame;
-    // 同一行的剪切点处只显示后一个片段，与导出一致
+    // 同一行的剪切点处只显示后一个片段，与导出一致；后一个片段带转场时前一个片段仍在上方
     const tracks = trackStore.trackList.flatMap(({ list }) => (list as Track[])
-      .filter(track => track.end !== frame || !list.some(other => other.start === frame)));
-    return buildScene(tracks, frame, { width: store.playerWidth, height: store.playerHeight }, { includeEnd: true });
+      .filter(track => track.end !== frame || !list.some(other => other.start === frame && !hasTransition(other))));
+    return buildScene(tracks, frame, { width: store.playerWidth, height: store.playerHeight }, { includeEnd: true, previous: previousClips(trackStore.trackList as { list: Track[] }[]) });
   });
   const trackIndex = computed(() => {
     const index = new Map<string, { lineIndex: number, itemIndex: number, track: VideoTrack | ImageTrack | TextTrack }>();
@@ -152,7 +153,8 @@
         left: store.playerWidth / 2 - track.width / 2,
         top: store.playerHeight / 2 - track.height / 2,
         motion: layer.motion,
-        crop: layer.kind === 'text' ? undefined : layer.crop
+        crop: layer.kind === 'text' ? undefined : layer.crop,
+        ghost: layer.ghost
       }];
     });
   });

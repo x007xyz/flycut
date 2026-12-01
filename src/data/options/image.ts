@@ -1,4 +1,5 @@
 import { mappingFormItem } from '@/utils/formItemUtils';
+import { transitionOptions } from '@/render/scene';
 import { animationItems } from '@/data/animationItems';
 // 元素属性配置
 export const Options = {
@@ -34,6 +35,13 @@ export const Options = {
                                                 step: 1
                                             }, name: '缩放', mappingKey: 'scale', defaultValue: 100, label: '%'
                                         })
+                                    ]
+                                }),
+                                mappingFormItem('CollapsePane', {
+                                    name: '转场',
+                                    children: [
+                                        mappingFormItem('Select', { name: '效果', mappingKey: 'transition.kind', defaultValue: 'none', options: transitionOptions }),
+                                        mappingFormItem('Slider', { attr: { min: 0.1, max: 3, step: 0.1 }, name: '时长', mappingKey: 'transition.duration', defaultValue: 0.5, label: 's' })
                                     ]
                                 }),
                                 mappingFormItem('CollapsePane', {
