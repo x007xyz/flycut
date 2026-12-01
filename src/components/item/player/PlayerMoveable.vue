@@ -20,7 +20,7 @@
           width: `${item.w}px`,
           height: `${item.h}px`,
           transform: `translate(${item.x}px, ${item.y}px) scale(${item.scale})`,
-          pointerEvents: item.crop || item.ghost ? 'none' : undefined
+          pointerEvents: item.crop || item.mask || item.ghost ? 'none' : undefined
         }"
         class="move-target absolute"
         @click.stop="selectItem(item.id)"
@@ -38,8 +38,8 @@
             ...motionStyle(item)
           }"
       />
-      <!-- 裁剪后只有留下的画面响应点击，下面露出的片段可以被选中 -->
-      <div v-if="item.crop && !item.ghost" class="absolute pointer-events-auto" :style="cropHitArea(item)" />
+      <!-- 裁剪、蒙版后只有留下的画面响应点击，下面露出的片段可以被选中 -->
+      <div v-if="(item.crop || item.mask) && !item.ghost" class="absolute pointer-events-auto" :style="hitArea(item)" />
     </div>
     </div>
     <Moveable
@@ -61,8 +61,8 @@
   import { ref, nextTick, reactive, computed, watch, onBeforeUnmount, toRaw } from 'vue';
   import { usePlayerState } from '@/stores/playerState';
   import { useTrackState } from '@/stores/trackState';
-  import { buildScene, croppedRect, frameKey, hasTransition, previousClips, type Crop, type Layer, type Track } from '@/render/scene';
-  import { drawLayer, loadFrameSources } from '@/render/drawFrame';
+  import { buildScene, croppedRect, frameKey, hasTransition, previousClips, type Crop, type Layer, type Mask, type Track } from '@/render/scene';
+  import { drawLayer, loadFrameSources, maskClipPath } from '@/render/drawFrame';
   import { textPadding } from '@/render/text';
   import type { VideoTrack } from '@/class/VideoTrack';
   import type { TextTrack } from '@/class/TextTrack';
@@ -98,12 +98,14 @@
     top: number;
     motion?: Layer['motion'];
     crop?: Crop;
+    mask?: Mask;
     ghost?: boolean;
   }
-  function cropHitArea({ crop, w, h }: TargetItem) {
-    if (!crop) return {};
-    const { x, y, width, height } = croppedRect({ x: 0, y: 0, width: w, height: h }, crop);
-    return { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` };
+  function hitArea({ crop, mask, w, h }: TargetItem) {
+    const full = { x: 0, y: 0, width: w, height: h };
+    const { x, y, width, height } = crop ? croppedRect(full, crop) : full;
+    const clipPath = mask ? maskClipPath({ x: -x, y: -y, width: w, height: h }, mask) : undefined;
+    return { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, clipPath };
   }
   // 动画只作用在画面上，Moveable 拖拽的元素保持片段的基础位置；与导出的 drawFrame 变换一致
   function motionStyle({ motion, scale, pad, w, h }: TargetItem) {
@@ -154,6 +156,7 @@
         top: store.playerHeight / 2 - track.height / 2,
         motion: layer.motion,
         crop: layer.kind === 'text' ? undefined : layer.crop,
+        mask: layer.kind === 'text' ? undefined : layer.mask,
         ghost: layer.ghost
       }];
     });

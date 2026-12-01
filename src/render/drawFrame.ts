@@ -83,6 +83,37 @@ export function maskPath(ctx: PathSink, { x, y, width, height }: Rect, { shape, 
   }
 }
 
+// 把蒙版写成 SVG 路径，供预览里只让蒙版内的画面响应点击
+class SvgPath implements PathSink {
+  parts: string[] = [];
+  rect(x: number, y: number, w: number, h: number) {
+    this.parts.push(`M${x} ${y}h${w}v${h}h${-w}Z`);
+  }
+  ellipse(cx: number, cy: number, rx: number, ry: number) {
+    this.parts.push(`M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`);
+  }
+  moveTo(x: number, y: number) {
+    this.parts.push(`M${x} ${y}`);
+  }
+  lineTo(x: number, y: number) {
+    this.parts.push(`L${x} ${y}`);
+  }
+  bezierCurveTo(...points: number[]) {
+    this.parts.push(`C${points.join(' ')}`);
+  }
+  closePath() {
+    this.parts.push('Z');
+  }
+}
+
+/** CSS clip-path，坐标相对 rect 所在元素 */
+export function maskClipPath(rect: Rect, mask: Mask) {
+  const path = new SvgPath();
+  if (mask.invert) path.rect(rect.x, rect.y, rect.width, rect.height);
+  maskPath(path, rect, mask);
+  return `path(${mask.invert ? 'evenodd' : 'nonzero'}, '${path.parts.join('')}')`;
+}
+
 // 带模糊等滤镜时，先在单独的画布上按蒙版裁好，再整体加滤镜，蒙版边缘和预览一样被模糊
 function drawMaskedGroup(ctx: Context, layer: MediaLayer, image: Drawable, draw: (ctx: Context, layer: MediaLayer, image: Drawable) => void) {
   if (typeof OffscreenCanvas === 'undefined' || !ctx.filter || ctx.filter === 'none') return false;

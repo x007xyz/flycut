@@ -908,6 +908,13 @@ test('a circle mask hides the corners of the preview and is saved', async({ page
   });
   await expect.poll(async() => (await opaque()).corner).toBe(0);
   expect((await opaque()).center).toBeGreaterThan(0);
+  // 只有圆形内的画面响应点击
+  const hits = () => target.evaluate((element: HTMLElement) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const at = (x: number, y: number) => element.contains(document.elementFromPoint(left + width * x, top + height * y));
+    return { corner: at(0.02, 0.02), center: at(0.5, 0.5) };
+  });
+  await expect.poll(hits).toEqual({ corner: false, center: true });
   await page.locator('.formItem:visible', { hasText: /^反转/ }).getByRole('switch')
     .click();
   await expect.poll(async() => videoClips(await readDraft(page))?.[0]?.mk).toEqual(['ellipse', 60, 1]);
