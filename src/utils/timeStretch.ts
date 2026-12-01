@@ -78,13 +78,14 @@ export function stretchChannels(channels: Float32Array[], speed: number, sampleR
   const outputTo = outputFrom + outputLength;
   for (let k = Math.floor(outputFrom / hop); (k - 1) * hop < outputTo; k++) {
     const begin = k * hop - hop - outputFrom;
-    const from = Math.max(0, -begin);
-    const to = Math.min(frame, outputLength - begin);
     const source = position(k);
+    // 素材范围外的部分不计入，片段首尾不会被补的静音压低音量
+    const from = Math.max(0, -begin, -source);
+    const to = Math.min(frame, outputLength - begin, inputLength - source);
     for (let i = from; i < to; i++) weight[begin + i] += window[i];
     channels.forEach((channel, c) => {
       const out = output[c];
-      for (let i = from; i < to; i++) out[begin + i] += at(channel, source + i) * window[i];
+      for (let i = from; i < to; i++) out[begin + i] += channel[source + i] * window[i];
     });
   }
   return output.map(out => {

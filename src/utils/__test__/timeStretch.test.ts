@@ -46,6 +46,12 @@ describe('stretchChannels', () => {
     expect(Math.max(...out.subarray(out.length - 40))).toBeGreaterThan(0.5);
   });
 
+  it.each([0.5, 2, 2.5, 4])('keeps the level up to both ends at speed %s', speed => {
+    const [out] = stretchChannels([new Float32Array(sampleRate + 37).fill(1)], speed, sampleRate);
+    expect(Math.min(...out)).toBeGreaterThan(0.99);
+    expect(Math.max(...out)).toBeLessThan(1.01);
+  });
+
   it('gives the same result when stretched in pieces', () => {
     const input = sine(220, 2);
     const total = Math.round(2 * sampleRate / 1.5);
