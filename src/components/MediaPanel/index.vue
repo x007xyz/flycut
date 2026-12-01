@@ -93,7 +93,7 @@
   async function usedAssets() {
     await project.refresh();
     const used = new Set(project.projects.flatMap(({ assets }) => assets));
-    const clipboard = tracks.clipboard ? [{ type: tracks.clipboard.type, list: [tracks.clipboard] }] : [];
+    const clipboard = tracks.clipboard.map(track => ({ type: track.type, list: [track] }));
     [tracks.trackList, ...tracks.historyLines(), clipboard].forEach(lines => lines.forEach(({ list }) => list.forEach(track => {
       if (track.type !== 'text') used.add((track as { source: { id: string }}).source.id);
     })));

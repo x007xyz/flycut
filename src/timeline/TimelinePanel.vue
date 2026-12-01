@@ -1,5 +1,11 @@
 <template>
-  <div class="trackList flex flex-1 w-full overflow-hidden relative" @dragover="onFileDragOver" @drop="onFileDrop">
+  <div
+    class="trackList flex flex-1 w-full overflow-hidden relative"
+    @dragover="onFileDragOver"
+    @drop="onFileDrop"
+    @pointerdown.capture="onPointerDown"
+    @pointerdown="pressing = false"
+  >
     <div
       v-if="store.trackList.length === 0"
       class="flex justify-center items-center h-24 m-auto w-2/3 dark:bg-gray-500 bg-gray-200 rounded-md text-sm border-dashed border-2 dark:border-gray-500 border-gray-200"
@@ -18,6 +24,7 @@
       :ui="ui"
       :trackConfigs="trackConfigs"
       :policies="policies"
+      :plugins="plugins"
       :mediaProvider="mediaProvider"
       :onBeforeCommand="onBeforeCommand"
       history="external"
@@ -33,6 +40,7 @@
 <script setup lang="ts">
   import { t } from '@/lib/i18n';
   import { TimelineEditor } from '@flycut/timeline-kit/vue';
+  import { createMarqueeSelectPlugin } from '@flycut/timeline-kit/plugins';
   import type { BeforeCommandHook, NativeTimelineEditor, TimelineCommand, TimelineEditorSnapshot } from '@flycut/timeline-kit';
   import VideoIcon from '@/components/icons/VideoIcon.vue';
   import { useTrackState } from '@/stores/trackState';
@@ -54,12 +62,17 @@
   const ui = { toolbar: false, ruler: true, sidebar: { showTrackActions: false }};
   const trackConfigs = { text: { type: 'text', height: 24 }};
   const policies = { allowCrossTrackType: false, removeEmptyTracks: true, orderAudioToBottom: true };
+  // 在空白处拖动框选片段；Ctrl/⌘ 点击加选由 timeline-kit 默认处理
+  const plugins = [createMarqueeSelectPlugin()];
   const document = computed(() => toDocument(store.trackList as TrackLineItem[]));
   const editor = shallowRef<NativeTimelineEditor>();
 
-  watch([editor, () => store.selectResource?.id], ([instance, id]) => {
-    if (!instance || (instance.getSnapshot().selection.clipId ?? undefined) === id) return;
-    instance.setSelection(id ?? null);
+  const selectedIds = computed(() => store.selectedTracks.map(({ id }) => id));
+  watch([editor, () => store.selectResource?.id, selectedIds], ([instance, id, ids]) => {
+    if (!instance) return;
+    const { clipId, clipIds } = instance.getSnapshot().selection;
+    if ((clipId ?? undefined) === id && clipIds.join() === ids.join()) return;
+    instance.setSelection(id ? { clipIds: ids, clipId: id } : null);
   }, { flush: 'post' });
 
   // 分割、删除、撤销由 flycut 的 trackState 处理，时间轴只负责移动和裁剪
@@ -70,16 +83,41 @@
     'history:redo': () => store.redo()
   };
   // 只同步用户在时间轴上的选择；文档更新时 timeline-kit 保留的旧选择不回写
-  function syncSelection({ type, payload }: TimelineCommand<{ clipId?: string, clipIds?: string[] }>) {
-    const id = type === 'selection:set' ? payload?.clipId ?? payload?.clipIds?.[0] : undefined;
-    if (id) store.selectTrackById(id);
-    else Object.assign(store.selectTrackItem, { line: -1, index: -1 });
+  function syncSelection({ type, payload }: TimelineCommand<{ clipId?: string | null, clipIds?: string[] }>) {
+    const ids = type === 'selection:set' ? payload?.clipIds ?? (payload?.clipId ? [payload.clipId] : []) : [];
+    store.setSelection(ids, payload?.clipId ?? ids[ids.length - 1]);
+  }
+  let additive = false;
+  // timeline-kit 在按下时选中片段，框选在拖动时才更新选择；pressing 只在按下事件分发期间为 true
+  let pressing = false;
+  function onPointerDown(event: PointerEvent) {
+    additive = event.ctrlKey || event.metaKey;
+    pressing = true;
+  }
+  // 按住已多选的片段拖动时，timeline-kit 会先把选择改成这一个片段；保留多选，只切换属性面板显示的片段
+  function keepGroup(command: TimelineCommand<{ clipId?: string | null, clipIds?: string[] }>) {
+    const { clipId, clipIds } = command.payload ?? {};
+    const group = selectedIds.value;
+    // 框选的选择变化发生在拖动中，框缩小到一个片段时不保留原来的多选
+    if (additive || !pressing || command.type !== 'selection:set' || group.length < 2 || !clipId
+      || clipIds?.length !== 1 || !group.includes(clipId)) return command;
+    return { ...command, payload: { clipIds: group, clipId }};
+  }
+  // 多选时拖动其中一个片段，所有选中片段一起左右平移
+  type ClipMovePayload = { sourceTrackIndex: number, sourceClipIndex: number, startMs: number };
+  function moveGroup({ payload }: TimelineCommand<ClipMovePayload>) {
+    const clip = payload && document.value.tracks[payload.sourceTrackIndex]?.clips[payload.sourceClipIndex];
+    if (!clip || selectedIds.value.length < 2 || !selectedIds.value.includes(clip.id)) return false;
+    store.moveSelected(Math.round((payload.startMs - clip.startMs) * baseFps / 1000));
+    return true;
   }
   const onBeforeCommand: BeforeCommandHook = command => {
     if (command.type === 'selection:set' || command.type === 'selection:clear') {
-      syncSelection(command as TimelineCommand<{ clipId?: string, clipIds?: string[] }>);
-      return undefined;
+      const next = keepGroup(command as TimelineCommand<{ clipId?: string | null, clipIds?: string[] }>);
+      syncSelection(next);
+      return next === command ? undefined : next;
     }
+    if (command.type === 'clip:move' && moveGroup(command as TimelineCommand<ClipMovePayload>)) return false;
     const run = delegated[command.type];
     if (!run) return undefined;
     run(command as TimelineCommand<{ clipIds?: string[] }>);

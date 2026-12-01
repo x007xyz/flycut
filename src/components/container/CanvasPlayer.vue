@@ -22,8 +22,7 @@
   });
   function cancelSelect(event: MouseEvent) {
     event.stopPropagation();
-    trackStore.selectTrackItem.line = -1;
-    trackStore.selectTrackItem.index = -1;
+    trackStore.clearSelection();
   }
   // 更新画布尺寸
   function updateContainerSize() {
