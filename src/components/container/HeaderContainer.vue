@@ -61,6 +61,46 @@
         <Download v-else />
         {{ t('合成视频') }}
       </Button>
+      <Popover>
+        <PopoverTrigger as-child>
+          <Button variant="ghost" size="icon" class="export-settings" :aria-label="t('导出设置')" :disabled="exporting">
+            <Settings2 />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" class="grid w-64 gap-3 text-sm">
+          <div class="font-medium">{{ t('导出设置') }}</div>
+          <div class="grid gap-1">
+            <span class="text-xs text-muted-foreground">{{ t('分辨率') }}</span>
+            <Select v-model="exportSettings.resolution">
+              <SelectTrigger class="export-resolution w-full" :aria-label="t('分辨率')"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="value in resolutionOptions" :key="value" :value="value">{{ value }}p</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div class="grid gap-1">
+            <span class="text-xs text-muted-foreground">{{ t('帧率') }}</span>
+            <Select v-model="exportSettings.fps">
+              <SelectTrigger class="export-fps w-full" :aria-label="t('帧率')"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="value in fpsOptions" :key="value" :value="value">{{ value }} fps</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div class="grid gap-1">
+            <span class="text-xs text-muted-foreground">{{ t('码率') }}</span>
+            <Select v-model="exportSettings.bitrate">
+              <SelectTrigger class="export-bitrate w-full" :aria-label="t('码率')"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="value in bitrateOptions" :key="value" :value="value">{{ value ? `${value} Mbps` : t('自动') }}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <p class="export-summary text-xs text-muted-foreground">
+            {{ t('输出 {width}×{height}，{fps} fps，{bitrate} Mbps', exportSummary) }}
+          </p>
+        </PopoverContent>
+      </Popover>
       <AiConnect />
       <Button variant="ghost" size="sm" class="locale-switch" :aria-label="t('界面语言')" @click="locale = locale === 'en' ? 'zh-CN' : 'en'">
         <Languages />{{ locale === 'en' ? '中文' : 'EN' }}
@@ -77,14 +117,19 @@
 <script setup lang="ts">
   import { locale, t } from '@/lib/i18n';
   /* eslint-disable camelcase */
-  import { ref, computed, toRaw } from 'vue';
+  import { ref, computed, reactive, toRaw, watch } from 'vue';
   import {
     ChevronDown, Clapperboard, Download, FilePlus2, FolderClosed, FolderOpen, Languages, LoaderCircle, Moon, Package, Pencil,
-    RectangleHorizontal, RectangleVertical, Sun, Trash2
+    RectangleHorizontal, RectangleVertical, Settings2, Sun, Trash2
   } from '@lucide/vue';
   import type { AcceptableValue } from 'reka-ui';
   import { Button } from '@/components/ui/button';
   import { Switch } from '@/components/ui/switch';
+  import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+  import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+  import {
+    bitrateOptions, encoderConfig, fpsOptions, loadExportSettings, resolutionOptions, saveExportSettings
+  } from '@/utils/exportSettings';
   import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
     DropdownMenuSeparator, DropdownMenuTrigger
@@ -202,6 +247,13 @@
   const store = usePageState();
   const exporting = ref(false);
 
+  const exportSettings = reactive(loadExportSettings());
+  watch(exportSettings, saveExportSettings);
+  const exportSummary = computed(() => {
+    const { width, height, fps, bitrate } = encoderConfig({ width: playerState.playerWidth, height: playerState.playerHeight }, exportSettings);
+    return { width, height, fps, bitrate: Math.round(bitrate / 1e5) / 10 };
+  });
+
   async function chooseDestination() {
     // The save picker needs a fresh user gesture after rendering.
     if (!await confirmDialog(t('视频已合成，是否保存 MP4？'), t('合成完成'), { confirmText: t('保存 MP4'), dismissible: false })) return undefined;
@@ -228,14 +280,15 @@
     const controller = new AbortController();
     const loading = showLoading(t('正在合成视频'), { onCancel: () => controller.abort() });
     try {
-      if (!await isExportSupported({ width: playerState.playerWidth, height: playerState.playerHeight })) {
+      const settings = { ...exportSettings };
+      if (!await isExportSupported({ width: playerState.playerWidth, height: playerState.playerHeight }, settings)) {
         message.error(t('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试'));
         return;
       }
 
       const tracks = toRaw(trackState.trackList).flatMap(({ list }) => list.map(track => toRaw(track) as Track));
       const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
-      const options = { onProgress: renderProgress(loading), signal: controller.signal };
+      const options = { onProgress: renderProgress(loading), signal: controller.signal, settings };
       const saved = await saveRenderedVideo(target => renderTimeline(tracks, playerSize, target, options), () => {
         // 合成收尾时点了取消，不再弹出保存确认
         controller.signal.throwIfAborted();

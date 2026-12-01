@@ -2,6 +2,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
 
 const fixture = path.resolve('e2e/fixtures/sample.mp4');
 const tracks = '.tk-track-row:has(.tk-track-clip[data-type="video"])';
@@ -485,7 +486,8 @@ test('video with a text overlay checks the MP4 output encoder settings', async({
     codec: 'avc1.42E032',
     width: 1080,
     height: 1920,
-    bitrate: 5e6
+    bitrate: 5e6,
+    framerate: 30
   }]);
   await expectIdle(page, 0);
 });
@@ -624,6 +626,35 @@ test('exported MP4 plays the source audio and can be edited again', async({ page
   } finally {
     await reopened.close();
   }
+});
+
+test('export settings choose the output resolution, frame rate and bitrate', async({ page }) => {
+  await addMedia(page);
+  await expectImported(page);
+  await page.getByRole('button', { name: '导出设置' }).click();
+  const choose = async(label: string, option: string) => {
+    await page.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  await choose('分辨率', '720p');
+  await choose('帧率', '60 fps');
+  await expect(page.locator('.export-summary')).toHaveText('输出 720×1280，60 fps，4.4 Mbps');
+  await choose('码率', '8 Mbps');
+  await expect(page.locator('.export-summary')).toHaveText('输出 720×1280，60 fps，8 Mbps');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expectImported(page);
+  await saveToOpfs(page, 'settings.mp4');
+
+  const bytes = await page.evaluate(async name => {
+    const directory = await navigator.storage.getDirectory();
+    return Array.from(new Uint8Array(await (await (await directory.getFileHandle(name)).getFile()).arrayBuffer()));
+  }, 'settings.mp4');
+  const input = new Input({ source: new BufferSource(Buffer.from(bytes)), formats: ALL_FORMATS });
+  const video = await input.getPrimaryVideoTrack();
+  expect([video?.displayWidth, video?.displayHeight]).toEqual([720, 1280]);
+  const stats = await video!.computePacketStats();
+  expect(stats.averagePacketRate).toBeCloseTo(60, 0);
 });
 
 test('missing Opus metadata aborts export without opening the save picker', async({ page }) => {
