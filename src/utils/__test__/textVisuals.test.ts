@@ -1,7 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextTrack } from '@/class/TextTrack';
+import { poseItems } from '@/data/keyframeItems';
 import { buildScene } from '@/render/scene';
+import { usePlayerState } from '@/stores/playerState';
+import { useTrackState } from '@/stores/trackState';
 import { captureTimeline, encodeDraft, restoreDraft } from '@/utils/editorDraft';
 
 vi.mock('@/utils/webcodecs', () => ({}));
@@ -68,5 +71,19 @@ describe('text visuals', () => {
       adjust: { brightness: 120 }, mask: { shape: 'ellipse', size: 50 }, transition: { kind: 'fade', duration: 0.5 },
       keyframes: [{ frame: 0 }, { frame: 30, centerX: 30, scale: 50, opacity: 40 }]
     });
+  });
+
+  it('does not add a keyframe when a position field commits its unchanged value', () => {
+    const track = styled();
+    const store = useTrackState();
+    store.addTrack(track);
+    store.selectTrackById(track.id);
+    usePlayerState().playStartFrame = 15;
+    const [position] = poseItems();
+    const [x] = position.children;
+    x.update(15.0001);
+    expect(track.keyframes).toHaveLength(2);
+    x.update(20);
+    expect(track.keyframes).toHaveLength(3);
   });
 });

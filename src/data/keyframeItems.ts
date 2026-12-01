@@ -10,7 +10,9 @@ function poseField(key: keyof Pose) {
     value: (track: Keyed) => poseAt(track, usePlayerState().playStartFrame)[key],
     update: (value: number) => {
       const track = useTrackState().selectResource as Keyed | undefined;
-      if (track) setPose(track, usePlayerState().playStartFrame, { [key]: value });
+      const frame = usePlayerState().playStartFrame;
+      // 输入框失焦时会把显示的值（保留 3 位小数）再提交一次，播放头已移到别处时值没变就不写，避免多出关键帧
+      if (track && Math.abs(poseAt(track, frame)[key] - value) >= 5e-4) setPose(track, frame, { [key]: value });
     }
   };
 }
