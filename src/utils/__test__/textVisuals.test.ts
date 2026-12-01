@@ -81,9 +81,10 @@ describe('text visuals', () => {
     usePlayerState().playStartFrame = 15;
     const [position] = poseItems();
     const [x] = position.children;
-    x.update(15.0001);
+    x.update(15);
     expect(track.keyframes).toHaveLength(2);
-    x.update(20);
+    usePlayerState().playStartFrame = 1.0625;
+    x.update(1.062);
     expect(track.keyframes).toHaveLength(3);
   });
 });
