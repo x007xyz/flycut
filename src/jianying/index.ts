@@ -7,7 +7,7 @@ import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
 import { active, animationPresets, type AnimationKind } from '@/render/animation';
 import { previousClips, type Crop, type Size, type Track } from '@/render/scene';
-import { timelineFrame, type Pose } from '@/render/keyframes';
+import { poseAt, timelineFrame, type Pose } from '@/render/keyframes';
 import { assetStore } from '@/storage/assets';
 import { jianyingAnimations } from './animations';
 import { jianyingTransitions, keyframeList, maskConfig } from './effects';
@@ -286,11 +286,12 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     if (saturation !== 100) lists.push(keyframeList('KFTypeSaturation', [[0, adjust(saturation)]]));
     if (hue) skipped.add('画面「色相」');
     if (track.keyframes.length) {
-      const points = track.keyframes.map(keyframe => ({
-        time: Math.max(0, us(timelineFrame(track, keyframe.frame) - track.start)),
-        ...placement(track, keyframe, player),
-        alpha: keyframe.opacity / 100
-      }));
+      // 裁剪或分割后片段外的关键帧换成片段首尾的插值姿态
+      const inside = track.keyframes.map(keyframe => timelineFrame(track, keyframe.frame)).filter(frame => frame > track.start && frame < track.end);
+      const points = [track.start, ...inside, track.end].map(frame => {
+        const pose = poseAt(track, frame);
+        return { time: us(frame - track.start), ...placement(track, pose, player), alpha: pose.opacity / 100 };
+      });
       lists.push(
         keyframeList('KFTypePositionX', points.map(point => [point.time, point.x])),
         keyframeList('KFTypePositionY', points.map(point => [point.time, point.y])),
