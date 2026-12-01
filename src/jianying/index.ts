@@ -6,7 +6,7 @@ import { TextTrack } from '@/class/TextTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
 import { active, animationPresets, type AnimationKind } from '@/render/animation';
-import { previousClips, type Crop, type Size, type Track } from '@/render/scene';
+import { previousClips, transitionFrames, type Crop, type Size, type Track } from '@/render/scene';
 import { poseAt, timelineFrame, type Pose } from '@/render/keyframes';
 import { assetStore } from '@/storage/assets';
 import { jianyingAnimations } from './animations';
@@ -304,13 +304,13 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     }
     const before = previous.get(track.id);
     const transition = jianyingTransitions[track.transition.kind];
-    const target = before && segmentOf.get(before.id);
-    // 剪映的转场挂在前一个片段上
-    if (transition && target) {
+    const target = before?.end === track.start ? segmentOf.get(before.id) : undefined;
+    // 剪映的转场挂在前一个片段上；和预览一样，两个片段要首尾相接
+    if (transition && target && transitionFrames(track) > 0) {
       const [transitionName, resourceId, effectId, isOverlap] = transition;
       const id = uuid();
       materials.transitions.push({
-        category_id: '', category_name: '', duration: Math.round(track.transition.duration * 1e6), effect_id: effectId,
+        category_id: '', category_name: '', duration: us(transitionFrames(track)), effect_id: effectId,
         id, is_overlap: isOverlap, name: transitionName, platform: 'all', resource_id: resourceId, type: 'transition'
       });
       (target.extra_material_refs as string[]).push(id);
