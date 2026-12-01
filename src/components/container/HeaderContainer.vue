@@ -90,7 +90,6 @@
   import { usePlayerState } from '@/stores/playerState';
   import { canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
   import { isExportSupported, renderTimeline, type Track } from '@/utils/renderTimeline';
-  import { buildJianyingDraft, safeName } from '@/jianying';
   import { createFileWriter } from '@/utils/common';
   import { saveRenderedVideo } from '@/utils/videoExport';
   import { ElLoading, ElMessage, ElMessageBox } from 'element-plus';
@@ -98,7 +97,6 @@
   import AiConnect from '@/components/AiConnect.vue';
   import { useProjectState } from '@/stores/projectState';
   import { useResourceState } from '@/stores/resourceStore';
-  import { packProject, unpackProject } from '@/storage/projectPackage';
   import { assetIdsOf, captureTimeline, encodeDraft } from '@/utils/editorDraft';
   import { selectFile } from '@/utils/file';
 
@@ -132,6 +130,7 @@
     const lines = captureTimeline(trackState.trackList);
     const json = encodeDraft(lines, trackState.trackScale, playerState.playStartFrame, playerState.canvasRatio);
     const name = project.current?.name ?? '工程';
+    const { packProject } = await import('@/storage/projectPackage');
     download(await packProject(name, json, assetIdsOf(lines)), `${name}.flycut`);
   }
 
@@ -152,6 +151,7 @@
     localStorage.setItem(jianyingRootKey, draftRoot);
     const name = project.current?.name ?? '工程';
     const lines = toRaw(trackState.trackList).map(line => ({ list: toRaw(line.list).map(track => toRaw(track)) }));
+    const { buildJianyingDraft, safeName } = await import('@/jianying');
     const { blob, skipped, animated } = await buildJianyingDraft(lines, {
       name,
       draftRoot,
@@ -169,6 +169,7 @@
   async function importProject() {
     const [file] = await selectFile({ accept: '.flycut', multiple: false }).catch(() => []);
     if (!file) return;
+    const { unpackProject } = await import('@/storage/projectPackage');
     const { meta, assets } = await unpackProject(file);
     assets.forEach(record => resources.add(record));
     await project.switchTo(meta.id);

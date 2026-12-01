@@ -14,6 +14,21 @@ export function cloneTimeline(lines: TrackLineItem[]): TrackLineItem[] {
   });
 }
 
+// 未变化的片段和轨道沿用上一快照中的对象，每一步只为改动的片段分配内存
+export function shareUnchanged(next: TrackLineItem[], prev: TrackLineItem[]): TrackLineItem[] {
+  const previous = new Map(prev.flatMap(line => line.list).map(track => [track.id, track]));
+  return next.map((line, index) => {
+    const list = line.list.map(track => {
+      const old = previous.get(track.id);
+      return old && isEqual(old, track) ? old : track;
+    });
+    const old = prev[index];
+    const same = old && old.type === line.type && old.main === line.main
+      && old.list.length === list.length && list.every((track, i) => track === old.list[i]);
+    return same ? old : { ...line, list };
+  });
+}
+
 export function useTimelineHistory(
   lines: TrackLineItem[],
   selection: { line: number, index: number },
@@ -21,8 +36,14 @@ export function useTimelineHistory(
   beforeApply: () => void = () => {},
   limit = 50
 ) {
-  const capture = () => ({ lines: cloneTimeline(lines), selection: { ...selection }});
-  type Snapshot = ReturnType<typeof capture>;
+  type Snapshot = { lines: TrackLineItem[], selection: { line: number, index: number }};
+  // 侦听器每次变化都会克隆一次时间轴，提交时直接复用这份克隆
+  let latest: TrackLineItem[] | undefined;
+  const capture = (base?: Snapshot): Snapshot => {
+    const next = latest ?? cloneTimeline(lines);
+    latest = undefined;
+    return { lines: base ? shareUnchanged(next, base.lines) : next, selection: { ...selection }};
+  };
   const undoStack = shallowReactive<Snapshot[]>([]);
   const redoStack = shallowReactive<Snapshot[]>([]);
   const pending = ref(false);
@@ -33,8 +54,8 @@ export function useTimelineHistory(
   function flush() {
     cancel();
     if (!pending.value || isDragging()) return;
-    const next = capture();
-    if (!isEqual(current.lines, next.lines)) {
+    const next = capture(current);
+    if (next.lines.length !== current.lines.length || next.lines.some((line, i) => line !== current.lines[i])) {
       undoStack.push(current);
       if (undoStack.length > limit) undoStack.shift();
       current = next;
@@ -42,7 +63,7 @@ export function useTimelineHistory(
     }
     pending.value = false;
   }
-  watch(() => cloneTimeline(lines), () => {
+  watch(() => (latest = cloneTimeline(lines)), () => {
     if (applying) return;
     pending.value = true;
     cancel();
@@ -62,7 +83,8 @@ export function useTimelineHistory(
     const line = Math.min(snapshot.selection.line, lines.length - 1);
     const index = Math.min(snapshot.selection.index, (lines[line]?.list.length ?? 0) - 1);
     Object.assign(selection, line < 0 || index < 0 ? { line: -1, index: -1 } : { line, index });
-    current = capture();
+    current = { lines: snapshot.lines, selection: { ...selection }};
+    latest = undefined;
     pending.value = false;
     applying = false;
   }

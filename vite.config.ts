@@ -72,6 +72,17 @@ export default defineConfig({
     }
   },
   build: {
-    sourcemap: true
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        // 体积大、更新少的依赖单独成块，应用代码更新后浏览器仍能复用缓存
+        manualChunks: {
+          'vendor-vue': ['vue', 'vue-router', 'pinia', '@vueuse/core'],
+          'vendor-element-plus': ['element-plus', '@element-plus/icons-vue'],
+          'vendor-media': ['mediabunny'],
+          'vendor-moveable': ['vue3-moveable']
+        }
+      }
+    }
   }
 });
