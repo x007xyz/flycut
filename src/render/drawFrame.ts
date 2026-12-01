@@ -83,6 +83,22 @@ export function maskPath(ctx: PathSink, { x, y, width, height }: Rect, { shape, 
   }
 }
 
+// 带模糊等滤镜时，先在单独的画布上按蒙版裁好，再整体加滤镜，蒙版边缘和预览一样被模糊
+function drawMaskedGroup(ctx: Context, layer: MediaLayer, image: Drawable, draw: (ctx: Context, layer: MediaLayer, image: Drawable) => void) {
+  if (typeof OffscreenCanvas === 'undefined' || !ctx.filter || ctx.filter === 'none') return false;
+  const group = new OffscreenCanvas(ctx.canvas.width, ctx.canvas.height);
+  const groupCtx = group.getContext('2d');
+  if (!groupCtx) return false;
+  groupCtx.setTransform(ctx.getTransform());
+  draw(groupCtx, { ...layer, filter: undefined }, image);
+  ctx.save();
+  if (layer.filter) ctx.filter = `${layer.filter} ${ctx.filter}`;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(group, 0, 0);
+  ctx.restore();
+  return true;
+}
+
 export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
   if (layer.kind === 'text') {
     drawText(ctx, layer.x, layer.y, layer.style);
@@ -90,6 +106,7 @@ export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
   }
   if (!image) return;
   const { filter, mask, rect } = layer;
+  if (mask && drawMaskedGroup(ctx, layer, image, drawLayer)) return;
   if (filter || mask) ctx.save();
   // 先调色再做动画模糊，与预览中对调色后的画布做 CSS 模糊一致
   if (filter) ctx.filter = ctx.filter && ctx.filter !== 'none' ? `${filter} ${ctx.filter}` : filter;

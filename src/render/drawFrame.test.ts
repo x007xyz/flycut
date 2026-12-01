@@ -44,4 +44,27 @@ describe('drawLayer', () => {
     drawLayer(ctx, { ...layer, mask: { shape: 'linear', size: 40, invert: true }}, {} as ImageBitmap);
     expect(calls.slice(1, 5)).toEqual(['beginPath()', 'rect(0,0,100,50)', 'rect(0,0,100,20)', 'clip(evenodd)']);
   });
+
+  it('masks on a separate canvas first so the animation blur softens the mask edge', () => {
+    const group = { setTransform: vi.fn(), save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), ellipse: vi.fn(), clip: vi.fn(), drawImage: vi.fn() };
+    const global = window as { OffscreenCanvas?: unknown };
+    global.OffscreenCanvas = class { getContext = () => group; };
+    const filters: string[] = [];
+    const ctx = {
+      filter: 'blur(4px)',
+      canvas: { width: 100, height: 50 },
+      getTransform: () => 'transform',
+      save: vi.fn(),
+      restore: vi.fn(),
+      setTransform: vi.fn(),
+      drawImage: vi.fn(() => filters.push(ctx.filter))
+    } as unknown as CanvasRenderingContext2D;
+    const rect = { x: 0, y: 0, width: 100, height: 50 };
+    drawLayer(ctx, { kind: 'image', clipId: 'c', sourceId: 's', format: 'image/png', time: 0, rect, filter: 'saturate(0%)', mask: { shape: 'ellipse', size: 60, invert: false }}, {} as ImageBitmap);
+    delete global.OffscreenCanvas;
+    expect(group.setTransform).toHaveBeenCalledWith('transform');
+    expect(group.ellipse).toHaveBeenCalledWith(50, 25, 15, 15, 0, 0, Math.PI * 2);
+    expect(group.clip).toHaveBeenCalledWith('nonzero');
+    expect(filters).toEqual(['saturate(0%) blur(4px)']);
+  });
 });
