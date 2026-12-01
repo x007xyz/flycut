@@ -230,7 +230,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
           // eslint-disable-next-line no-await-in-loop -- 素材按顺序写入 zip
           ...baseSegment(await mediaMaterial(track), track, speedId, renderIndex),
           ...timing(track, track.offsetL, track.source.duration),
-          volume: track.silent ? 0 : 1, clip: null, hdr_settings: null
+          volume: track.silent ? 0 : track.volume / 100, clip: null, hdr_settings: null
         });
       } else if (track instanceof VideoTrack || track instanceof ImageTrack) {
         // 剪映缩放 1 表示素材完整放进画布
@@ -239,7 +239,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
           // eslint-disable-next-line no-await-in-loop -- 素材按顺序写入 zip
           ...baseSegment(await mediaMaterial(track), track, speedId, renderIndex),
           ...(track instanceof VideoTrack ? timing(track, track.offsetL, track.source.duration) : timing(track, 0)),
-          volume: track instanceof VideoTrack && !track.silent ? 1 : 0,
+          volume: track instanceof VideoTrack && !track.silent ? track.volume / 100 : 0,
           clip: clip(track, track.drawWidth / fit, player),
           uniform_scale: { on: true, value: 1 },
           hdr_settings: { intensity: 1, mode: 1, nits: 1000 }

@@ -513,7 +513,7 @@ async function saveToOpfs(page: Page, filename: string) {
   await expectIdle(page, 1);
 }
 
-async function expectPlayableAudio(page: Page, filename: string) {
+async function expectPlayableAudio(page: Page, filename: string, audible = true) {
   const playback = await page.evaluate(async name => {
     const directory = await navigator.storage.getDirectory();
     const file = await (await directory.getFileHandle(name)).getFile();
@@ -556,8 +556,22 @@ async function expectPlayableAudio(page: Page, filename: string) {
   }, filename);
   expect(playback).toMatchObject({ width: 1080, height: 1920, ended: true });
   expect(playback.time).toBeGreaterThan(0.4);
-  expect(playback.toneLevel).toBeGreaterThan(100);
+  if (audible) expect(playback.toneLevel).toBeGreaterThan(100);
+  else expect(playback.toneLevel).toBeLessThan(20);
 }
+
+test('clip volume persists and is applied to the exported audio', async({ page }) => {
+  await addMedia(page);
+  await expectImported(page);
+  await page.locator('.move-target[data-kind="video"]').click();
+  const volume = page.locator('.formItem', { hasText: '音量' });
+  await volume.getByRole('slider').focus();
+  await page.keyboard.press('Home');
+  await expect(volume).toContainText('0%');
+  await expect.poll(async() => videoClips(await readDraft(page))?.[0]?.vo).toBe(0);
+  await saveToOpfs(page, 'volume-zero.mp4');
+  await expectPlayableAudio(page, 'volume-zero.mp4', false);
+});
 
 test('exported MP4 plays the source audio and can be edited again', async({ page, browser, baseURL }) => {
   await addMedia(page);

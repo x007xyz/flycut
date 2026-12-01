@@ -111,7 +111,7 @@
   },
   {
     "name": "update_clip",
-    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted applies to video and audio; content, fontSize, fill and stroke apply to text.",
+    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted, volume (percent, 100 = original), fadeIn and fadeOut (seconds) apply to video and audio; content, fontSize, fill and stroke apply to text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -138,6 +138,19 @@
         },
         "muted": {
           "type": "boolean"
+        },
+        "volume": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "fadeIn": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fadeOut": {
+          "type": "number",
+          "minimum": 0
         },
         "content": {
           "type": "string",
