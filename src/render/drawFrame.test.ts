@@ -25,4 +25,23 @@ describe('drawLayer', () => {
     expect(filters).toEqual(['saturate(0%) blur(2px)']);
     expect(ctx.restore).toHaveBeenCalled();
   });
+
+  it('clips to the mask shape, and to its outside when inverted', () => {
+    const calls: string[] = [];
+    const record = (name: string) => vi.fn((...args: unknown[]) => calls.push(`${name}(${args.join(',')})`));
+    const ctx = {
+      save: record('save'),
+      restore: record('restore'),
+      beginPath: record('beginPath'),
+      rect: record('rect'),
+      clip: record('clip'),
+      drawImage: record('drawImage')
+    } as unknown as CanvasRenderingContext2D;
+    const rect = { x: 0, y: 0, width: 100, height: 50 };
+    const layer = { kind: 'image', clipId: 'c', sourceId: 's', format: 'image/png', time: 0, rect } as const;
+    drawLayer(ctx, { ...layer, mask: { shape: 'rect', size: 50, invert: false }}, {} as ImageBitmap);
+    expect(calls.splice(0)).toEqual(['save()', 'beginPath()', 'rect(25,12.5,50,25)', 'clip(nonzero)', 'drawImage([object Object],0,0,100,50)', 'restore()']);
+    drawLayer(ctx, { ...layer, mask: { shape: 'linear', size: 40, invert: true }}, {} as ImageBitmap);
+    expect(calls.slice(1, 5)).toEqual(['beginPath()', 'rect(0,0,100,50)', 'rect(0,0,100,20)', 'clip(evenodd)']);
+  });
 });

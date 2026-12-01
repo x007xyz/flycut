@@ -1,5 +1,5 @@
 import { uniqueId } from 'lodash-es';
-import { noAdjust, noTransition, type Transition, noCrop, type Adjust, type Crop } from '@/render/scene';
+import { noAdjust, noMask, noTransition, type Mask, type Transition, noCrop, type Adjust, type Crop } from '@/render/scene';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { BaseTractItem, TrackType } from './Base';
 
@@ -34,6 +34,7 @@ export class ImageTrack implements BaseTractItem {
   crop: Crop = noCrop();
   adjust: Adjust = noAdjust();
   transition: Transition = noTransition();
+  mask: Mask = noMask();
   height: number;
   width: number;
   get drawHeight() {

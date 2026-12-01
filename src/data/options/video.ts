@@ -1,5 +1,5 @@
 import { mappingFormItem } from '@/utils/formItemUtils';
-import { transitionOptions } from '@/render/scene';
+import { maskOptions, transitionOptions } from '@/render/scene';
 import { useTrackState } from '@/stores/trackState';
 import { animationItems } from '@/data/animationItems';
 // 元素属性配置
@@ -36,6 +36,14 @@ export const Options = {
                                                 step: 1
                                             }, name: '缩放', mappingKey: 'scale', defaultValue: 100, label: '%'
                                         })
+                                    ]
+                                }),
+                                mappingFormItem('CollapsePane', {
+                                    name: '蒙版',
+                                    children: [
+                                        mappingFormItem('Select', { name: '形状', mappingKey: 'mask.shape', defaultValue: 'none', options: maskOptions }),
+                                        mappingFormItem('Slider', { attr: { min: 10, max: 100, step: 1 }, name: '大小', mappingKey: 'mask.size', defaultValue: 60, label: '%' }),
+                                        mappingFormItem('Boolean', { name: '反转', mappingKey: 'mask.invert', defaultValue: false })
                                     ]
                                 }),
                                 mappingFormItem('CollapsePane', {

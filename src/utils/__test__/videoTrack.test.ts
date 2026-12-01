@@ -177,6 +177,24 @@ describe('transition drafts', () => {
   });
 });
 
+describe('mask drafts', () => {
+  it('stores the mask compactly and keeps it through split', async() => {
+    const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');
+    const track = new VideoTrack({ ...source, id: 'a'.repeat(64) }, 0);
+    const plain = JSON.parse(encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track] }]), 60, 0));
+    expect(plain.lines[0].c[0]).not.toHaveProperty('mk');
+    track.mask = { shape: 'star', size: 70, invert: true };
+    const tail = track.split(60);
+    expect(tail.mask).toEqual(track.mask);
+    expect(tail.mask).not.toBe(track.mask);
+    const json = encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track] }]), 60, 0);
+    expect(JSON.parse(json).lines[0].c[0].mk).toEqual(['star', 70, 1]);
+    expect(() => validateDraft(json)).not.toThrow();
+    expect(() => validateDraft(json.replace('["star",70,1]', '["blob",70,1]'))).toThrow();
+    expect(() => validateDraft(json.replace('["star",70,1]', '["star",0,1]'))).toThrow();
+  });
+});
+
 describe('clip speed drafts', () => {
   it('stores non-default speed compactly', async() => {
     const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');

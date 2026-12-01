@@ -882,6 +882,38 @@ test('a zero-saturation filter turns the preview grey and is saved', async({ pag
   await expect.poll(colorful).toBe(0);
 });
 
+test('a circle mask hides the corners of the preview and is saved', async({ page }) => {
+  await addMedia(page);
+  await expectImported(page);
+  const target = page.locator('.move-target[data-kind="video"]');
+  await target.click();
+  await page.getByRole('button', { name: '蒙版' }).click();
+  await page.locator('.formItem:visible', { hasText: /^形状/ }).getByRole('combobox')
+    .click();
+  await page.getByRole('option', { name: '圆形' }).click();
+  await expect.poll(async() => videoClips(await readDraft(page))?.[0]?.mk).toEqual(['ellipse', 60, 0]);
+  // 统计角落和中心区域的不透明像素
+  const opaque = () => target.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    const count = (x0: number, y0: number) => {
+      let n = 0;
+      for (let y = Math.floor(y0 * canvas.height); y < Math.floor((y0 + 0.1) * canvas.height); y++) {
+        for (let x = Math.floor(x0 * canvas.width); x < Math.floor((x0 + 0.1) * canvas.width); x++) {
+          if (data[(y * canvas.width + x) * 4 + 3]) n++;
+        }
+      }
+      return n;
+    };
+    return { corner: count(0, 0), center: count(0.45, 0.45) };
+  });
+  await expect.poll(async() => (await opaque()).corner).toBe(0);
+  expect((await opaque()).center).toBeGreaterThan(0);
+  await page.locator('.formItem:visible', { hasText: /^反转/ }).getByRole('switch')
+    .click();
+  await expect.poll(async() => videoClips(await readDraft(page))?.[0]?.mk).toEqual(['ellipse', 60, 1]);
+  await expect.poll(async() => (await opaque()).center).toBe(0);
+});
+
 test('a dissolve transition keeps the previous clip on screen over the next one and is saved', async({ page }) => {
   await addMedia(page);
   await expectImported(page);

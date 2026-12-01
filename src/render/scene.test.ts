@@ -56,6 +56,15 @@ describe('buildScene', () => {
   });
 });
 
+describe('masks', () => {
+  it('only puts a mask on the layer when a shape is chosen', () => {
+    const track = video();
+    expect(buildScene([track], 0, size).layers[0]).not.toHaveProperty('mask');
+    track.mask = { shape: 'heart', size: 80, invert: true };
+    expect(buildScene([track], 0, size).layers[0]).toMatchObject({ mask: { shape: 'heart', size: 80, invert: true }});
+  });
+});
+
 describe('transitions', () => {
   // 两段相邻片段：a 在 0–30 帧，b 在 30–90 帧，b 开头带 1 秒转场
   const pair = (kind: TransitionKind) => {
