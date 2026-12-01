@@ -122,7 +122,7 @@ function layerOf(track: Exclude<Track, AudioTrack>, frame: number, size: Size): 
     return { kind: 'video', clipId: track.id, sourceId: track.source.id, time: track.sourceTime(frame), rect: rectOf(track, size, frame), ...cropOf(track) };
   }
   if (track instanceof ImageTrack) {
-    const time = Math.max(frame - track.start, 0) / baseFps;
+    const time = (track.playOffset + Math.max(frame - track.start, 0)) / baseFps;
     return { kind: 'image', clipId: track.id, sourceId: track.source.id, format: track.source.format, time, rect: rectOf(track, size, frame), ...cropOf(track) };
   }
   return {

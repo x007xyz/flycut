@@ -37,6 +37,7 @@ describe('split clips other than video', () => {
     expect(track).toMatchObject({ start: 30, end: 90 });
     expect(tail).toMatchObject({ start: 90, end: 30 + 1800, centerX: 10, opacity: 50, mask: { shape: 'circle' }, transition: { kind: 'none' }});
     expect(tail.mask).not.toBe(track.mask);
+    expect(tail.playOffset).toBe(60);
     expect(tail.keyframes.map(({ frame }) => frame)).toEqual([-60, 30]);
     expect(track.keyframes.map(({ frame }) => frame)).toEqual([0, 90]);
     expect([track.animations.in.preset, track.animations.out.preset]).toEqual(['fade', 'none']);
@@ -63,5 +64,43 @@ describe('split clips other than video', () => {
     expect(clips.map(({ start, end }) => [start, end])).toEqual([[0, 60], [60, clipEnd]]);
     store.undo();
     expect(store.trackList.flatMap(({ list }) => list).map(({ start, end }) => [start, end])).toEqual([[0, clipEnd]]);
+  });
+});
+
+describe('split placement', () => {
+  it('keeps the tail on the same line and selects it', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const top = new ImageTrack(imageSource, 0);
+    const bottom = new ImageTrack(imageSource, 0);
+    bottom.end = 30;
+    store.addTrack(bottom);
+    store.addTrack(top);
+    // 第二行在 30 帧后有空位，后半段仍应留在第一行
+    const line = store.trackList.findIndex(({ list }) => list.includes(top));
+    store.selectTrackById(top.id);
+    store.splitSelected(60);
+    expect(store.trackList[line].list.map(({ start }) => start)).toEqual([0, 60]);
+    expect(store.selectResource).toBe(store.trackList[line].list[1]);
+  });
+
+  it('selects the audio tail even when visual lines come first', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    store.addTrack(new ImageTrack(imageSource, 0));
+    const audio = new AudioTrack(audioSource, 0);
+    store.addTrack(audio);
+    store.selectTrackById(audio.id);
+    store.splitSelected(60);
+    expect(store.selectResource).toMatchObject({ type: 'audio', start: 60 });
+  });
+
+  it('keeps the animated image offset through the project format', async() => {
+    const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');
+    const track = new ImageTrack({ ...imageSource, id: 'a'.repeat(64) }, 0);
+    const tail = track.split(45);
+    const json = encodeDraft(captureTimeline([{ type: 'image', list: [track, tail] }]), 60, 0);
+    expect(JSON.parse(json).lines[0].c.map((clip: { po?: number }) => clip.po)).toEqual([undefined, 45]);
+    expect(() => validateDraft(json)).not.toThrow();
   });
 });
