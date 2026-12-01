@@ -11,12 +11,12 @@ Website: [flycut.co](https://flycut.co)
 
 ## Features (v2)
 - **Resource library**: imported video, images and audio go to the resource list first, where they are compressed and converted and get a cover and waveform. Drag them from the list to the timeline.
-- **Timeline**: built on [@flycut/timeline-kit](https://github.com/x007xyz/timeline-kit), with multiple tracks, move, trim, split, snapping, undo/redo and keyboard shortcuts.
+- **Timeline**: built on [@flycut/timeline-kit](https://github.com/x007xyz/timeline-kit), with multiple tracks, move, trim, snapping, undo/redo and keyboard shortcuts. Video, audio, image and text clips can all be split at the playhead.
 - **Canvas**: preview and export use the same Canvas renderer (`drawFrame`), so they look the same. Move and resize clips directly on the canvas. Switch the canvas ratio (9:16, 16:9, 1:1, 3:4, 4:3) in the header; the export resolution follows it (for example 1920×1080 for 16:9).
-- **Clip editing**: copy, paste and duplicate; select several clips to move, copy or delete them together; speed; volume and audio fades; crop; color filter (brightness, contrast, saturation, hue); masks (linear, mirror, circle, rectangle, heart, star); transitions between adjacent clips (dissolve, wipe, push, zoom); position, scale and opacity keyframes.
-- **Text and animations**: text styles, plus entrance, exit and loop animations ([anime.js](https://animejs.com)).
+- **Clip editing**: copy, paste and duplicate; select several clips to move, copy or delete them together; speed (pitch is kept in preview and export); volume and audio fades; crop; color filter (brightness, contrast, saturation, hue); masks (linear, mirror, circle, rectangle, heart, star); transitions between adjacent clips (dissolve, wipe, push, zoom); position, scale and opacity keyframes. Masks, filters, transitions and keyframes work on video, image and text clips.
+- **Text and animations**: text styles (size, color, stroke, background, bold, italic, left/center/right alignment), plus entrance, exit and loop animations ([anime.js](https://animejs.com)).
 - **Subtitles**: in-browser Whisper speech recognition (Transformers.js), SRT import and export.
-- **Export**: MP4 export with [MediaBunny](https://github.com/Vanilagy/mediabunny) (resolution, frame rate and bitrate settings, progress and cancel), and JianYing (剪映) draft export.
+- **Export**: MP4 export with [MediaBunny](https://github.com/Vanilagy/mediabunny) (H.264 video; AAC audio, or Opus where the browser has no AAC encoder; resolution, frame rate and bitrate settings, progress and cancel), and JianYing (剪映) draft export.
 - **Projects**: projects and media are stored in the browser's OPFS and saved automatically. Multiple projects, `.flycut` package import and export.
 - **Interface**: built with [shadcn-vue](https://www.shadcn-vue.com) (reka-ui) + Tailwind CSS v4 + [Lucide](https://lucide.dev) icons; dark and light themes from one set of color variables. Chinese and English interface, and a phone layout with bottom panel tabs and touch support.
 - **AI**: a local MCP server (with a pairing code) and WebMCP, so an AI can import media, edit the timeline, generate subtitles and export.
@@ -76,7 +76,7 @@ Only pages listed in `FLYCUT_ALLOWED_ORIGINS` (default `http://localhost:4008,ht
 | Space | Play / pause |
 | ← / → | Previous / next frame (Shift: 1 second) |
 | Home / End | Jump to start / end |
-| Ctrl/⌘ + B | Split the selected video at the playhead |
+| Ctrl/⌘ + B | Split the selected clip at the playhead |
 | Ctrl/⌘ + C / V / D | Copy the selected clips, paste them at the playhead, duplicate them |
 | Delete / Backspace | Delete the selected clip |
 | Ctrl/⌘ + Z, Ctrl/⌘ + Shift + Z or Ctrl/⌘ + Y | Undo, redo |
@@ -89,4 +89,4 @@ Video, image and text clips have entrance, exit and loop animations (属性 → 
 
 ## JianYing (剪映) draft export
 
-Project menu → 导出剪映草稿 downloads a zip containing a draft folder (`draft_content.json`, `draft_meta_info.json`, `materials/`). Enter JianYing's draft location (全局设置 → 草稿位置) when exporting and unzip the archive there so media paths resolve; otherwise relink media in JianYing. Video, image, audio and text clips keep their timing, trim, position, scale and mute state; text size is an approximate conversion. Animations are exported as the closest free JianYing preset (e.g. 淡入 → 渐显, 从左滑入 → 向右滑动, 逐字出现 → 打字机 I) with the same duration; easing is not kept. Presets without a JianYing counterpart (video loop animations, video 模糊进入/消失, text 旋转进入/消失, text 呼吸) are left out and listed in a warning after export. Preset IDs come from pyJianYingDraft's metadata and have not been checked in a JianYing install. The draft is plain JSON, which JianYing 5.9 and newer versions open.
+Project menu → 导出剪映草稿 downloads a zip containing a draft folder (`draft_content.json`, `draft_meta_info.json`, `materials/`). Enter JianYing's draft location (全局设置 → 草稿位置) when exporting and unzip the archive there so media paths resolve; otherwise relink media in JianYing. Video, image, audio and text clips keep their timing, trim, position, scale and mute state; text keeps bold, italic, alignment, opacity and keyframes, and text size is an approximate conversion. Audio fades, crop, brightness/contrast/saturation, masks, transitions and keyframes on video and image clips are exported too. JianYing has no hue adjustment, and text clips there have no masks, filters or transitions, so these are left out and listed in a warning after export. Animations are exported as the closest free JianYing preset (e.g. 淡入 → 渐显, 从左滑入 → 向右滑动, 逐字出现 → 打字机 I) with the same duration; easing is not kept. Presets without a JianYing counterpart (video loop animations, video 模糊进入/消失, text 旋转进入/消失, text 呼吸) are left out and listed in a warning after export. Preset IDs come from pyJianYingDraft's metadata and have not been checked in a JianYing install. The draft is plain JSON, which JianYing 5.9 and newer versions open.
