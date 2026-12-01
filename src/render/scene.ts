@@ -125,6 +125,7 @@ export function transitionFrames(track: ImageTrack | VideoTrack) {
   return Math.min(Math.round(track.transition.duration * baseFps), track.end - track.start);
 }
 
+// 前一个片段的素材在结尾之后还有画面时继续播放；超出素材时长的时间由解码器限制在最后一帧
 function transitionLayer(track: Exclude<Track, AudioTrack>, previous: Track, frame: number, size: Size): Layer | undefined {
   if (track instanceof TextTrack || track.transition.kind === 'none') return undefined;
   if (!(previous instanceof VideoTrack || previous instanceof ImageTrack) || previous.end !== track.start) return undefined;
@@ -132,8 +133,6 @@ function transitionLayer(track: Exclude<Track, AudioTrack>, previous: Track, fra
   const progress = (frame - track.start) / length;
   if (!(length > 0 && progress >= 0 && progress < 1)) return undefined;
   const layer = layerOf(previous, frame, size) as Exclude<Layer, { kind: 'text' }>;
-  // 素材在片段结尾之后还有画面时继续播放，否则停在最后一帧
-  if (layer.kind === 'video') layer.time = Math.min(layer.time, Math.max(previous.frameCount - 1, 0) / baseFps);
   const motion = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blur: 0 };
   const { kind } = track.transition;
   if (kind === 'fade' || kind === 'zoom') motion.opacity = 1 - progress;

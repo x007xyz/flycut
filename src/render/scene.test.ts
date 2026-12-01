@@ -88,12 +88,9 @@ describe('transitions', () => {
     expect(ghost).toMatchObject({ ghost: true, crop: { left: 0, right: 50 }});
   });
 
-  it('freezes on the last source frame when the source has no more footage', () => {
-    const tracks = pair('slide');
-    tracks[0].offsetR = 0;
-    tracks[0].frameCount = 30;
-    const [, ghost] = row(tracks, 45).layers;
-    expect(ghost).toMatchObject({ time: 29 / 30, motion: { x: -90 }});
+  it('keeps playing the previous clip past its end and pushes it out', () => {
+    const [, ghost] = row(pair('slide'), 45).layers;
+    expect(ghost).toMatchObject({ time: 1.5, motion: { x: -90 }});
   });
 
   it('needs the previous clip to end where the next one starts', () => {
