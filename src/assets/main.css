@@ -144,7 +144,7 @@
 .moveable-control-box { --moveable-color: #ff735c; }
 html, body, #vite-app {
     @apply w-full h-full bg-gray-50 text-gray-800 tracking-wide select-none overflow-hidden;
-    @apply min-w-1256 min-h-600;
+    @apply lg:min-w-1256 lg:min-h-600;
     @apply dark:bg-darker dark:text-gray-50;
 }
 ::-webkit-scrollbar {/*滚动条整体样式*/

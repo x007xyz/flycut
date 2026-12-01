@@ -4,6 +4,7 @@
     :style="trackHeight"
   >
     <SplitLine
+      v-if="!compact"
       class="top-0 left-0 right-0"
       direction="horizontal"
       :limitSize="limitSize"
@@ -23,10 +24,11 @@
   import { useTrackState } from '@/stores/trackState';
   import { usePageState } from '@/stores/pageState';
   import { computed, reactive } from 'vue';
+  const props = defineProps<{ compact?: boolean }>();
   const page = usePageState();
   const store = useTrackState();
   const trackHeight = computed(() => ({
-    height: `${page.trackHeight}px`
+    height: props.compact ? '40%' : `${page.trackHeight}px`
   }));
   const limitSize = reactive({
     minHeight: 200,

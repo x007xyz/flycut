@@ -6,7 +6,8 @@
         isVertical ? 'w-2 h-full flex-col' : 'h-2 w-full flex-row'
     ]"
     ref="lineElement"
-    @mousedown="mouseDownHandler"
+    style="touch-action: none"
+    @pointerdown="mouseDownHandler"
   >
       <span
         class="absolute flex z-10 dark:bg-darker bg-gray-50 "
@@ -103,7 +104,7 @@
     positionState.top = parseInt(top);
     enableMove = true;
 
-    document.onmousemove = documentEvent => {
+    document.onpointermove = documentEvent => {
       if (!enableMove) return;
       const { pageX, pageY } = documentEvent;
       const { top: oldTop, left: oldLeft } = positionState;
@@ -121,10 +122,13 @@
       }
     };
 
-    document.onmouseup = () => {
+    const stop = () => {
       enableMove = false;
-      document.onmouseup = null;
-      document.onmousemove = null;
+      document.onpointerup = null;
+      document.onpointercancel = null;
+      document.onpointermove = null;
     };
+    document.onpointerup = stop;
+    document.onpointercancel = stop;
   }
 </script>

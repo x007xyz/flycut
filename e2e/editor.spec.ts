@@ -622,6 +622,28 @@ test('encoding recovers after confirm and save-picker cancellation', async({ pag
   await renderAndCancel('取消', 1);
 });
 
+test.describe('phone layout', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('panels move to bottom tabs and media can be added by tapping', async({ page }) => {
+    await expect(page.locator('.tabsToggle')).toHaveCount(0);
+    const tabs = page.locator('.mobile-tabs');
+    await tabs.getByText('资源', { exact: true }).tap();
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('.mobile-sheet').getByText('导入资源', { exact: true })
+      .tap();
+    await (await chooser).setFiles(path.resolve('e2e/fixtures', 'sample.mp4'));
+    await expect(page.locator('.media-loading')).toHaveCount(0);
+    await page.locator('.media-card[title="sample.mp4"] .media-add').tap();
+    await expect(page.locator(tracks)).toHaveCount(1);
+    await page.locator('.mobile-sheet-close').tap();
+    await page.locator('.tk-track-clip[data-type="video"]').tap({ position: { x: 12, y: 14 }});
+    await tabs.getByText('属性', { exact: true }).tap();
+    await expect(page.locator('.mobile-sheet').getByText('缩放', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+});
+
 test('the interface language can be switched to English and is remembered', async({ page }) => {
   await page.locator('.locale-switch').click();
   await expect(page.getByRole('button', { name: 'Export video' })).toBeVisible();

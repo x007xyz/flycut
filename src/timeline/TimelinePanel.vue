@@ -119,6 +119,16 @@
 </script>
 
 <style>
+  /* 触屏上横向拖动片段、裁剪手柄和播放头时不触发原生滚动（否则 pointercancel 会中断编辑），片段上纵向滑动仍然滚动时间轴 */
+  .tk-track-clip {
+    touch-action: pan-y;
+  }
+
+  .tk-track-clip-handle,
+  .tk-playhead-handle {
+    touch-action: none;
+  }
+
   .tk-track-clip[data-type="text"] .tk-default-clip {
     background: linear-gradient(135deg, #653a34, #8f4a40);
     display: flex;

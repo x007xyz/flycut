@@ -1,6 +1,7 @@
 const en: Record<string, string> = {
   // 通用
   确定: 'OK',
+  关闭: 'Close',
   取消: 'Cancel',
   删除: 'Delete',
   提示: 'Notice',
