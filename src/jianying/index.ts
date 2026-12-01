@@ -289,9 +289,10 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     if (saturation !== 100) lists.push(keyframeList('KFTypeSaturation', [[0, adjust(saturation)]]));
     if (hue) skipped.add('画面「色相」');
     if (track.keyframes.length && !fullyCropped(track.crop)) {
-      // 裁剪或分割后片段外的关键帧换成片段首尾的插值姿态
-      const inside = track.keyframes.map(keyframe => timelineFrame(track, keyframe.frame)).filter(frame => frame > track.start && frame < track.end);
-      const points = [track.start, ...inside, track.end].map(frame => {
+      // 裁剪或分割后片段外的关键帧换成片段首尾的插值姿态；结尾以导出的片段时长为准，素材不够长时会比 flycut 的片段短
+      const end = track.start + (segment.target_timerange as { duration: number }).duration * baseFps / 1e6;
+      const inside = track.keyframes.map(keyframe => timelineFrame(track, keyframe.frame)).filter(frame => frame > track.start && frame < end);
+      const points = [track.start, ...inside, end].map(frame => {
         const pose = poseAt(track, frame);
         return { time: us(frame - track.start), ...placement(track, pose, player), alpha: pose.opacity / 100 };
       });
