@@ -622,6 +622,20 @@ test('encoding recovers after confirm and save-picker cancellation', async({ pag
   await renderAndCancel('取消', 1);
 });
 
+test('export shows progress and can be cancelled while rendering', async({ page }) => {
+  await addMedia(page);
+  await expectImported(page);
+  // 默认文字片段 60 秒，合成需要一段时间，足够在中途取消
+  await addText(page, 'Long export');
+  await page.getByRole('button', { name: '合成视频' }).click();
+  const overlay = page.locator('.app-loading');
+  await expect(overlay.locator('.loading-detail')).toContainText('%');
+  await overlay.getByRole('button', { name: '取消' }).click();
+  await expect(page.getByText('已取消合成')).toBeVisible();
+  await expect(page.getByText('视频已合成，是否保存 MP4？')).toHaveCount(0);
+  await expectIdle(page, 0);
+});
+
 test('exported MP4 keeps the position the video was dragged to', async({ page }) => {
   await addMedia(page);
   await expectImported(page);

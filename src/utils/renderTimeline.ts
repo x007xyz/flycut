@@ -87,7 +87,13 @@ async function *videoTimes(track: VideoTrack, asset: MediaAsset) {
   for (let frame = track.start; frame < track.end; frame++) yield asset.sampleTime(track.sourceTime(frame));
 }
 
-export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>) {
+export interface RenderOptions {
+  /** 每合成一帧调用一次，参数为已完成帧数和总帧数 */
+  onProgress?: (done: number, total: number) => void;
+  signal?: AbortSignal;
+}
+
+export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal }: RenderOptions = {}) {
   const { fps, videoCodec, bitrate, audioBitrate } = exportOptions;
   const { width, height } = outputSize(playerSize);
   const frameCount = Math.max(0, ...tracks.map(track => track.end));
@@ -121,6 +127,7 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
     const ratio = width / playerSize.width;
     const framesPerWindow = audioWindow * fps;
     for (let frame = 0; frame < frameCount; frame++) {
+      signal?.throwIfAborted();
       if (frame % framesPerWindow === 0) {
         await audioSource.add(await mixAudio(audioSources, frame / fps, Math.min(frame + framesPerWindow, frameCount) / fps));
       }
@@ -138,7 +145,9 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
           await iterator.return(undefined);
         }
       }
+      onProgress?.(frame + 1, frameCount);
     }
+    signal?.throwIfAborted();
     await output.finalize();
   } catch (error) {
     await output.cancel().catch(() => {});

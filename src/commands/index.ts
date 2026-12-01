@@ -1,6 +1,6 @@
 import { toRaw } from 'vue';
 import { activeAnimations, isPreset, type AnimationKind } from '@/render/animation';
-import { showLoading } from '@/lib/feedback';
+import { renderProgress, showLoading } from '@/lib/feedback';
 import tools from './tools.json';
 import { baseFps } from '@/data/trackConfig';
 import { TextTrack } from '@/class/TextTrack';
@@ -333,7 +333,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const loading = showLoading('正在合成视频');
     // 没有用户手势时无法弹出保存对话框，合成后直接下载
     try {
-      await saveRenderedVideo(target => renderTimeline(tracks, { width: player.playerWidth, height: player.playerHeight }, target), async() => new WritableStream<Uint8Array>({
+      await saveRenderedVideo(target => renderTimeline(tracks, { width: player.playerWidth, height: player.playerHeight }, target, { onProgress: renderProgress(loading) }), async() => new WritableStream<Uint8Array>({
         write(chunk) {
           chunks.push(new Blob([chunk]));
           size += chunk.byteLength;
