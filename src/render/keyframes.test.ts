@@ -24,6 +24,14 @@ describe('keyframes', () => {
     expect(neighborKeyframe(track, 30, -1)).toBe(10);
   });
 
+  it('finds a keyframe that a speed change put between two timeline frames', () => {
+    const track = clip({ speed: 2, keyframes: [{ frame: 1, centerX: 0, centerY: 0, scale: 100, opacity: 100 }] });
+    const at = neighborKeyframe(track, 0, 1)!;
+    expect(keyframeIndexAt(track, at)).toBe(0);
+    toggleKeyframe(track, at);
+    expect(track.keyframes).toEqual([]);
+  });
+
   it('edits the clip directly without keyframes, and the keyframe at the playhead with them', () => {
     const track = clip();
     setPose(track, 20, { scale: 150 });

@@ -44,7 +44,7 @@ export function poseAt(track: Keyed, frame: number): Pose {
 export function keyframeIndexAt(track: Keyed, frame: number) {
   if (!track.keyframes?.length) return -1;
   const at = clamped(track, frame);
-  return track.keyframes.findIndex(keyframe => Math.abs(keyframe.frame - at) < speedOf(track) / 2);
+  return track.keyframes.findIndex(keyframe => Math.abs(keyframe.frame - at) <= speedOf(track) / 2 + 1e-6);
 }
 
 function insert(track: Keyed, keyframe: Keyframe) {
