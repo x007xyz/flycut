@@ -6,6 +6,7 @@ import { useResourceState } from '@/stores/resourceStore';
 import { projectStore } from '@/storage/projects';
 import { markEditorReady } from '@/commands';
 import { assetIdsOf, captureTimeline, draftKey, encodeDraft, restoreDraft } from '@/utils/editorDraft';
+import { t } from '@/lib/i18n';
 
 /**
  * 工程自动保存：工程数据压缩后写入 OPFS；同时在 localStorage 保留一份当前工程的快照，
@@ -45,7 +46,7 @@ export function useEditorDraft() {
         saveWarning.value = '';
       } catch (error) {
         console.error(error);
-        saveWarning.value = '无法自动保存工程，请检查浏览器的存储空间。';
+        saveWarning.value = t('无法自动保存工程，请检查浏览器的存储空间。');
       }
     });
     return writing;
@@ -105,12 +106,12 @@ export function useEditorDraft() {
         timeline.trackScale = Math.max(0, Math.min(100, draft.trackScale));
         player.playStartFrame = Math.max(0, Math.min(timeline.frameCount, draft.playhead));
         if (draft.missingMedia) {
-          restoreWarning.value = '草稿中有素材丢失或无法读取，已恢复其余内容。';
+          restoreWarning.value = t('草稿中有素材丢失或无法读取，已恢复其余内容。');
         }
       }
     } catch (error) {
       console.error(error);
-      restoreWarning.value = '无法读取本地草稿，编辑器仍可使用。';
+      restoreWarning.value = t('无法读取本地草稿，编辑器仍可使用。');
     } finally {
       if (!disposed) {
         saved = snapshot();

@@ -4,13 +4,14 @@
     <ItemList
       :activeKey="selected.key"
       :defaultCollapse="store.hideSubMenu"
-      :title="selected.title"
+      :title="t(selected.title)"
       @collapseChange="changeCollapse"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+  import { t } from '@/lib/i18n';
   import MenuList from '@/components/MenuList.vue';
   import ItemList from '@/components/ItemList.vue';
   import { menuData, type MenuItem } from '@/data/baseMenu';

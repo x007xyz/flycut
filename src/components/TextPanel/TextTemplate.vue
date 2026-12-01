@@ -2,12 +2,13 @@
   <ul class="textList">
     <li v-for="(item, index) in templateList" :key="index" @click="$emit('addText', item)">
       <!-- <img :src="item" crossorigin="anonymous" alt=""> -->
-      <span class="text" :style="calcStyle(item)">花字</span>
+      <span class="text" :style="calcStyle(item)">{{ t('花字') }}</span>
     </li>
   </ul>
 </template>
 
 <script lang="ts" setup>
+  import { t } from '@/lib/i18n';
   import { templateList } from './templateList';
   const emit = defineEmits({
     addText: (item: any) => true

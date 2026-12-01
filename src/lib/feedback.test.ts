@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { formatRemaining, renderProgress } from './feedback';
+import { locale, t } from './i18n';
+
+locale.value = 'zh-CN';
 
 describe('export progress', () => {
   it('estimates the remaining time from elapsed time and progress', () => {
@@ -19,5 +22,12 @@ describe('export progress', () => {
     report(50, 100);
     report(100, 100);
     expect(update.mock.calls).toEqual([[0.01, ''], [0.5, '约 2 秒'], [1, '']]);
+  });
+  it('translates the estimate for the English interface', () => {
+    locale.value = 'en';
+    expect(formatRemaining(30_000, 0.25)).toBe('about 1m 30s');
+    expect(t('{reason}：{name}', { reason: 'Bad', name: 'a.mp4' })).toBe('Bad: a.mp4');
+    expect(t('没有翻译的文字')).toBe('没有翻译的文字');
+    locale.value = 'zh-CN';
   });
 });

@@ -5,7 +5,7 @@
       class="attr-tabs h-full gap-0"
   >
     <TabsList class="w-full rounded-none">
-      <TabsTrigger v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="paneIndex">{{ pane.name }}</TabsTrigger>
+      <TabsTrigger v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="paneIndex">{{ t(pane.name) }}</TabsTrigger>
     </TabsList>
     <TabsContent v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="paneIndex" class="min-h-0 overflow-y-auto pt-2 pb-4">
       <AttrContainer :attrData="pane.children" />
@@ -18,27 +18,27 @@
       class="attr-collapse"
   >
     <AccordionItem v-for="(pane, paneIndex) in componentData.children" :key="paneIndex" :value="String(paneIndex)" class="attr-collapse-item">
-      <AccordionTrigger class="attr-collapse-header">{{ pane.name }}</AccordionTrigger>
+      <AccordionTrigger class="attr-collapse-header">{{ t(pane.name) }}</AccordionTrigger>
       <AccordionContent class="attr-collapse-content">
         <AttrContainer :attrData="pane.children" />
       </AccordionContent>
     </AccordionItem>
   </Accordion>
   <div class="formItem" v-else-if="componentData.dataType === 'Slider'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
+    <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContent">
       <Slider :model-value="[sliderValue]" v-bind="componentData.attr" @update:model-value="value => value && (formValue = value[0])" />
     </div>
     <span class="ml-2 w-12 text-center text-sm leading-8">{{ formValue }}{{ componentData.label }}</span>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'String' || componentData.dataType === 'TextArea'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
+    <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContent">
-      <Textarea v-model="formValue" v-bind="componentData.attr" class="min-h-16" />
+      <Textarea v-model="formValue" v-bind="componentData.attr" :placeholder="componentData.attr?.placeholder && t(componentData.attr.placeholder)" class="min-h-16" />
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Number'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
+    <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContent">
       <NumberField
           :model-value="formValue"
@@ -50,57 +50,57 @@
       >
         <NumberFieldContent>
           <NumberFieldDecrement />
-          <NumberFieldInput :placeholder="componentData.attr?.placeholder" />
+          <NumberFieldInput :placeholder="componentData.attr?.placeholder && t(componentData.attr.placeholder)" />
           <NumberFieldIncrement />
         </NumberFieldContent>
       </NumberField>
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Radio'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
+    <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContent">
       <RadioGroup v-model="formValue" class="flex flex-row flex-wrap gap-4">
         <label v-for="option in componentData.children" :key="option.value" class="flex items-center gap-2 text-sm">
-          <RadioGroupItem :value="option.value" />{{ option.name }}
+          <RadioGroupItem :value="option.value" />{{ t(option.name) }}
         </label>
       </RadioGroup>
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'RadioButton'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
+    <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContent">
       <ToggleGroup :model-value="formValue" type="single" variant="outline" size="sm" @update:model-value="value => value !== undefined && (formValue = value)">
-        <ToggleGroupItem v-for="option in componentData.children" :key="option.value" :value="option.value">{{ option.name }}</ToggleGroupItem>
+        <ToggleGroupItem v-for="option in componentData.children" :key="option.value" :value="option.value">{{ t(option.name) }}</ToggleGroupItem>
       </ToggleGroup>
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Select'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
+    <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContent">
       <Select v-model="selectValue">
         <SelectTrigger size="sm" class="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem v-for="option in componentData.options" :key="option.value" :value="option.value || emptyOption">{{ option.label }}</SelectItem>
+          <SelectItem v-for="option in componentData.options" :key="option.value" :value="option.value || emptyOption">{{ t(option.label) }}</SelectItem>
         </SelectContent>
       </Select>
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Boolean'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
+    <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContent">
       <Switch v-model="formValue" v-bind="componentData.attr" />
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Color'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
+    <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContent">
       <ColorPicker v-model="formValue" v-bind="componentData.attr" />
     </div>
   </div>
   <div class="formItem" v-else-if="componentData.dataType === 'Flex'">
-    <span class="formTitle" v-show="componentData.name">{{ componentData.name }}</span>
+    <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContentFlex">
         <AttrContainer :attrData="componentData.children" :style="{ width: `${96 / componentData.attr.col}%` }" />
     </div>
@@ -108,6 +108,7 @@
 </template>
 
 <script setup lang="ts">
+  import { t } from '@/lib/i18n';
   import ColorPicker from '@/components/item/formItem/color/ColorPicker.vue';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
   import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';

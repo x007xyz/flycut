@@ -35,13 +35,14 @@
       <div class="h-1.5 w-64 overflow-hidden rounded-full bg-gray-600">
         <div class="loading-progress h-full bg-[var(--brand)] transition-[width]" :style="{ width: `${Math.round(task.progress * 100)}%` }" />
       </div>
-      <span class="loading-detail text-xs text-gray-300">{{ Math.round(task.progress * 100) }}%<template v-if="task.detail"> · 剩余{{ task.detail }}</template></span>
+      <span class="loading-detail text-xs text-gray-300">{{ Math.round(task.progress * 100) }}%<template v-if="task.detail"> · {{ t('剩余 {time}', { time: task.detail }) }}</template></span>
     </template>
-    <Button v-if="task.onCancel" variant="outline" size="sm" class="loading-cancel text-gray-900 dark:text-gray-50" @click="task.onCancel">取消</Button>
+    <Button v-if="task.onCancel" variant="outline" size="sm" class="loading-cancel text-gray-900 dark:text-gray-50" @click="task.onCancel">{{ t('取消') }}</Button>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { t } from '@/lib/i18n';
   import { computed, ref, watch } from 'vue';
   import { LoaderCircle } from '@lucide/vue';
   import { Toaster } from '@/components/ui/sonner';

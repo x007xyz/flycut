@@ -14,6 +14,7 @@ import { isExportSupported, renderTimeline } from '@/utils/renderTimeline';
 import { saveRenderedVideo } from '@/utils/videoExport';
 import { addSubtitles, textSegments, transcribeTimeline } from '@/subtitles';
 import { formatSrt, parseSrt } from '@/subtitles/srt';
+import { t } from '@/lib/i18n';
 
 /**
  * 编辑命令层：界面之外的调用方（本地 MCP 服务、WebMCP）都通过这里修改工程。
@@ -330,7 +331,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const chunks: Blob[] = [];
     let size = 0;
     // 与界面导出一样遮住编辑器，合成期间片段不能被修改
-    const loading = showLoading('正在合成视频');
+    const loading = showLoading(t('正在合成视频'));
     // 没有用户手势时无法弹出保存对话框，合成后直接下载
     try {
       await saveRenderedVideo(target => renderTimeline(tracks, { width: player.playerWidth, height: player.playerHeight }, target, { onProgress: renderProgress(loading) }), async() => new WritableStream<Uint8Array>({

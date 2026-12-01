@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+  import { t } from '@/lib/i18n';
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
   import { usePlayerState } from '@/stores/playerState';
@@ -75,25 +76,25 @@
   const icons = computed(() => [
     {
       label: '撤销',
-      title: `撤销 (${mod}Z)`,
+      title: `${t('撤销')} (${mod}Z)`,
       disable: !trackStore.canUndo,
       icon: 'UndoIcon'
     },
     {
       label: '重做',
-      title: `重做 (${mod}Shift+Z)`,
+      title: `${t('重做')} (${mod}Shift+Z)`,
       disable: !trackStore.canRedo,
       icon: 'RedoIcon'
     },
     {
       label: '分割',
-      title: `分割 (${mod}B)`,
+      title: `${t('分割')} (${mod}B)`,
       disable: trackStore.selectTrackItem.line === -1 && trackStore.selectTrackItem.index === -1,
       icon: 'SplitIcon'
     },
     {
       label: '删除',
-      title: '删除 (Delete)',
+      title: `${t('删除')} (Delete)`,
       disable: trackStore.selectTrackItem.line === -1 && trackStore.selectTrackItem.index === -1,
       icon: 'DeleteIcon'
     }

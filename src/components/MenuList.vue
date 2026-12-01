@@ -8,12 +8,13 @@
       :key="tab.key"
     >
       <i class="iconfont" :class="tab.icon" />
-      <span>{{ tab.title }}</span>
+      <span>{{ t(tab.title) }}</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { t } from '@/lib/i18n';
   import { menuData, type MenuItem } from '@/data/baseMenu';
   defineProps<{
     selected: string

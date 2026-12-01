@@ -10,6 +10,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4008',
     viewport: { width: 1440, height: 1000 },
+    locale: 'zh-CN',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'
   },

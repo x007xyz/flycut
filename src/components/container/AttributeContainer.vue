@@ -6,7 +6,7 @@ class="top-0 left-0 bottom-0" direction="vertical" :limitSize="limitSize" disabl
 />
     <div v-show="selectTrackOptionsConfig.length === 0" class="w-full h-full flex flex-col justify-center items-center">
       <AttrEmptyIcon />
-      <span class="text-sm">点击轨道进行编辑</span>
+      <span class="text-sm">{{ t('点击轨道进行编辑') }}</span>
     </div>
     <div class="absolute top-0 left-3 right-2 bottom-0 overflow-hidden">
       <AttrContainer :attrData="selectTrackOptionsConfig" :trackId="trackStore.selectResource?.id" />
@@ -15,6 +15,7 @@ class="top-0 left-0 bottom-0" direction="vertical" :limitSize="limitSize" disabl
 </template>
 
 <script setup lang="ts">
+  import { t } from '@/lib/i18n';
   import AttrContainer from '@/components/item/formItem/AttrContainer.vue';
   import { useTrackState } from '@/stores/trackState';
   import SplitLine from '@/components/SplitLine.vue';

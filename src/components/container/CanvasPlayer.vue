@@ -1,11 +1,12 @@
 <template>
   <div class="flex-1 overflow-hidden relative" ref="playerContent" @click="cancelSelect">
-    <span class="pl-2 inline-block w-full h-10 mb-2 leading-10 border-b dark:border-darker border-gray-300">播放器</span>
+    <span class="pl-2 inline-block w-full h-10 mb-2 leading-10 border-b dark:border-darker border-gray-300">{{ t('播放器') }}</span>
     <Player :containerSize="containerSize" />
   </div>
 </template>
 
 <script setup lang="ts">
+  import { t } from '@/lib/i18n';
   import Player from '@/components/item/player/Player.vue';
   import { usePlayerState } from '@/stores/playerState';
   import { usePageState } from '@/stores/pageState';
