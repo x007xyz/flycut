@@ -31,13 +31,13 @@ describe('preview transform history', () => {
     await nextTick();
     const moveable = wrapper.findComponent({ name: 'Moveable' });
     moveable.vm.$emit('dragStart');
-    tracks.selectResource.centerX = 30;
+    (tracks.selectResource as TextTrack).centerX = 30;
     expect(tracks.historyDragging).toBe(true);
     player.playStartFrame = 100;
     await nextTick();
     expect(tracks.historyDragging).toBe(false);
     tracks.undo();
-    expect(tracks.selectResource.centerX).toBe(0);
+    expect((tracks.selectResource as TextTrack).centerX).toBe(0);
     player.playStartFrame = 0;
     await nextTick();
     for (const event of ['mouseup', 'pointerup', 'pointercancel', 'touchend']) {
@@ -49,7 +49,7 @@ describe('preview transform history', () => {
     moveable.vm.$emit('dragStart');
     wrapper.unmount();
     expect(tracks.historyDragging).toBe(false);
-    pinia._s.forEach(item => item.$dispose());
+    (pinia as unknown as { _s: Map<string, { $dispose(): void }> })._s.forEach(item => item.$dispose());
   });
 
   it('updates the outline after the restored target styles are patched', async() => {
@@ -60,7 +60,7 @@ describe('preview transform history', () => {
     tracks.flushHistory();
     const wrapper = mount(PlayerMoveable, { global: { plugins: [pinia] }});
     await nextTick();
-    tracks.selectResource.centerX = 30;
+    (tracks.selectResource as TextTrack).centerX = 30;
     tracks.flushHistory();
     await nextTick();
     await nextTick();
@@ -74,6 +74,6 @@ describe('preview transform history', () => {
     expect(update).toHaveBeenCalled();
     update.mockRestore();
     wrapper.unmount();
-    pinia._s.forEach(item => item.$dispose());
+    (pinia as unknown as { _s: Map<string, { $dispose(): void }> })._s.forEach(item => item.$dispose());
   });
 });

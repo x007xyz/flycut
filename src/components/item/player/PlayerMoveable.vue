@@ -196,6 +196,9 @@
     container: moveContainer.value,
     ...defaultMoveOptions
   });
+  function visualTrack(line: number, index: number) {
+    return trackStore.trackList[line].list[index] as VideoTrack | TextTrack | ImageTrack;
+  }
   function selectItem(eleid: string) {
     console.log('🚀 ~ selectItem ~ eleid:', eleid);
     store.isPause = true;
@@ -205,8 +208,8 @@
     let { target, transform, translate } = params;
     const { lineindex, itemindex } = target.dataset;
     const [x, y] = translate;
-    trackStore.trackList[lineindex].list[itemindex].centerX = x;
-    trackStore.trackList[lineindex].list[itemindex].centerY = y;
+    visualTrack(lineindex, itemindex).centerX = x;
+    visualTrack(lineindex, itemindex).centerY = y;
     target.style.transform = transform;
   }
   let transforming = false;
@@ -235,7 +238,7 @@
     let { target, scale, transform } = params;
     const { lineindex, itemindex } = target.dataset;
     const newScale = Math.max(Math.round(scale[0] * 100), 1);
-    trackStore.trackList[lineindex].list[itemindex].scale = newScale;
+    visualTrack(lineindex, itemindex).scale = newScale;
     target.style.transform = transform;
   }
   function mousedown(event: MouseEvent, eleid: string) {

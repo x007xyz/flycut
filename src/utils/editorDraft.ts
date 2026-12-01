@@ -192,14 +192,14 @@ function unpack(packed: Record<string, unknown>): Draft {
     const timing = { start: clip.s, end: clip.e };
     const placement = { centerX: clip.x ?? 0, centerY: clip.y ?? 0, scale: clip.z ?? 100 };
     if (type === 'text') {
-      const style = styles[clip.st as number];
+      const style = (styles as unknown[])[clip.st as number];
       if (!record(style)) throw new Error('Invalid text style');
       return compact({
         ...timing, frameCount: clip.fc ?? baseFps * 60, type, source: { ...style, name: clip.n ?? clip.t, content: clip.t }, placement,
         animations: unpackAnimations(clip.an)
       });
     }
-    const asset = assets[clip.a as number];
+    const asset = (assets as unknown[])[clip.a as number];
     if (!record(asset)) throw new Error('Invalid asset reference');
     const source = compact({ id: asset.id, name: asset.n, format: asset.f, duration: asset.d, width: asset.w, height: asset.h });
     const item: Record<string, unknown> = { ...timing, type, source };

@@ -4,8 +4,8 @@ const installIcon = {
     // 将icons下的图标组件自动注册
     const moduleRouterList = import.meta.glob('@/components/icons/*.vue', { eager: true });
     for (const path in moduleRouterList) {
-      const name = path.match(/(?<=\/)(\w+)(?=\.vue)/) || [];
-      app.component(name[0], (moduleRouterList[path] as { default: Component }).default);
+      const [name] = path.match(/(?<=\/)(\w+)(?=\.vue)/) ?? [''];
+      app.component(name, (moduleRouterList[path] as { default: Component }).default);
     }
   }
 };

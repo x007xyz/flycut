@@ -19,7 +19,7 @@ export interface ImageSource {
  */
 export class ImageTrack implements BaseTractItem {
   id: string;
-  type: TrackType = 'image';
+  type = 'image' as const;
   source: ImageSource;
   animations: ClipAnimations = defaultAnimations();
   name: string;

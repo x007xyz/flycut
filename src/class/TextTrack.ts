@@ -22,7 +22,7 @@ export class TextTrack implements BaseTractItem {
   stroke?: string;
   textBackgroundColor?: string;
   // 影响文本绘制的属性都使用getter/setter，在设置时，需要重新计算文本宽高
-  private _fontSize = 24;
+  _fontSize = 24;
   get fontSize() {
     return this._fontSize;
   }
@@ -31,7 +31,7 @@ export class TextTrack implements BaseTractItem {
     // 绘制文本时，需要重新计算文本宽高
     this.calcSize();
   }
-  private _fontFamily = 'Arial';
+  _fontFamily = 'Arial';
   get fontFamily() {
     return this._fontFamily;
   }
@@ -40,7 +40,7 @@ export class TextTrack implements BaseTractItem {
     // 绘制文本时，需要重新计算文本宽高
     this.calcSize();
   }
-  private _content = '';
+  _content = '';
   get content() {
     return this._content;
   }
@@ -87,7 +87,7 @@ export class TextTrack implements BaseTractItem {
   get drawHeight() {
     return this.height * this.scale / 100;
   }
-  type: TrackType = 'text';
+  type = 'text' as const;
   centerX = 0;
   centerY = 0;
   scale = 100;

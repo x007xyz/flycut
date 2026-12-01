@@ -5,12 +5,13 @@
 </template>
 
 <script setup lang="ts">
+  import type { PropType } from 'vue';
   /**
    * 遍历递归FormItem
    * */
   const props = defineProps({
     attrData: {
-      type: Array,
+      type: Array as PropType<any[]>,
       default() {
         return [];
       }

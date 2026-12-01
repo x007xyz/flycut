@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { useEditorDraft } from './useEditorDraft';
 import { useTrackState } from '@/stores/trackState';
+import type { TextTrack } from '@/class/TextTrack';
 import { restoreDraft, draftKey } from '@/utils/editorDraft';
 
 vi.mock('@/utils/editorDraft', () => ({
@@ -38,12 +39,12 @@ describe('draft history baseline', () => {
     expect(store.canUndo).toBe(false);
     expect(store.canRedo).toBe(false);
     store.selectTrackById('text');
-    store.selectResource.content = 'edited';
+    (store.selectResource as TextTrack).content = 'edited';
     store.undo();
-    expect(store.selectResource.content).toBe('restored');
+    expect((store.selectResource as TextTrack).content).toBe('restored');
     expect(store.canUndo).toBe(false);
     wrapper.unmount();
-    pinia._s.forEach(item => item.$dispose());
+    (pinia as unknown as { _s: Map<string, { $dispose(): void }> })._s.forEach(item => item.$dispose());
     localStorage.removeItem(draftKey);
   });
 });

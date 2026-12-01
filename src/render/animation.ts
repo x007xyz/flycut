@@ -1,4 +1,4 @@
-import { createTimeline } from 'animejs';
+import { createTimeline, type AnimationParams } from 'animejs';
 
 export type AnimationKind = 'in' | 'out' | 'loop';
 export interface AnimationSpec {
@@ -184,7 +184,7 @@ function seek(steps: Step[], time: number) {
     (Object.keys({ ...from, ...to }) as (keyof Motion)[]).forEach(key => {
       params[key] = [from[key] ?? rest[key], to[key] ?? rest[key]];
     });
-    timeline.add(state, params, at);
+    timeline.add(state, params as AnimationParams, at);
     at += duration * 1000;
   });
   timeline.seek(time * 1000);

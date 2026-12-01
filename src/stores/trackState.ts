@@ -12,7 +12,7 @@ export const useTrackState = defineStore('trackState', () => {
   });
   // 轨道放大比例
   const trackScale = ref(parseInt(localStorage.trackS || '60'));
-  const trackList = reactive<TrackLineItem[]>([]);
+  const trackList = reactive([]) as TrackLineItem[];
 
   // 选中元素坐标
   const selectTrackItem = reactive({
