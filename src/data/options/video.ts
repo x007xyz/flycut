@@ -38,6 +38,13 @@ export const Options = {
                                     ]
                                 }),
                                 mappingFormItem('CollapsePane', {
+                                    name: '滤镜',
+                                    children: ([['亮度', 'brightness', 0, 200, 100, '%'], ['对比度', 'contrast', 0, 200, 100, '%'], ['饱和度', 'saturation', 0, 200, 100, '%'], ['色相', 'hue', -180, 180, 0, '°']] as const)
+                                        .map(([name, key, min, max, defaultValue, label]) => mappingFormItem('Slider', {
+                                            attr: { min, max, step: 1 }, name, mappingKey: `adjust.${key}`, defaultValue, label
+                                        }))
+                                }),
+                                mappingFormItem('CollapsePane', {
                                     name: '裁剪',
                                     children: (['左', '右', '上', '下'] as const).map(side => mappingFormItem('Slider', {
                                         attr: { min: 0, max: 90, step: 1 },

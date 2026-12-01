@@ -1,4 +1,4 @@
-import type { Crop } from '@/render/scene';
+import type { Adjust, Crop } from '@/render/scene';
 import { toRaw } from 'vue';
 import { activeAnimations, isPreset, type AnimationKind } from '@/render/animation';
 import { renderProgress, showLoading } from '@/lib/feedback';
@@ -109,7 +109,7 @@ function describeClip(track: Track, line: number) {
   }
   if (track.type !== 'audio') {
     Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale });
-    if (track.type !== 'text') clip.crop = { ...track.crop };
+    if (track.type !== 'text') Object.assign(clip, { crop: { ...track.crop }, adjust: { ...track.adjust }});
     const animations = activeAnimations(track.animations);
     if (animations) clip.animations = animations;
   }
@@ -206,7 +206,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().addTrack(track);
     return describeById(track.id);
   },
-  update_clip({ clipId, start, duration, x, y, scale, crop, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke }) {
+  update_clip({ clipId, start, duration, x, y, scale, crop, adjust, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke }) {
     const { track, line } = findClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
@@ -215,7 +215,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if ((muted ?? volume ?? fadeIn ?? fadeOut ?? speed) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn, fadeOut and speed apply to video and audio clips');
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
     if ((x ?? y ?? scale) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
-    if (crop !== undefined && track.type !== 'video' && track.type !== 'image') throw new Error('crop applies to video and image clips');
+    if ((crop ?? adjust) !== undefined && track.type !== 'video' && track.type !== 'image') throw new Error('crop and adjust apply to video and image clips');
     const previous = { start: track.start, end: track.end, frameCount: track.frameCount, ...('speed' in track ? { speed: track.speed } : {}) };
     if (typeof start === 'number') {
       const length = track.end - track.start;
@@ -243,6 +243,9 @@ const handlers: Record<string, (args: Args) => unknown> = {
     }
     if ((track.type === 'video' || track.type === 'image') && crop && typeof crop === 'object') {
       track.crop = { ...track.crop, ...crop as Partial<Crop> };
+    }
+    if ((track.type === 'video' || track.type === 'image') && adjust && typeof adjust === 'object') {
+      track.adjust = { ...track.adjust, ...adjust as Partial<Adjust> };
     }
     if (track.type === 'video' || track.type === 'audio') {
       if (typeof muted === 'boolean') track.silent = muted;

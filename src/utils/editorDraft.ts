@@ -1,4 +1,4 @@
-import type { Crop } from '@/render/scene';
+import type { Adjust, Crop } from '@/render/scene';
 import { AudioTrack, type AudioSource } from '@/class/AudioTrack';
 import { activeAnimations, packAnimations, unpackAnimations, validAnimations, withDefaults, type ClipAnimations } from '@/render/animation';
 import { ImageTrack, type ImageSource } from '@/class/ImageTrack';
@@ -15,7 +15,7 @@ export const draftKey = 'flycut.editorDraft';
 
 type Timing = { start: number; end: number; frameCount: number };
 type Placement = { centerX: number; centerY: number; scale: number };
-type Size = { width: number; height: number; crop?: Crop };
+type Size = { width: number; height: number; crop?: Crop; adjust?: Adjust };
 type Animations = { animations?: Partial<ClipAnimations> };
 type Trim = { offsetL: number; offsetR: number; silent?: boolean; volume?: number; fadeIn?: number; fadeOut?: number; speed?: number };
 type MediaSource = AudioSource | ImageSource | VideoSource;
@@ -44,9 +44,13 @@ function placementOf({ centerX, centerY, scale }: Placement): Placement {
 }
 
 function geometryOf(placement: Placement & Size): Placement & Size {
-  const { crop } = placement;
+  const { crop, adjust } = placement;
   const cropped = crop && (crop.left || crop.top || crop.right || crop.bottom);
-  return { ...placementOf(placement), width: placement.width, height: placement.height, ...(cropped ? { crop: { ...crop }} : {}) };
+  const adjusted = adjust && (adjust.brightness !== 100 || adjust.contrast !== 100 || adjust.saturation !== 100 || adjust.hue);
+  return {
+    ...placementOf(placement), width: placement.width, height: placement.height,
+    ...(cropped ? { crop: { ...crop }} : {}), ...(adjusted ? { adjust: { ...adjust }} : {})
+  };
 }
 
 function audioOf({ offsetL, offsetR, silent = false, volume = 100, fadeIn = 0, fadeOut = 0, speed = 1 }: Trim) {
@@ -107,6 +111,8 @@ interface PackedClip {
   x?: number; y?: number; z?: number; w?: number; h?: number;
   // 裁剪百分比 [左, 上, 右, 下]
   cp?: [number, number, number, number];
+  // 滤镜 [亮度, 对比度, 饱和度, 色相]
+  ad?: [number, number, number, number];
   // 动画：{ i: 入场, o: 出场, l: 循环 }，见 packAnimations
   an?: ReturnType<typeof packAnimations>;
 }
@@ -186,6 +192,10 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
         const { left, top, right, bottom } = placement.crop;
         clip.cp = [left, top, right, bottom].map(round) as PackedClip['cp'];
       }
+      if (placement.adjust) {
+        const { brightness, contrast, saturation, hue } = placement.adjust;
+        clip.ad = [brightness, contrast, saturation, hue].map(round) as PackedClip['ad'];
+      }
     }
     const animations = 'animations' in item ? packAnimations(item.animations) : undefined;
     if (animations) clip.an = animations;
@@ -230,6 +240,10 @@ function unpack(packed: Record<string, unknown>): Draft {
       if (Array.isArray(clip.cp)) {
         const [left, top, right, bottom] = clip.cp;
         (item.placement as Record<string, unknown>).crop = { left, top, right, bottom };
+      }
+      if (Array.isArray(clip.ad)) {
+        const [brightness, contrast, saturation, hue] = clip.ad;
+        (item.placement as Record<string, unknown>).adjust = { brightness, contrast, saturation, hue };
       }
       if (clip.an !== undefined) item.animations = unpackAnimations(clip.an);
     }
@@ -283,6 +297,8 @@ function validTrack(track: unknown, type: string) {
     || (trim.speed !== undefined && !(Number.isFinite(trim.speed) && (trim.speed as number) > 0)))) return false;
   const crop = record(placement) ? placement.crop : undefined;
   if (crop !== undefined && !(record(crop) && ['left', 'top', 'right', 'bottom'].every(key => Number.isFinite(crop[key]) && (crop[key] as number) >= 0 && (crop[key] as number) < 100))) return false;
+  const adjust = record(placement) ? placement.adjust : undefined;
+  if (adjust !== undefined && !(numbers(adjust, 'hue') && ['brightness', 'contrast', 'saturation'].every(key => (adjust as Record<string, number>)[key] >= 0))) return false;
   return type === 'audio' || (numbers(source, 'width', 'height') && numbers(placement, 'centerX', 'centerY', 'scale', 'width', 'height'));
 }
 
