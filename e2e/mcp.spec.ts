@@ -71,6 +71,9 @@ test('the local MCP server edits the project open in the browser', async({ page 
     const keyed = await call('update_clip', { clipId: video.id, opacity: 80, keyframes: [{ time: 0, x: 0 }, { time: 0.5, x: 120, opacity: 20 }] });
     expect(keyed).toMatchObject({ opacity: 80, keyframes: [{ time: 0, x: 0, opacity: 80 }, { time: 0.5, x: 120, opacity: 20 }] });
     await expect(call('update_clip', { clipId: text.id, opacity: 50 })).rejects.toThrow('apply to video and image clips');
+    const fast = await call('update_clip', { clipId: video.id, speed: 2, keyframes: [{ time: -0.1 }, { time: 0.01 }, { time: 0.02 }] });
+    expect((await call('update_clip', { clipId: video.id, keyframes: fast.keyframes })).keyframes).toEqual(fast.keyframes);
+    await call('update_clip', { clipId: video.id, speed: 1 });
     expect(await call('update_clip', { clipId: video.id, keyframes: [] })).not.toHaveProperty('keyframes');
     await expect(call('update_clip', { clipId: text.id, bogus: 1 })).rejects.toThrow('arguments.bogus is not allowed');
     expect(await call('set_animation', { clipId: text.id, kind: 'in', preset: 'typewriter', duration: 0.4 }))

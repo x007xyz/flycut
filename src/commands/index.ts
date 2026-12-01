@@ -114,7 +114,8 @@ function describeClip(track: Track, line: number) {
       Object.assign(clip, { crop: { ...track.crop }, adjust: { ...track.adjust }, transition: { ...track.transition }, mask: { ...track.mask }, opacity: track.opacity });
       if (track.keyframes.length) {
         clip.keyframes = track.keyframes.map(({ frame, centerX, centerY, scale, opacity }) => ({
-          time: seconds(timelineFrame(track, frame) - track.start), x: centerX, y: centerY, scale, opacity
+          // 不按整帧取整：变速、裁剪后关键帧可能落在两帧之间或片段开头之前，原样传回不会丢失
+          time: Math.round((timelineFrame(track, frame) - track.start) / baseFps * 1e6) / 1e6, x: centerX, y: centerY, scale, opacity
         }));
       }
     }
@@ -268,7 +269,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
       const base = { centerX: track.centerX, centerY: track.centerY, scale: track.scale, opacity: track.opacity };
       track.keyframes = (keyframes as { time: number, x?: number, y?: number, scale?: number, opacity?: number }[])
         .map(keyframe => ({
-          frame: keyframeFrame(track as Keyed, track.start + frames(keyframe.time)),
+          frame: Math.round(keyframeFrame(track as Keyed, track.start + keyframe.time * baseFps) * 1e4) / 1e4,
           centerX: keyframe.x ?? base.centerX,
           centerY: keyframe.y ?? base.centerY,
           scale: keyframe.scale ?? base.scale,
