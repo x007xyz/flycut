@@ -49,13 +49,15 @@ function drawCropped(ctx: Context, source: Drawable, rect: Rect, crop: Crop) {
   else ctx.drawImage(source, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
 }
 
-function polygon(ctx: Context, points: [number, number][]) {
+type PathSink = Pick<Context, 'rect' | 'ellipse' | 'moveTo' | 'lineTo' | 'bezierCurveTo' | 'closePath'>;
+
+function polygon(ctx: PathSink, points: [number, number][]) {
   points.forEach(([x, y], index) => (index ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
 }
 
 // 形状以片段画面中心为中心，大小按 size 百分比缩放
-export function maskPath(ctx: Context, { x, y, width, height }: Rect, { shape, size }: Mask) {
+export function maskPath(ctx: PathSink, { x, y, width, height }: Rect, { shape, size }: Mask) {
   const cx = x + width / 2;
   const cy = y + height / 2;
   const w = width * size / 100;
@@ -64,7 +66,7 @@ export function maskPath(ctx: Context, { x, y, width, height }: Rect, { shape, s
   if (shape === 'linear') ctx.rect(x, y, width, h);
   if (shape === 'mirror') ctx.rect(x, cy - h / 2, width, h);
   if (shape === 'rect') ctx.rect(cx - w / 2, cy - h / 2, w, h);
-  if (shape === 'ellipse') ctx.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2);
+  if (shape === 'ellipse') ctx.ellipse(cx, cy, r, r, 0, 0, Math.PI * 2);
   if (shape === 'star') {
     polygon(ctx, Array.from({ length: 10 }, (_, i): [number, number] => {
       const angle = Math.PI * i / 5 - Math.PI / 2;
