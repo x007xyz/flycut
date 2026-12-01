@@ -1,4 +1,4 @@
-import { previousClips, type Adjust, type Crop, type Mask, type Transition, type Track as SceneTrack } from '@/render/scene';
+import { previousClips, type Adjust, type Crop, type Mask, type TextAlign, type Transition, type Track as SceneTrack } from '@/render/scene';
 import { toRaw } from 'vue';
 import { activeAnimations, isPreset, type AnimationKind } from '@/render/animation';
 import { keyframeFrame, timelineFrame, type Keyed } from '@/render/keyframes';
@@ -110,20 +110,19 @@ function describeClip(track: Track, line: number) {
   }
   if (track.type !== 'audio') {
     Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale });
-    if (track.type !== 'text') {
-      Object.assign(clip, { crop: { ...track.crop }, adjust: { ...track.adjust }, transition: { ...track.transition }, mask: { ...track.mask }, opacity: track.opacity });
-      if (track.keyframes.length) {
-        clip.keyframes = track.keyframes.map(({ frame, centerX, centerY, scale, opacity }) => ({
-          // 不按整帧取整：变速、裁剪后关键帧可能落在两帧之间或片段开头之前，原样传回不会丢失
-          time: Math.round((timelineFrame(track, frame) - track.start) / baseFps * 1e6) / 1e6, x: centerX, y: centerY, scale, opacity
-        }));
-      }
+    if (track.type !== 'text') clip.crop = { ...track.crop };
+    Object.assign(clip, { adjust: { ...track.adjust }, transition: { ...track.transition }, mask: { ...track.mask }, opacity: track.opacity });
+    if (track.keyframes.length) {
+      clip.keyframes = track.keyframes.map(({ frame, centerX, centerY, scale, opacity }) => ({
+        // 不按整帧取整：变速、裁剪后关键帧可能落在两帧之间或片段开头之前，原样传回不会丢失
+        time: Math.round((timelineFrame(track, frame) - track.start) / baseFps * 1e6) / 1e6, x: centerX, y: centerY, scale, opacity
+      }));
     }
     const animations = activeAnimations(track.animations);
     if (animations) clip.animations = animations;
   }
   if (track instanceof TextTrack) {
-    Object.assign(clip, { content: track.content, fontSize: track.fontSize, fill: track.fill, stroke: track.stroke ?? null });
+    Object.assign(clip, { content: track.content, fontSize: track.fontSize, fill: track.fill, stroke: track.stroke ?? null, bold: track.bold, italic: track.italic, align: track.align });
   }
   return clip;
 }
@@ -215,17 +214,18 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().addTrack(track);
     return describeById(track.id);
   },
-  update_clip({ clipId, start, duration, x, y, scale, opacity, keyframes, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke }) {
+  update_clip({ clipId, start, duration, x, y, scale, opacity, keyframes, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke, bold, italic, align }) {
     const { track, line } = findClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
     const isText = track instanceof TextTrack;
-    if ((content ?? fontSize ?? fill ?? stroke) !== undefined && !isText) throw new Error('content, fontSize, fill and stroke apply to text clips');
+    if ((content ?? fontSize ?? fill ?? stroke ?? bold ?? italic ?? align) !== undefined && !isText) throw new Error('content, fontSize, fill, stroke, bold, italic and align apply to text clips');
     if ((muted ?? volume ?? fadeIn ?? fadeOut ?? speed) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn, fadeOut and speed apply to video and audio clips');
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
     if ((x ?? y ?? scale) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
-    if ((crop ?? adjust ?? transition ?? mask ?? opacity ?? keyframes) !== undefined && track.type !== 'video' && track.type !== 'image') {
-      throw new Error('crop, adjust, transition, mask, opacity and keyframes apply to video and image clips');
+    if (crop !== undefined && track.type !== 'video' && track.type !== 'image') throw new Error('crop applies to video and image clips');
+    if ((adjust ?? transition ?? mask ?? opacity ?? keyframes) !== undefined && track.type === 'audio') {
+      throw new Error('adjust, transition, mask, opacity and keyframes apply to video, image and text clips');
     }
     const previous = { start: track.start, end: track.end, frameCount: track.frameCount, ...('speed' in track ? { speed: track.speed } : {}) };
     if (typeof start === 'number') {
@@ -255,17 +255,17 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if ((track.type === 'video' || track.type === 'image') && crop && typeof crop === 'object') {
       track.crop = { ...track.crop, ...crop as Partial<Crop> };
     }
-    if ((track.type === 'video' || track.type === 'image') && adjust && typeof adjust === 'object') {
+    if (track.type !== 'audio' && adjust && typeof adjust === 'object') {
       track.adjust = { ...track.adjust, ...adjust as Partial<Adjust> };
     }
-    if ((track.type === 'video' || track.type === 'image') && transition && typeof transition === 'object') {
+    if (track.type !== 'audio' && transition && typeof transition === 'object') {
       track.transition = { ...track.transition, ...transition as Partial<Transition> };
     }
-    if ((track.type === 'video' || track.type === 'image') && mask && typeof mask === 'object') {
+    if (track.type !== 'audio' && mask && typeof mask === 'object') {
       track.mask = { ...track.mask, ...mask as Partial<Mask> };
     }
-    if ((track.type === 'video' || track.type === 'image') && typeof opacity === 'number') track.opacity = opacity;
-    if ((track.type === 'video' || track.type === 'image') && Array.isArray(keyframes)) {
+    if (track.type !== 'audio' && typeof opacity === 'number') track.opacity = opacity;
+    if (track.type !== 'audio' && Array.isArray(keyframes)) {
       const base = { centerX: track.centerX, centerY: track.centerY, scale: track.scale, opacity: track.opacity };
       track.keyframes = (keyframes as { time: number, x?: number, y?: number, scale?: number, opacity?: number }[])
         .map(keyframe => ({
@@ -290,6 +290,9 @@ const handlers: Record<string, (args: Args) => unknown> = {
       if (typeof fontSize === 'number') track.fontSize = fontSize;
       if (typeof fill === 'string') track.fill = fill;
       if (typeof stroke === 'string') track.stroke = stroke;
+      if (typeof bold === 'boolean') track.bold = bold;
+      if (typeof italic === 'boolean') track.italic = italic;
+      if (typeof align === 'string') track.align = align as TextAlign;
     }
     return describeById(track.id);
   },
