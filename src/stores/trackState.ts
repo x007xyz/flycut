@@ -204,7 +204,7 @@ export const useTrackState = defineStore('trackState', () => {
   }
   function splitSelected(frame: number) {
     const active = selectResource.value;
-    if (!active || active.type !== 'video' || frame <= active.start || frame >= active.end) return;
+    if (!active || frame <= active.start || frame >= active.end) return;
     history.flushHistory();
     const tail = active.split(frame);
     addTrack(tail, false);

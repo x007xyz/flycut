@@ -1,4 +1,4 @@
-import { uniqueId } from 'lodash-es';
+import { cloneDeep, uniqueId } from 'lodash-es';
 import { noAdjust, noMask, noTransition, type Mask, type Transition, noCrop, type Adjust, type Crop } from '@/render/scene';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { Keyframe } from '@/render/keyframes';
@@ -85,5 +85,18 @@ export class ImageTrack implements BaseTractItem {
     }
     this.width = this.source.width * scale;
     this.height = this.source.height * scale;
+  }
+  split(cutFrame: number) {
+    const copy = new ImageTrack(this.source, cutFrame);
+    copy.end = this.end;
+    copy.frameCount = this.frameCount;
+    // 图片关键帧按片段内的帧记录，后半段要减去前半段的长度
+    const shift = cutFrame - this.start;
+    Object.assign(copy, { width: this.width, height: this.height, centerX: this.centerX, centerY: this.centerY, scale: this.scale, crop: { ...this.crop }, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity, keyframes: this.keyframes.map(keyframe => ({ ...keyframe, frame: keyframe.frame - shift })) });
+    // 入场动画留在前半段，出场动画移到后半段
+    copy.animations = { ...cloneDeep(this.animations), in: defaultAnimations().in };
+    this.animations.out = defaultAnimations().out;
+    this.end = cutFrame;
+    return copy;
   }
 }

@@ -327,7 +327,6 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const timeline = useTrackState();
     const { track } = findClip(clipId);
     const frame = frames(Number(time));
-    if (track.type !== 'video') throw new Error('Only video clips can be split');
     if (frame <= track.start || frame >= track.end) throw new Error('time must be inside the clip');
     timeline.selectTrackById(track.id);
     const before = new Set(timeline.trackList.flatMap(({ list }) => list.map(({ id }) => id)));
