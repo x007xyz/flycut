@@ -3,7 +3,7 @@
     <Button variant="outline" size="icon-sm" :disabled="previous === undefined" :aria-label="t('上一个关键帧')" @click="seek(previous)">
       <ChevronLeft />
     </Button>
-    <Button variant="outline" size="sm" :disabled="!track" @click="toggle">
+    <Button variant="outline" size="sm" :disabled="!inClip" @click="toggle">
       <Diamond :class="onKeyframe ? 'fill-current' : ''" />{{ t(onKeyframe ? '删除关键帧' : '添加关键帧') }}
     </Button>
     <Button variant="outline" size="icon-sm" :disabled="next === undefined" :aria-label="t('下一个关键帧')" @click="seek(next)">
@@ -27,11 +27,13 @@
     const active = trackStore.selectResource;
     return active && 'keyframes' in active ? active as Keyed : undefined;
   });
-  const onKeyframe = computed(() => Boolean(track.value && keyframeIndexAt(track.value, player.playStartFrame) !== -1));
+  // 播放头不在片段内时不能添加或删除关键帧
+  const inClip = computed(() => Boolean(track.value && player.playStartFrame >= track.value.start && player.playStartFrame < track.value.end));
+  const onKeyframe = computed(() => inClip.value && keyframeIndexAt(track.value!, player.playStartFrame) !== -1);
   const previous = computed(() => track.value && neighborKeyframe(track.value, player.playStartFrame, -1));
   const next = computed(() => track.value && neighborKeyframe(track.value, player.playStartFrame, 1));
   function toggle() {
-    if (!track.value) return;
+    if (!track.value || !inClip.value) return;
     trackStore.flushHistory();
     toggleKeyframe(track.value, player.playStartFrame);
   }
