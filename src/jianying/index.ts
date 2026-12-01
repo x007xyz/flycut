@@ -107,12 +107,15 @@ function clip(track: VideoTrack | ImageTrack | TextTrack, scale: number, player:
   };
 }
 
+/** 某一边裁满时 flycut 不画这个片段 */
+const fullyCropped = ({ left, top, right, bottom }: Crop) => left + right >= 100 || top + bottom >= 100;
+
 /**
  * 画面片段在某个姿态下的剪映位置和缩放。剪映缩放 1 表示（裁剪后的）素材完整放进画布，并把裁剪后的画面放在 transform 处；
  * flycut 裁剪后留下的画面不移动，所以把位置挪到留下部分的中心
  */
 function placement(track: VideoTrack | ImageTrack, { centerX, centerY, scale }: Pose, player: Size) {
-  const { left, top, right, bottom } = track.crop as Crop;
+  const { left, top, right, bottom } = fullyCropped(track.crop) ? { left: 0, top: 0, right: 0, bottom: 0 } : track.crop;
   const keepX = 1 - (left + right) / 100;
   const keepY = 1 - (top + bottom) / 100;
   const width = track.width * scale / 100;
@@ -245,7 +248,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
   async function croppedMaterial(track: VideoTrack | ImageTrack) {
     const id = await mediaMaterial(track);
     const { left, top, right, bottom } = track.crop;
-    if (!(left || top || right || bottom)) return id;
+    if (!(left || top || right || bottom) || fullyCropped(track.crop)) return id;
     const base = materials.videos.find(material => material.id === id);
     if (!base) return id;
     const copy = uuid();
@@ -285,7 +288,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     if (contrast !== 100) lists.push(keyframeList('KFTypeContrast', [[0, adjust(contrast)]]));
     if (saturation !== 100) lists.push(keyframeList('KFTypeSaturation', [[0, adjust(saturation)]]));
     if (hue) skipped.add('画面「色相」');
-    if (track.keyframes.length) {
+    if (track.keyframes.length && !fullyCropped(track.crop)) {
       // 裁剪或分割后片段外的关键帧换成片段首尾的插值姿态
       const inside = track.keyframes.map(keyframe => timelineFrame(track, keyframe.frame)).filter(frame => frame > track.start && frame < track.end);
       const points = [track.start, ...inside, track.end].map(frame => {
@@ -341,7 +344,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
           ...baseSegment(await croppedMaterial(track), track, speedId, renderIndex),
           ...(track instanceof VideoTrack ? timing(track, track.offsetL, track.source.duration) : timing(track, 0)),
           volume: track instanceof VideoTrack && !track.silent ? track.volume / 100 : 0,
-          clip: { ...clip(track, scale, player), alpha: round(track.opacity / 100), transform: { x: round(x), y: round(y) }},
+          clip: { ...clip(track, scale, player), alpha: fullyCropped(track.crop) ? 0 : round(track.opacity / 100), transform: { x: round(x), y: round(y) }},
           uniform_scale: { on: true, value: 1 },
           hdr_settings: { intensity: 1, mode: 1, nits: 1000 }
         }, track);
