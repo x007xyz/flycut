@@ -57,8 +57,8 @@ export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
   if (!image) return;
   if (layer.filter) {
     ctx.save();
-    // 叠加在动画的模糊之后
-    ctx.filter = ctx.filter && ctx.filter !== 'none' ? `${ctx.filter} ${layer.filter}` : layer.filter;
+    // 先调色再做动画模糊，与预览中对调色后的画布做 CSS 模糊一致
+    ctx.filter = ctx.filter && ctx.filter !== 'none' ? `${layer.filter} ${ctx.filter}` : layer.filter;
   }
   if (layer.crop) drawCropped(ctx, image, layer.rect, layer.crop);
   else drawMedia(ctx, image, layer.rect);

@@ -22,7 +22,7 @@ describe('drawLayer', () => {
     } as unknown as CanvasRenderingContext2D;
     const rect = { x: 0, y: 0, width: 10, height: 10 };
     drawLayer(ctx, { kind: 'image', clipId: 'c', sourceId: 's', format: 'image/png', time: 0, rect, filter: 'saturate(0%)' }, {} as ImageBitmap);
-    expect(filters).toEqual(['blur(2px) saturate(0%)']);
+    expect(filters).toEqual(['saturate(0%) blur(2px)']);
     expect(ctx.restore).toHaveBeenCalled();
   });
 });
