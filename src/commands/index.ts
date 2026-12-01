@@ -269,7 +269,8 @@ const handlers: Record<string, (args: Args) => unknown> = {
       const base = { centerX: track.centerX, centerY: track.centerY, scale: track.scale, opacity: track.opacity };
       track.keyframes = (keyframes as { time: number, x?: number, y?: number, scale?: number, opacity?: number }[])
         .map(keyframe => ({
-          frame: Math.round(keyframeFrame(track as Keyed, track.start + keyframe.time * baseFps) * 1e4) / 1e4,
+          // 和工程保存一样精确到 0.01 帧，重复的只留一个，重新打开后不会变
+          frame: Math.round(keyframeFrame(track as Keyed, track.start + keyframe.time * baseFps) * 100) / 100,
           centerX: keyframe.x ?? base.centerX,
           centerY: keyframe.y ?? base.centerY,
           scale: keyframe.scale ?? base.scale,
