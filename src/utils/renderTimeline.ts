@@ -6,6 +6,7 @@ import {
   Output,
   StreamTarget,
   type StreamTargetChunk,
+  canEncodeAudio,
   type VideoSample
 } from 'mediabunny';
 import { AudioTrack } from '@/class/AudioTrack';
@@ -15,6 +16,7 @@ import { buildScene, type Size, type Track } from '@/render/scene';
 import { drawFrame, loadFrameSources, type FrameLoader } from '@/render/drawFrame';
 import { gainEnvelope, scheduleGain, type GainEnvelope } from './audioGain';
 import { encoderConfig, loadExportSettings, type ExportSettings } from './exportSettings';
+import { stretchChannels } from './timeStretch';
 import { audioDecoder, imageDecoder, videoDecoder, type MediaAsset } from './webcodecs';
 
 export type { Track };
@@ -25,15 +27,21 @@ export const exportOptions = {
   numberOfChannels: 2
 };
 
+/** 优先 AAC，QuickTime 等播放器不支持 MP4 里的 Opus；没有 AAC 编码器（如部分 Linux 版 Chrome）时用 Opus */
+export async function exportAudioCodec() {
+  const { audioBitrate: bitrate, sampleRate, numberOfChannels } = exportOptions;
+  for (const codec of ['aac', 'opus'] as const) {
+    if (await canEncodeAudio(codec, { numberOfChannels, sampleRate, bitrate })) return codec;
+  }
+  return null;
+}
+
 export async function isExportSupported(playerSize: Size, settings: ExportSettings = loadExportSettings()) {
   const { VideoEncoder, AudioEncoder } = window;
   if (!VideoEncoder || !AudioEncoder) return false;
   const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
-  const { audioBitrate, sampleRate, numberOfChannels } = exportOptions;
   const video = await VideoEncoder.isConfigSupported({ codec: videoCodec, width, height, bitrate, framerate: fps });
-  if (!video.supported) return false;
-  const audio = await AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate, numberOfChannels, bitrate: audioBitrate });
-  return Boolean(audio.supported);
+  return Boolean(video.supported) && await exportAudioCodec() !== null;
 }
 
 // 片段在素材中的可见区间与在时间轴上的起点，单位为秒
@@ -57,6 +65,31 @@ export async function audioClips(tracks: Track[]) {
   return clips;
 }
 
+/** 变速片段先把素材区间拼成一段再做变速不变调，按原采样率交给混音器重采样 */
+async function stretchedBuffer(context: BaseAudioContext, sink: AudioBuffers, from: number, to: number, speed: number) {
+  const channels: Float32Array[] = [];
+  let sampleRate = 0;
+  for await (const { buffer, timestamp } of sink.buffers(from, to)) {
+    if (!channels.length) {
+      sampleRate = buffer.sampleRate;
+      const length = Math.round((to - from) * buffer.sampleRate);
+      for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(new Float32Array(length));
+    }
+    const target = Math.round((timestamp - from) * buffer.sampleRate);
+    const skip = Math.max(0, -target);
+    for (let c = 0; c < channels.length; c++) {
+      const data = buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1));
+      channels[c].set(data.subarray(skip, skip + channels[c].length - Math.max(0, target)), Math.max(0, target));
+    }
+  }
+  if (!channels.length || !channels[0].length) return null;
+  const stretched = stretchChannels(channels, speed, sampleRate);
+  if (!stretched[0].length) return null;
+  const buffer = context.createBuffer(stretched.length, stretched[0].length, sampleRate);
+  stretched.forEach((channel, c) => buffer.copyToChannel(channel, c));
+  return buffer;
+}
+
 // 按时间窗口混音，避免长时间轴一次性分配整段未压缩音频
 const audioWindow = 10;
 
@@ -71,13 +104,21 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
     gain.connect(context.destination);
     const sourceFrom = from + (clipStart - offset) * speed;
     const sourceTo = from + (clipEnd - offset) * speed;
+    if (speed !== 1) {
+      const stretched = await stretchedBuffer(context, sink, sourceFrom, sourceTo, speed);
+      if (!stretched) continue;
+      const node = context.createBufferSource();
+      node.buffer = stretched;
+      node.connect(gain);
+      node.start(clipStart - start);
+      continue;
+    }
     for await (const { buffer, timestamp } of sink.buffers(sourceFrom, sourceTo)) {
       const skip = Math.max(0, sourceFrom - timestamp);
       const length = Math.min(buffer.duration - skip, sourceTo - Math.max(timestamp, sourceFrom));
       if (length <= 0) continue;
       const node = context.createBufferSource();
       node.buffer = buffer;
-      node.playbackRate.value = speed;
       node.connect(gain);
       // offset 与 duration 以素材秒计，开始时间以时间轴秒计
       node.start(clipStart - start + Math.max(0, timestamp - sourceFrom) / speed, skip, length);
@@ -114,7 +155,9 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
 
   const output = new Output({ format: new Mp4OutputFormat(), target: new StreamTarget(writable) });
   const videoSource = new CanvasSource(canvas, { codec: 'avc', fullCodecString: videoCodec, bitrate });
-  const audioSource = new AudioBufferSource({ codec: 'opus', bitrate: audioBitrate });
+  const audioCodec = await exportAudioCodec();
+  if (!audioCodec) throw new Error('No AAC or Opus audio encoder');
+  const audioSource = new AudioBufferSource({ codec: audioCodec, bitrate: audioBitrate });
   output.addVideoTrack(videoSource, { frameRate: fps });
   output.addAudioTrack(audioSource);
 

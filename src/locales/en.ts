@@ -51,7 +51,7 @@ const en: Record<string, string> = {
   请先添加素材: 'Add some media first',
   '当前浏览器不支持保存视频，请使用 Chrome 或 Edge': 'This browser cannot save videos. Use Chrome or Edge.',
   正在合成视频: 'Exporting video',
-  '当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试': 'This browser cannot encode H.264 or Opus for MP4. Try another browser.',
+  '当前浏览器不支持 MP4 所需的 H.264 或 AAC/Opus 编码，请更换浏览器后重试': 'This browser cannot encode H.264 or AAC/Opus for MP4. Try another browser.',
   合成视频成功: 'Video exported',
   已取消合成: 'Export cancelled',
   '导出视频失败，请重试': 'Export failed. Please try again.',

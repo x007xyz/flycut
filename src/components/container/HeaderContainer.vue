@@ -283,7 +283,7 @@
     try {
       const settings = { ...exportSettings };
       if (!await isExportSupported({ width: playerState.playerWidth, height: playerState.playerHeight }, settings)) {
-        message.error(t('当前浏览器不支持 MP4 所需的 H.264 或 Opus 编码，请更换浏览器后重试'));
+        message.error(t('当前浏览器不支持 MP4 所需的 H.264 或 AAC/Opus 编码，请更换浏览器后重试'));
         return;
       }
 

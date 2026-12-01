@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { stretchChannels } from '../timeStretch';
+
+const sampleRate = 8000;
+const sine = (frequency: number, seconds: number) => Float32Array.from({ length: sampleRate * seconds }, (_, i) => Math.sin(2 * Math.PI * frequency * i / sampleRate));
+
+// 按上升过零点数估算频率，跳过首尾半帧
+function frequencyOf(samples: Float32Array) {
+  const margin = Math.round(sampleRate * 0.05);
+  let crossings = 0;
+  for (let i = margin + 1; i < samples.length - margin; i++) if (samples[i - 1] < 0 && samples[i] >= 0) crossings++;
+  return crossings / ((samples.length - 2 * margin) / sampleRate);
+}
+
+describe('stretchChannels', () => {
+  it.each([0.5, 1.5, 2])('keeps the pitch at speed %s', speed => {
+    const [out] = stretchChannels([sine(440, 2)], speed, sampleRate);
+    expect(out.length).toBe(Math.round(2 * sampleRate / speed));
+    expect(frequencyOf(out)).toBeGreaterThan(430);
+    expect(frequencyOf(out)).toBeLessThan(450);
+  });
+
+  it('keeps the level steady', () => {
+    const [out] = stretchChannels([sine(440, 2)], 1.5, sampleRate);
+    const peak = Math.max(...out.subarray(800, out.length - 800).map(Math.abs));
+    expect(peak).toBeGreaterThan(0.9);
+    expect(peak).toBeLessThan(1.1);
+  });
+
+  it('stretches every channel the same way', () => {
+    const channel = sine(300, 1);
+    const [left, right] = stretchChannels([channel, channel], 2, sampleRate);
+    expect(right).toEqual(left);
+  });
+
+  it('only changes the length of very short audio', () => {
+    expect(stretchChannels([new Float32Array([0, 1, 0, -1])], 2, sampleRate)[0]).toHaveLength(2);
+  });
+});
