@@ -60,6 +60,8 @@ test('the local MCP server edits the project open in the browser', async({ page 
     expect(normal).toMatchObject({ speed: 2, start: 0, trimStart: 0, trimEnd: 0 });
     expect((await call('update_clip', { clipId: video.id, speed: 1 })).end).toBeCloseTo(normal.end * 2, 1);
     await expect(call('update_clip', { clipId: text.id, volume: 50 })).rejects.toThrow('apply to video and audio clips');
+    expect(await call('update_clip', { clipId: video.id, crop: { left: 20, bottom: 10 }})).toMatchObject({ crop: { left: 20, top: 0, right: 0, bottom: 10 }});
+    await expect(call('update_clip', { clipId: text.id, crop: { left: 20 }})).rejects.toThrow('crop applies to video and image clips');
     await expect(call('update_clip', { clipId: text.id, bogus: 1 })).rejects.toThrow('arguments.bogus is not allowed');
     expect(await call('set_animation', { clipId: text.id, kind: 'in', preset: 'typewriter', duration: 0.4 }))
       .toMatchObject({ animations: { in: { preset: 'typewriter', duration: 0.4 }}});

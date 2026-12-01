@@ -1,4 +1,5 @@
 import { cloneDeep, uniqueId } from 'lodash-es';
+import { noCrop, type Crop } from '@/render/scene';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
@@ -27,6 +28,7 @@ export class VideoTrack implements BaseTractItem {
   centerX: number;
   centerY: number;
   scale: number;
+  crop: Crop = noCrop();
   height: number;
   width: number;
   offsetL: number;
@@ -120,7 +122,7 @@ export class VideoTrack implements BaseTractItem {
     copy.fadeOut = this.fadeOut;
     this.fadeOut = 0;
     // 后半段沿用前半段的位置和尺寸，画布比例改过时也不会在分割处跳变
-    Object.assign(copy, { width: this.width, height: this.height, centerX: this.centerX, centerY: this.centerY, scale: this.scale });
+    Object.assign(copy, { width: this.width, height: this.height, centerX: this.centerX, centerY: this.centerY, scale: this.scale, crop: { ...this.crop }});
     // 入场动画留在前半段，出场动画移到后半段
     copy.animations = { ...cloneDeep(this.animations), in: defaultAnimations().in };
     this.animations.out = defaultAnimations().out;

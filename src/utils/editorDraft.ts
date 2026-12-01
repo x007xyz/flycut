@@ -1,3 +1,4 @@
+import type { Crop } from '@/render/scene';
 import { AudioTrack, type AudioSource } from '@/class/AudioTrack';
 import { activeAnimations, packAnimations, unpackAnimations, validAnimations, withDefaults, type ClipAnimations } from '@/render/animation';
 import { ImageTrack, type ImageSource } from '@/class/ImageTrack';
@@ -14,7 +15,7 @@ export const draftKey = 'flycut.editorDraft';
 
 type Timing = { start: number; end: number; frameCount: number };
 type Placement = { centerX: number; centerY: number; scale: number };
-type Size = { width: number; height: number };
+type Size = { width: number; height: number; crop?: Crop };
 type Animations = { animations?: Partial<ClipAnimations> };
 type Trim = { offsetL: number; offsetR: number; silent?: boolean; volume?: number; fadeIn?: number; fadeOut?: number; speed?: number };
 type MediaSource = AudioSource | ImageSource | VideoSource;
@@ -43,7 +44,9 @@ function placementOf({ centerX, centerY, scale }: Placement): Placement {
 }
 
 function geometryOf(placement: Placement & Size): Placement & Size {
-  return { ...placementOf(placement), width: placement.width, height: placement.height };
+  const { crop } = placement;
+  const cropped = crop && (crop.left || crop.top || crop.right || crop.bottom);
+  return { ...placementOf(placement), width: placement.width, height: placement.height, ...(cropped ? { crop: { ...crop }} : {}) };
 }
 
 function audioOf({ offsetL, offsetR, silent = false, volume = 100, fadeIn = 0, fadeOut = 0, speed = 1 }: Trim) {
@@ -102,6 +105,8 @@ interface PackedClip {
   // 播放速度倍数
   sp?: number;
   x?: number; y?: number; z?: number; w?: number; h?: number;
+  // 裁剪百分比 [左, 上, 右, 下]
+  cp?: [number, number, number, number];
   // 动画：{ i: 入场, o: 出场, l: 循环 }，见 packAnimations
   an?: ReturnType<typeof packAnimations>;
 }
@@ -177,6 +182,10 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
         clip.w = round(placement.width);
         clip.h = round(placement.height);
       }
+      if (placement.crop) {
+        const { left, top, right, bottom } = placement.crop;
+        clip.cp = [left, top, right, bottom].map(round) as PackedClip['cp'];
+      }
     }
     const animations = 'animations' in item ? packAnimations(item.animations) : undefined;
     if (animations) clip.an = animations;
@@ -218,6 +227,10 @@ function unpack(packed: Record<string, unknown>): Draft {
     if (type !== 'image') item.trim = { offsetL: clip.l ?? 0, offsetR: clip.r ?? 0, silent: clip.m === 1, volume: clip.vo ?? 100, fadeIn: clip.fi ?? 0, fadeOut: clip.fo ?? 0, speed: clip.sp ?? 1 };
     if (type !== 'audio') {
       item.placement = { ...placement, width: clip.w, height: clip.h };
+      if (Array.isArray(clip.cp)) {
+        const [left, top, right, bottom] = clip.cp;
+        (item.placement as Record<string, unknown>).crop = { left, top, right, bottom };
+      }
       if (clip.an !== undefined) item.animations = unpackAnimations(clip.an);
     }
     item.frameCount = clip.fc ?? defaultFrameCount(item as unknown as DraftTrack);
@@ -268,6 +281,8 @@ function validTrack(track: unknown, type: string) {
     || (trim.silent !== undefined && typeof trim.silent !== 'boolean')
     || ['volume', 'fadeIn', 'fadeOut'].some(key => trim[key] !== undefined && !(Number.isFinite(trim[key]) && (trim[key] as number) >= 0))
     || (trim.speed !== undefined && !(Number.isFinite(trim.speed) && (trim.speed as number) > 0)))) return false;
+  const crop = record(placement) ? placement.crop : undefined;
+  if (crop !== undefined && !(record(crop) && ['left', 'top', 'right', 'bottom'].every(key => Number.isFinite(crop[key]) && (crop[key] as number) >= 0 && (crop[key] as number) < 100))) return false;
   return type === 'audio' || (numbers(source, 'width', 'height') && numbers(placement, 'centerX', 'centerY', 'scale', 'width', 'height'));
 }
 

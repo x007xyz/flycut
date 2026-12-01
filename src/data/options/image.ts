@@ -35,6 +35,16 @@ export const Options = {
                                             }, name: '缩放', mappingKey: 'scale', defaultValue: 100, label: '%'
                                         })
                                     ]
+                                }),
+                                mappingFormItem('CollapsePane', {
+                                    name: '裁剪',
+                                    children: (['左', '右', '上', '下'] as const).map(side => mappingFormItem('Slider', {
+                                        attr: { min: 0, max: 90, step: 1 },
+                                        name: side,
+                                        mappingKey: `crop.${({ 左: 'left', 右: 'right', 上: 'top', 下: 'bottom' } as const)[side]}`,
+                                        defaultValue: 0,
+                                        label: '%'
+                                    }))
                                 })
                             ]
                         })

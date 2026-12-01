@@ -1,4 +1,5 @@
 import { uniqueId } from 'lodash-es';
+import { noCrop, type Crop } from '@/render/scene';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { BaseTractItem, TrackType } from './Base';
 
@@ -30,6 +31,7 @@ export class ImageTrack implements BaseTractItem {
   centerX: number;
   centerY: number;
   scale: number;
+  crop: Crop = noCrop();
   height: number;
   width: number;
   get drawHeight() {

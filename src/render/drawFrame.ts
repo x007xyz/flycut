@@ -1,6 +1,6 @@
 import type { VideoSample } from 'mediabunny';
 import { imageDecoder, videoDecoder } from '@/utils/webcodecs';
-import type { Layer, Rect, Scene } from './scene';
+import { croppedRect, type Crop, type Layer, type Rect, type Scene } from './scene';
 import { drawText, layoutText } from './text';
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -39,8 +39,19 @@ function drawMedia(ctx: Context, source: Drawable, { x, y, width, height }: Rect
   else ctx.drawImage(source, x, y, width, height);
 }
 
+// 只取素材中未裁掉的部分，模糊等滤镜不会采样到裁掉的像素，与预览一致
+function drawCropped(ctx: Context, source: Drawable, rect: Rect, crop: Crop) {
+  const size = isSample(source) ? { width: source.displayWidth, height: source.displayHeight } : source;
+  const from = croppedRect({ x: 0, y: 0, width: size.width, height: size.height }, crop);
+  const to = croppedRect(rect, crop);
+  if (!from.width || !from.height || !to.width || !to.height) return;
+  if (isSample(source)) source.draw(ctx, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
+  else ctx.drawImage(source, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
+}
+
 export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
   if (layer.kind === 'text') drawText(ctx, layer.x, layer.y, layer.style);
+  else if (image && layer.crop) drawCropped(ctx, image, layer.rect, layer.crop);
   else if (image) drawMedia(ctx, image, layer.rect);
 }
 
