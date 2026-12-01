@@ -61,11 +61,13 @@ test('the local MCP server edits the project open in the browser', async({ page 
     expect((await call('update_clip', { clipId: video.id, speed: 1 })).end).toBeCloseTo(normal.end * 2, 1);
     await expect(call('update_clip', { clipId: text.id, volume: 50 })).rejects.toThrow('apply to video and audio clips');
     expect(await call('update_clip', { clipId: video.id, crop: { left: 20, bottom: 10 }})).toMatchObject({ crop: { left: 20, top: 0, right: 0, bottom: 10 }});
-    await expect(call('update_clip', { clipId: text.id, crop: { left: 20 }})).rejects.toThrow('crop, adjust and transition apply to video and image clips');
+    await expect(call('update_clip', { clipId: text.id, crop: { left: 20 }})).rejects.toThrow('crop, adjust, transition and mask apply to video and image clips');
     expect(await call('update_clip', { clipId: video.id, adjust: { saturation: 0 }})).toMatchObject({ adjust: { brightness: 100, contrast: 100, saturation: 0, hue: 0 }});
-    await expect(call('update_clip', { clipId: text.id, adjust: { hue: 10 }})).rejects.toThrow('crop, adjust and transition apply to video and image clips');
+    await expect(call('update_clip', { clipId: text.id, adjust: { hue: 10 }})).rejects.toThrow('crop, adjust, transition and mask apply to video and image clips');
     expect(await call('update_clip', { clipId: video.id, transition: { kind: 'wipe' }})).toMatchObject({ transition: { kind: 'wipe', duration: 0.5 }});
     await expect(call('update_clip', { clipId: video.id, transition: { kind: 'spin' }})).rejects.toThrow('arguments.transition.kind must be one of');
+    expect(await call('update_clip', { clipId: video.id, mask: { shape: 'heart', invert: true }})).toMatchObject({ mask: { shape: 'heart', size: 60, invert: true }});
+    await expect(call('update_clip', { clipId: text.id, mask: { shape: 'rect' }})).rejects.toThrow('crop, adjust, transition and mask apply to video and image clips');
     await expect(call('update_clip', { clipId: text.id, bogus: 1 })).rejects.toThrow('arguments.bogus is not allowed');
     expect(await call('set_animation', { clipId: text.id, kind: 'in', preset: 'typewriter', duration: 0.4 }))
       .toMatchObject({ animations: { in: { preset: 'typewriter', duration: 0.4 }}});

@@ -1,6 +1,6 @@
 import type { VideoSample } from 'mediabunny';
 import { imageDecoder, videoDecoder } from '@/utils/webcodecs';
-import { croppedRect, type Crop, type Layer, type Rect, type Scene } from './scene';
+import { croppedRect, type Crop, type Layer, type Mask, type Rect, type Scene } from './scene';
 import { drawText, layoutText } from './text';
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -49,20 +49,108 @@ function drawCropped(ctx: Context, source: Drawable, rect: Rect, crop: Crop) {
   else ctx.drawImage(source, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
 }
 
+type PathSink = Pick<Context, 'rect' | 'ellipse' | 'moveTo' | 'lineTo' | 'bezierCurveTo' | 'closePath'>;
+
+function polygon(ctx: PathSink, points: [number, number][]) {
+  points.forEach(([x, y], index) => (index ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
+// 形状以片段画面中心为中心，大小按 size 百分比缩放
+export function maskPath(ctx: PathSink, { x, y, width, height }: Rect, { shape, size }: Mask) {
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  const w = width * size / 100;
+  const h = height * size / 100;
+  const r = Math.min(width, height) * size / 200;
+  if (shape === 'linear') ctx.rect(x, y, width, h);
+  if (shape === 'mirror') ctx.rect(x, cy - h / 2, width, h);
+  if (shape === 'rect') ctx.rect(cx - w / 2, cy - h / 2, w, h);
+  if (shape === 'ellipse') ctx.ellipse(cx, cy, r, r, 0, 0, Math.PI * 2);
+  if (shape === 'star') {
+    polygon(ctx, Array.from({ length: 10 }, (_, i): [number, number] => {
+      const angle = Math.PI * i / 5 - Math.PI / 2;
+      const radius = i % 2 ? r * 0.4 : r;
+      return [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)];
+    }));
+  }
+  if (shape === 'heart') {
+    const top = cy - r * 0.55;
+    ctx.moveTo(cx, cy + r);
+    ctx.bezierCurveTo(cx - r * 1.3, cy + r * 0.1, cx - r * 0.9, top - r * 0.75, cx, top);
+    ctx.bezierCurveTo(cx + r * 0.9, top - r * 0.75, cx + r * 1.3, cy + r * 0.1, cx, cy + r);
+    ctx.closePath();
+  }
+}
+
+// 把蒙版写成 SVG 路径，供预览里只让蒙版内的画面响应点击
+class SvgPath implements PathSink {
+  parts: string[] = [];
+  rect(x: number, y: number, w: number, h: number) {
+    this.parts.push(`M${x} ${y}h${w}v${h}h${-w}Z`);
+  }
+  ellipse(cx: number, cy: number, rx: number, ry: number) {
+    this.parts.push(`M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`);
+  }
+  moveTo(x: number, y: number) {
+    this.parts.push(`M${x} ${y}`);
+  }
+  lineTo(x: number, y: number) {
+    this.parts.push(`L${x} ${y}`);
+  }
+  bezierCurveTo(...points: number[]) {
+    this.parts.push(`C${points.join(' ')}`);
+  }
+  closePath() {
+    this.parts.push('Z');
+  }
+}
+
+/** CSS clip-path，坐标相对 rect 所在元素 */
+export function maskClipPath(rect: Rect, mask: Mask) {
+  const path = new SvgPath();
+  if (mask.invert) path.rect(rect.x, rect.y, rect.width, rect.height);
+  maskPath(path, rect, mask);
+  return `path(${mask.invert ? 'evenodd' : 'nonzero'}, '${path.parts.join('')}')`;
+}
+
+// 带模糊等滤镜时，先在单独的画布上按蒙版裁好，再整体加滤镜，蒙版边缘和预览一样被模糊
+function drawMaskedGroup(ctx: Context, layer: MediaLayer, image: Drawable, draw: (ctx: Context, layer: MediaLayer, image: Drawable) => void) {
+  if (typeof OffscreenCanvas === 'undefined' || !ctx.filter || ctx.filter === 'none') return false;
+  const group = new OffscreenCanvas(ctx.canvas.width, ctx.canvas.height);
+  const groupCtx = group.getContext('2d');
+  if (!groupCtx) return false;
+  groupCtx.setTransform(ctx.getTransform());
+  draw(groupCtx, { ...layer, filter: undefined }, image);
+  ctx.save();
+  if (layer.filter) ctx.filter = `${layer.filter} ${ctx.filter}`;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(group, 0, 0);
+  ctx.restore();
+  return true;
+}
+
 export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
   if (layer.kind === 'text') {
     drawText(ctx, layer.x, layer.y, layer.style);
     return;
   }
   if (!image) return;
-  if (layer.filter) {
-    ctx.save();
-    // 先调色再做动画模糊，与预览中对调色后的画布做 CSS 模糊一致
-    ctx.filter = ctx.filter && ctx.filter !== 'none' ? `${layer.filter} ${ctx.filter}` : layer.filter;
+  const { filter, mask, rect } = layer;
+  if (mask && drawMaskedGroup(ctx, layer, image, drawLayer)) return;
+  if (filter || mask) ctx.save();
+  // 先调色再做动画模糊，与预览中对调色后的画布做 CSS 模糊一致
+  if (filter) ctx.filter = ctx.filter && ctx.filter !== 'none' ? `${filter} ${ctx.filter}` : filter;
+  if (mask) {
+    ctx.beginPath();
+    // 反转时外框与形状按奇偶规则相减，只留下形状外的部分
+    if (mask.invert) ctx.rect(rect.x, rect.y, rect.width, rect.height);
+    maskPath(ctx, rect, mask);
+    ctx.clip(mask.invert ? 'evenodd' : 'nonzero');
   }
-  if (layer.crop) drawCropped(ctx, image, layer.rect, layer.crop);
-  else drawMedia(ctx, image, layer.rect);
-  if (layer.filter) ctx.restore();
+  if (layer.crop) drawCropped(ctx, image, rect, layer.crop);
+  else drawMedia(ctx, image, rect);
+  if (filter || mask) ctx.restore();
 }
 
 function boxOf(ctx: Context, layer: Layer): Rect {

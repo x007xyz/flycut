@@ -10,6 +10,20 @@ export type Size = { width: number, height: number };
 export type Rect = { x: number, y: number, width: number, height: number };
 // 四边各裁掉的百分比
 export type Crop = { left: number, top: number, right: number, bottom: number };
+// 蒙版只保留形状内的画面，size 为形状相对片段画面的百分比，invert 时保留形状外的画面
+export const maskShapes = ['none', 'linear', 'mirror', 'ellipse', 'rect', 'heart', 'star'] as const;
+export type MaskShape = typeof maskShapes[number];
+export type Mask = { shape: MaskShape, size: number, invert: boolean };
+export const noMask = (): Mask => ({ shape: 'none', size: 60, invert: false });
+export const maskOptions: { value: MaskShape, label: string }[] = [
+  { value: 'none', label: '无' },
+  { value: 'linear', label: '线性' },
+  { value: 'mirror', label: '镜面' },
+  { value: 'ellipse', label: '圆形' },
+  { value: 'rect', label: '矩形' },
+  { value: 'heart', label: '爱心' },
+  { value: 'star', label: '星形' }
+];
 // 片段开头与同一行前一个片段之间的转场
 export const transitionKinds = ['none', 'fade', 'wipe', 'slide', 'zoom'] as const;
 export type TransitionKind = typeof transitionKinds[number];
@@ -48,8 +62,8 @@ export interface TextStyle {
 
 // motion 为动画叠加在基础位置上的变换：x、y 为像素偏移，围绕图层中心缩放和旋转
 export type Layer = (
-  | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect, crop?: Crop, filter?: string }
-  | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect, crop?: Crop, filter?: string }
+  | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect, crop?: Crop, filter?: string, mask?: Mask }
+  | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect, crop?: Crop, filter?: string, mask?: Mask }
   | { kind: 'text', clipId: string, x: number, y: number, style: TextStyle }
 ) & { motion?: Omit<Motion, 'reveal'>, ghost?: true };
 
@@ -65,9 +79,10 @@ function rectOf(track: ImageTrack | VideoTrack, { width, height }: Size): Rect {
   return { x: track.getDrawX(width), y: track.getDrawY(height), width: track.drawWidth, height: track.drawHeight };
 }
 
-function cropOf({ crop, adjust }: ImageTrack | VideoTrack) {
+function cropOf({ crop, adjust, mask }: ImageTrack | VideoTrack) {
   const filter = adjust ? adjustFilter(adjust) : '';
   return {
+    ...(mask && mask.shape !== 'none' ? { mask: { ...mask }} : {}),
     ...(crop && (crop.left || crop.top || crop.right || crop.bottom) ? { crop: { ...crop }} : {}),
     ...(filter ? { filter } : {})
   };

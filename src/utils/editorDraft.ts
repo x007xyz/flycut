@@ -1,4 +1,4 @@
-import { transitionKinds, type Adjust, type Crop, type Transition, type TransitionKind } from '@/render/scene';
+import { maskShapes, transitionKinds, type Adjust, type Crop, type Mask, type MaskShape, type Transition, type TransitionKind } from '@/render/scene';
 import { AudioTrack, type AudioSource } from '@/class/AudioTrack';
 import { activeAnimations, packAnimations, unpackAnimations, validAnimations, withDefaults, type ClipAnimations } from '@/render/animation';
 import { ImageTrack, type ImageSource } from '@/class/ImageTrack';
@@ -15,7 +15,7 @@ export const draftKey = 'flycut.editorDraft';
 
 type Timing = { start: number; end: number; frameCount: number };
 type Placement = { centerX: number; centerY: number; scale: number };
-type Size = { width: number; height: number; crop?: Crop; adjust?: Adjust; transition?: Transition };
+type Size = { width: number; height: number; crop?: Crop; adjust?: Adjust; transition?: Transition; mask?: Mask };
 type Animations = { animations?: Partial<ClipAnimations> };
 type Trim = { offsetL: number; offsetR: number; silent?: boolean; volume?: number; fadeIn?: number; fadeOut?: number; speed?: number };
 type MediaSource = AudioSource | ImageSource | VideoSource;
@@ -44,13 +44,14 @@ function placementOf({ centerX, centerY, scale }: Placement): Placement {
 }
 
 function geometryOf(placement: Placement & Size): Placement & Size {
-  const { crop, adjust, transition } = placement;
+  const { crop, adjust, transition, mask } = placement;
   const cropped = crop && (crop.left || crop.top || crop.right || crop.bottom);
   const adjusted = adjust && (adjust.brightness !== 100 || adjust.contrast !== 100 || adjust.saturation !== 100 || adjust.hue);
   return {
     ...placementOf(placement), width: placement.width, height: placement.height,
     ...(cropped ? { crop: { ...crop }} : {}), ...(adjusted ? { adjust: { ...adjust }} : {}),
-    ...(transition && transition.kind !== 'none' ? { transition: { ...transition }} : {})
+    ...(transition && transition.kind !== 'none' ? { transition: { ...transition }} : {}),
+    ...(mask && mask.shape !== 'none' ? { mask: { ...mask }} : {})
   };
 }
 
@@ -116,6 +117,8 @@ interface PackedClip {
   ad?: [number, number, number, number];
   // 转场 [类型, 时长秒]
   tr?: [string, number];
+  // 蒙版 [形状, 大小, 反转 0/1]
+  mk?: [string, number, number];
   // 动画：{ i: 入场, o: 出场, l: 循环 }，见 packAnimations
   an?: ReturnType<typeof packAnimations>;
 }
@@ -200,6 +203,7 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
         clip.ad = [brightness, contrast, saturation, hue].map(round) as PackedClip['ad'];
       }
       if (placement.transition) clip.tr = [placement.transition.kind, placement.transition.duration];
+      if (placement.mask) clip.mk = [placement.mask.shape, round(placement.mask.size), placement.mask.invert ? 1 : 0];
     }
     const animations = 'animations' in item ? packAnimations(item.animations) : undefined;
     if (animations) clip.an = animations;
@@ -252,6 +256,10 @@ function unpack(packed: Record<string, unknown>): Draft {
       if (Array.isArray(clip.tr)) {
         const [kind, duration] = clip.tr;
         (item.placement as Record<string, unknown>).transition = { kind, duration };
+      }
+      if (Array.isArray(clip.mk)) {
+        const [shape, size, invert] = clip.mk;
+        (item.placement as Record<string, unknown>).mask = { shape, size, invert: invert === 1 };
       }
       if (clip.an !== undefined) item.animations = unpackAnimations(clip.an);
     }
@@ -310,6 +318,9 @@ function validTrack(track: unknown, type: string) {
   const transition = record(placement) ? placement.transition : undefined;
   if (transition !== undefined && !(record(transition) && transitionKinds.includes(transition.kind as TransitionKind)
     && Number.isFinite(transition.duration) && (transition.duration as number) > 0)) return false;
+  const mask = record(placement) ? placement.mask : undefined;
+  if (mask !== undefined && !(record(mask) && maskShapes.includes(mask.shape as MaskShape) && typeof mask.invert === 'boolean'
+    && Number.isFinite(mask.size) && (mask.size as number) > 0 && (mask.size as number) <= 100)) return false;
   return type === 'audio' || (numbers(source, 'width', 'height') && numbers(placement, 'centerX', 'centerY', 'scale', 'width', 'height'));
 }
 
