@@ -65,17 +65,29 @@ export async function audioClips(tracks: Track[]) {
   return clips;
 }
 
-/** 变速片段先把素材区间拼成一段再做变速不变调，按原采样率交给混音器重采样 */
-async function stretchedBuffer(context: BaseAudioContext, sink: AudioBuffers, from: number, to: number, speed: number) {
+// 各变速片段的帧偏移，按窗口分段混音时接着上一段算
+const stretchOffsets = new WeakMap<AudioClip, number[]>();
+
+/**
+ * 变速片段先把素材区间拼成一段再做变速不变调，按原采样率交给混音器重采样。
+ * 前后在片段素材范围内多取一点，供首尾帧和相似位置搜索使用。
+ */
+async function stretchedBuffer(context: BaseAudioContext, clip: AudioClip, outputFrom: number, outputTo: number) {
+  const { sink, from, to, speed } = clip;
+  const margin = 0.02 * speed + 0.1;
+  const readFrom = Math.max(from, from + outputFrom * speed - margin);
+  const readTo = Math.min(to, from + outputTo * speed + margin);
   const channels: Float32Array[] = [];
   let sampleRate = 0;
-  for await (const { buffer, timestamp } of sink.buffers(from, to)) {
+  let first = 0;
+  for await (const { buffer, timestamp } of sink.buffers(readFrom, readTo)) {
     if (!channels.length) {
       sampleRate = buffer.sampleRate;
-      const length = Math.round((to - from) * buffer.sampleRate);
+      first = Math.round(readFrom * sampleRate);
+      const length = Math.round(readTo * sampleRate) - first;
       for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(new Float32Array(length));
     }
-    const target = Math.round((timestamp - from) * buffer.sampleRate);
+    const target = Math.round(timestamp * sampleRate) - first;
     const skip = Math.max(0, -target);
     for (let c = 0; c < channels.length; c++) {
       const data = buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1));
@@ -83,7 +95,14 @@ async function stretchedBuffer(context: BaseAudioContext, sink: AudioBuffers, fr
     }
   }
   if (!channels.length || !channels[0].length) return null;
-  const stretched = stretchChannels(channels, speed, sampleRate);
+  if (!stretchOffsets.has(clip)) stretchOffsets.set(clip, []);
+  const start = Math.round(outputFrom * sampleRate);
+  const stretched = stretchChannels(channels, speed, sampleRate, {
+    origin: Math.round(from * sampleRate) - first,
+    outputFrom: start,
+    length: Math.round(outputTo * sampleRate) - start,
+    offsets: stretchOffsets.get(clip)
+  });
   if (!stretched[0].length) return null;
   const buffer = context.createBuffer(stretched.length, stretched[0].length, sampleRate);
   stretched.forEach((channel, c) => buffer.copyToChannel(channel, c));
@@ -95,7 +114,8 @@ const audioWindow = 10;
 
 export async function mixAudio(clips: AudioClip[], start: number, end: number, { numberOfChannels, sampleRate }: { numberOfChannels: number, sampleRate: number } = exportOptions) {
   const context = new OfflineAudioContext(numberOfChannels, Math.max(1, Math.round((end - start) * sampleRate)), sampleRate);
-  for (const { sink, from, to, offset, speed, envelope } of clips) {
+  for (const clip of clips) {
+    const { sink, from, to, offset, speed, envelope } = clip;
     const clipStart = Math.max(start, offset);
     const clipEnd = Math.min(end, offset + (to - from) / speed);
     if (clipEnd <= clipStart) continue;
@@ -105,7 +125,7 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
     const sourceFrom = from + (clipStart - offset) * speed;
     const sourceTo = from + (clipEnd - offset) * speed;
     if (speed !== 1) {
-      const stretched = await stretchedBuffer(context, sink, sourceFrom, sourceTo, speed);
+      const stretched = await stretchedBuffer(context, clip, clipStart - offset, clipEnd - offset);
       if (!stretched) continue;
       const node = context.createBufferSource();
       node.buffer = stretched;

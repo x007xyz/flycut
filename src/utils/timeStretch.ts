@@ -11,22 +11,38 @@ function resample(channel: Float32Array, length: number) {
   });
 }
 
+export interface StretchOptions {
+  /** 片段输出第 0 个样本对应的素材位置在 channels 里的下标，可以为负 */
+  origin?: number
+  /** 本次输出在整个片段输出里的起点 */
+  outputFrom?: number
+  /** 本次输出的样本数，默认用到输入末尾 */
+  length?: number
+  /** 各帧相对名义位置的偏移，跨多次调用共用，分段计算的结果和一次算完一致 */
+  offsets?: number[]
+}
+
 /**
- * WSOLA 变速不变调：按目标速度从输入里取一帧帧加窗的片段叠加到输出，
- * 每帧在名义位置附近找和上一帧自然延续最相似的位置，避免相位断裂。
- * 返回的每个声道长度为 round(输入长度 / speed)。
+ * WSOLA 变速不变调：输出按半帧间隔排帧，第 k 帧以输出第 k 个半帧为中心，
+ * 在名义素材位置附近找和上一帧自然延续最相似的位置叠加，避免相位断裂。
+ * channels 需要覆盖本次输出对应素材前后各约 0.02 × speed + 0.1 秒。
  */
-export function stretchChannels(channels: Float32Array[], speed: number, sampleRate: number): Float32Array[] {
+export function stretchChannels(channels: Float32Array[], speed: number, sampleRate: number, options: StretchOptions = {}): Float32Array[] {
   const inputLength = channels[0]?.length ?? 0;
-  const outputLength = Math.max(0, Math.round(inputLength / speed));
-  const frame = 2 * Math.round(0.02 * sampleRate);
-  if (speed === 1 || inputLength < frame * 2) return channels.map(channel => resample(channel, outputLength));
-  const hop = frame / 2;
-  const tolerance = Math.round(0.008 * sampleRate);
+  const { origin = 0, outputFrom = 0, offsets = [] } = options;
+  const outputLength = Math.max(0, options.length ?? Math.round((inputLength - origin) / speed) - outputFrom);
+  const hop = Math.round(0.02 * sampleRate);
+  const frame = hop * 2;
+  if (speed === 1 || inputLength < frame * 2) {
+    const begin = origin + Math.round(outputFrom * speed);
+    return channels.map(channel => resample(channel.subarray(Math.max(0, begin), begin + Math.round(outputLength * speed)), outputLength));
+  }
+  // 搜索范围至少覆盖半个低音周期（约 40Hz），否则长音会被拉到错误的音高
+  const tolerance = Math.round(0.013 * sampleRate);
   const window = Float32Array.from({ length: frame }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / frame));
   const mono = new Float32Array(inputLength);
   for (const channel of channels) for (let i = 0; i < inputLength; i++) mono[i] += channel[i];
-  const at = (data: Float32Array, i: number) => (i < inputLength ? data[i] : 0);
+  const at = (data: Float32Array, i: number) => (i >= 0 && i < inputLength ? data[i] : 0);
   // 粗略比较隔点采样，候选位置先隔 4 个样本找，再在附近逐个细找
   const similarity = (a: number, b: number, stride: number) => {
     let sum = 0;
@@ -45,31 +61,34 @@ export function stretchChannels(channels: Float32Array[], speed: number, sampleR
     }
     return position;
   };
-  const output = channels.map(() => new Float32Array(outputLength + frame));
-  const weight = new Float32Array(outputLength + frame);
-  const last = Math.max(0, inputLength - frame);
-  let previous = 0;
-  for (let k = 0; k * hop < outputLength; k++) {
-    let position = 0;
-    if (k > 0) {
-      const nominal = Math.min(Math.round(k * hop * speed), last);
-      const natural = previous + hop;
-      const from = Math.max(0, nominal - tolerance);
-      const to = Math.min(last, nominal + tolerance);
-      const coarse = best(natural, from, to, 4, 8);
-      position = best(natural, Math.max(from, coarse - 3), Math.min(to, coarse + 3), 1, 2);
+  const nominal = (k: number) => origin + Math.round(k * hop * speed) - hop;
+  const position = (k: number) => {
+    if (offsets[k] === undefined) {
+      if (k === 0 || offsets[k - 1] === undefined) offsets[k] = 0;
+      else {
+        const natural = nominal(k - 1) + offsets[k - 1] + hop;
+        const coarse = best(natural, nominal(k) - tolerance, nominal(k) + tolerance, 4, 8);
+        offsets[k] = best(natural, coarse - 3, coarse + 3, 1, 2) - nominal(k);
+      }
     }
-    const target = k * hop;
-    for (let i = 0; i < frame; i++) weight[target + i] += window[i];
+    return nominal(k) + offsets[k];
+  };
+  const output = channels.map(() => new Float32Array(outputLength));
+  const weight = new Float32Array(outputLength);
+  const outputTo = outputFrom + outputLength;
+  for (let k = Math.floor(outputFrom / hop); (k - 1) * hop < outputTo; k++) {
+    const begin = k * hop - hop - outputFrom;
+    const from = Math.max(0, -begin);
+    const to = Math.min(frame, outputLength - begin);
+    const source = position(k);
+    for (let i = from; i < to; i++) weight[begin + i] += window[i];
     channels.forEach((channel, c) => {
       const out = output[c];
-      for (let i = 0; i < frame; i++) out[target + i] += at(channel, position + i) * window[i];
+      for (let i = from; i < to; i++) out[begin + i] += at(channel, source + i) * window[i];
     });
-    previous = position;
   }
   return output.map(out => {
-    const result = out.subarray(0, outputLength);
-    for (let i = 0; i < outputLength; i++) if (weight[i] > 1e-3) result[i] /= weight[i];
-    return result;
+    for (let i = 0; i < outputLength; i++) if (weight[i] > 1e-3) out[i] /= weight[i];
+    return out;
   });
 }

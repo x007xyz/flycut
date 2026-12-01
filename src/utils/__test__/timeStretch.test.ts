@@ -33,6 +33,31 @@ describe('stretchChannels', () => {
     expect(right).toEqual(left);
   });
 
+  it('keeps the pitch of low bass notes', () => {
+    const [out] = stretchChannels([sine(43.65, 4)], 2, sampleRate);
+    expect(frequencyOf(out)).toBeGreaterThan(42);
+    expect(frequencyOf(out)).toBeLessThan(45.5);
+  });
+
+  it('reaches the end of the input', () => {
+    const input = new Float32Array(sampleRate);
+    input.fill(1, sampleRate - 400);
+    const [out] = stretchChannels([input], 2, sampleRate);
+    expect(Math.max(...out.subarray(out.length - 40))).toBeGreaterThan(0.5);
+  });
+
+  it('gives the same result when stretched in pieces', () => {
+    const input = sine(220, 2);
+    const total = Math.round(2 * sampleRate / 1.5);
+    const [whole] = stretchChannels([input], 1.5, sampleRate);
+    const offsets: number[] = [];
+    const split = 3001;
+    const [head] = stretchChannels([input], 1.5, sampleRate, { length: split, offsets });
+    const [tail] = stretchChannels([input], 1.5, sampleRate, { outputFrom: split, length: total - split, offsets });
+    expect(Array.from(head).concat(Array.from(tail))
+.map(v => v.toFixed(4))).toEqual(Array.from(whole).map(v => v.toFixed(4)));
+  });
+
   it('only changes the length of very short audio', () => {
     expect(stretchChannels([new Float32Array([0, 1, 0, -1])], 2, sampleRate)[0]).toHaveLength(2);
   });
