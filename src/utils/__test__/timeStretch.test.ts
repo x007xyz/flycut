@@ -52,6 +52,14 @@ describe('stretchChannels', () => {
     expect(Math.max(...out)).toBeLessThan(1.01);
   });
 
+  it.each([0.5, 0.7, 1.3, 2])('has no jumps up to the end at speed %s', speed => {
+    // 叠加缓慢上升的直流，帧间错位时会在拼接处显出跳变
+    const input = sine(220, 1.013).map((value, i) => value + i / sampleRate);
+    const [out] = stretchChannels([input], speed, sampleRate);
+    const steps = out.subarray(1).map((value, i) => Math.abs(value - out[i]));
+    expect(Math.max(...steps)).toBeLessThan(1.5 * 2 * Math.PI * 220 / sampleRate);
+  });
+
   it('gives the same result when stretched in pieces', () => {
     const input = sine(220, 2);
     const total = Math.round(2 * sampleRate / 1.5);

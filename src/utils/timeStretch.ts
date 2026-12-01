@@ -78,10 +78,12 @@ export function stretchChannels(channels: Float32Array[], speed: number, sampleR
   const outputTo = outputFrom + outputLength;
   for (let k = Math.floor(outputFrom / hop); (k - 1) * hop < outputTo; k++) {
     const begin = k * hop - hop - outputFrom;
-    const source = position(k);
-    // 素材范围外的部分不计入，片段首尾不会被补的静音压低音量
-    const from = Math.max(0, -begin, -source);
-    const to = Math.min(frame, outputLength - begin, inputLength - source);
+    const used = Math.max(0, -begin);
+    const end = Math.min(frame, outputLength - begin);
+    // 用到的部分超出素材时整帧往里挪，片段首尾仍是完整的交叉淡化，不会补静音或突然少一帧
+    const source = Math.max(-used, Math.min(position(k), inputLength - end));
+    const from = Math.max(used, -source);
+    const to = Math.min(end, inputLength - source);
     for (let i = from; i < to; i++) weight[begin + i] += window[i];
     channels.forEach((channel, c) => {
       const out = output[c];
