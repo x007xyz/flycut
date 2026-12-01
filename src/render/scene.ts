@@ -1,6 +1,6 @@
 import type { AudioTrack } from '@/class/AudioTrack';
 import { ImageTrack } from '@/class/ImageTrack';
-import { TextTrack } from '@/class/TextTrack';
+import type { TextTrack } from '@/class/TextTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
 import { motionAt, type Motion } from './animation';
@@ -52,20 +52,31 @@ export function adjustFilter({ brightness, contrast, saturation, hue }: Adjust) 
   ].filter(Boolean).join(' ');
 }
 
+export const textAligns = ['left', 'center', 'right'] as const;
+export type TextAlign = typeof textAligns[number];
+export const alignOptions: { value: TextAlign, label: string }[] = [
+  { value: 'left', label: '左对齐' },
+  { value: 'center', label: '居中' },
+  { value: 'right', label: '右对齐' }
+];
+
 export interface TextStyle {
   content: string,
   fontSize: number,
   fontFamily: string,
   fill: string,
   stroke?: string,
-  background?: string
+  background?: string,
+  bold?: boolean,
+  italic?: boolean,
+  align?: TextAlign
 }
 
 // motion 为动画叠加在基础位置上的变换：x、y 为像素偏移，围绕图层中心缩放和旋转
 export type Layer = (
   | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect, crop?: Crop, filter?: string, mask?: Mask }
   | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect, crop?: Crop, filter?: string, mask?: Mask }
-  | { kind: 'text', clipId: string, x: number, y: number, style: TextStyle }
+  | { kind: 'text', clipId: string, x: number, y: number, style: TextStyle, crop?: Crop, filter?: string, mask?: Mask }
 ) & { motion?: Omit<Motion, 'reveal'>, ghost?: true };
 
 // 一帧画面的纯数据描述：坐标为播放器尺寸下的逻辑像素，图层自下而上排列
@@ -83,7 +94,7 @@ function rectOf(track: ImageTrack | VideoTrack, { width, height }: Size, frame: 
   return { x: width / 2 - w / 2 + centerX, y: height / 2 - h / 2 + centerY, width: w, height: h };
 }
 
-function cropOf({ crop, adjust, mask }: ImageTrack | VideoTrack) {
+function cropOf({ crop, adjust, mask }: { crop?: Crop, adjust?: Adjust, mask?: Mask }) {
   const filter = adjust ? adjustFilter(adjust) : '';
   return {
     ...(mask && mask.shape !== 'none' ? { mask: { ...mask }} : {}),
@@ -103,7 +114,7 @@ export function croppedRect({ x, y, width, height }: Rect, { left, top, right, b
 }
 
 function withMotion(layer: Layer, track: Exclude<Track, AudioTrack>, frame: number, size: Size): Layer {
-  const opacity = track instanceof TextTrack ? 1 : poseAt(track, frame).opacity / 100;
+  const opacity = poseAt(track, frame).opacity / 100;
   const motion = motionAt(track.animations, (frame - track.start) / baseFps, (track.end - track.start) / baseFps)
     ?? (opacity < 1 ? { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blur: 0, reveal: 1 } : null);
   if (!motion) return layer;
@@ -125,36 +136,40 @@ function layerOf(track: Exclude<Track, AudioTrack>, frame: number, size: Size): 
     const time = (track.playOffset + Math.max(frame - track.start, 0)) / baseFps;
     return { kind: 'image', clipId: track.id, sourceId: track.source.id, format: track.source.format, time, rect: rectOf(track, size, frame), ...cropOf(track) };
   }
+  const { centerX, centerY, scale } = poseAt(track, frame);
   return {
     kind: 'text',
     clipId: track.id,
-    x: track.getDrawX(size.width),
-    y: track.getDrawY(size.height),
+    x: size.width / 2 - track.width * scale / 200 + centerX,
+    y: size.height / 2 - track.height * scale / 200 + centerY,
     style: {
       content: track.content,
-      fontSize: track.fontSize * track.scale / 100,
+      fontSize: track.fontSize * scale / 100,
       fontFamily: track.fontFamily,
       fill: track.fill,
       stroke: track.stroke,
-      background: track.textBackgroundColor
-    }
+      background: track.textBackgroundColor,
+      ...(track.bold ? { bold: true } : {}),
+      ...(track.italic ? { italic: true } : {}),
+      ...(track.align !== 'left' ? { align: track.align } : {})
+    },
+    ...cropOf({ adjust: track.adjust, mask: track.mask })
   };
 }
 
 export const hasTransition = (track: Track) => 'transition' in track && track.transition.kind !== 'none';
 
-export function transitionFrames(track: ImageTrack | VideoTrack) {
+export function transitionFrames(track: Exclude<Track, AudioTrack>) {
   return Math.min(Math.round(track.transition.duration * baseFps), track.end - track.start);
 }
 
 // 前一个片段的素材在结尾之后还有画面时继续播放；超出素材时长的时间由解码器限制在最后一帧
 function transitionLayer(track: Exclude<Track, AudioTrack>, previous: Track, frame: number, size: Size): Layer | undefined {
-  if (track instanceof TextTrack || track.transition.kind === 'none') return undefined;
-  if (!(previous instanceof VideoTrack || previous instanceof ImageTrack) || previous.end !== track.start) return undefined;
+  if (track.transition.kind === 'none' || previous.type === 'audio' || previous.end !== track.start) return undefined;
   const length = transitionFrames(track);
   const progress = (frame - track.start) / length;
   if (!(length > 0 && progress >= 0 && progress < 1)) return undefined;
-  const layer = layerOf(previous, frame, size) as Exclude<Layer, { kind: 'text' }>;
+  const layer = layerOf(previous, frame, size);
   const motion = { x: 0, y: 0, scale: 1, rotate: 0, opacity: poseAt(previous, frame).opacity / 100, blur: 0 };
   const { kind } = track.transition;
   if (kind === 'fade' || kind === 'zoom') motion.opacity *= 1 - progress;

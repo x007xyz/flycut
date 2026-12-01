@@ -61,16 +61,18 @@ test('the local MCP server edits the project open in the browser', async({ page 
     expect((await call('update_clip', { clipId: video.id, speed: 1 })).end).toBeCloseTo(normal.end * 2, 1);
     await expect(call('update_clip', { clipId: text.id, volume: 50 })).rejects.toThrow('apply to video and audio clips');
     expect(await call('update_clip', { clipId: video.id, crop: { left: 20, bottom: 10 }})).toMatchObject({ crop: { left: 20, top: 0, right: 0, bottom: 10 }});
-    await expect(call('update_clip', { clipId: text.id, crop: { left: 20 }})).rejects.toThrow('apply to video and image clips');
+    await expect(call('update_clip', { clipId: text.id, crop: { left: 20 }})).rejects.toThrow('crop applies to video and image clips');
     expect(await call('update_clip', { clipId: video.id, adjust: { saturation: 0 }})).toMatchObject({ adjust: { brightness: 100, contrast: 100, saturation: 0, hue: 0 }});
-    await expect(call('update_clip', { clipId: text.id, adjust: { hue: 10 }})).rejects.toThrow('apply to video and image clips');
+    expect(await call('update_clip', { clipId: text.id, adjust: { hue: 10 }, bold: true, align: 'center' })).toMatchObject({ adjust: { hue: 10 }, bold: true, italic: false, align: 'center' });
     expect(await call('update_clip', { clipId: video.id, transition: { kind: 'wipe' }})).toMatchObject({ transition: { kind: 'wipe', duration: 0.5 }});
     await expect(call('update_clip', { clipId: video.id, transition: { kind: 'spin' }})).rejects.toThrow('arguments.transition.kind must be one of');
     expect(await call('update_clip', { clipId: video.id, mask: { shape: 'heart', invert: true }})).toMatchObject({ mask: { shape: 'heart', size: 60, invert: true }});
-    await expect(call('update_clip', { clipId: text.id, mask: { shape: 'rect' }})).rejects.toThrow('apply to video and image clips');
+    expect(await call('update_clip', { clipId: text.id, mask: { shape: 'rect' }})).toMatchObject({ mask: { shape: 'rect', size: 60, invert: false }});
+    await expect(call('update_clip', { clipId: video.id, bold: true })).rejects.toThrow('apply to text clips');
     const keyed = await call('update_clip', { clipId: video.id, opacity: 80, keyframes: [{ time: 0, x: 0 }, { time: 0.5, x: 120, opacity: 20 }] });
     expect(keyed).toMatchObject({ opacity: 80, keyframes: [{ time: 0, x: 0, opacity: 80 }, { time: 0.5, x: 120, opacity: 20 }] });
-    await expect(call('update_clip', { clipId: text.id, opacity: 50 })).rejects.toThrow('apply to video and image clips');
+    expect(await call('update_clip', { clipId: text.id, opacity: 50, keyframes: [{ time: 0 }, { time: 0.5, opacity: 20 }] }))
+      .toMatchObject({ opacity: 50, keyframes: [{ time: 0, opacity: 50 }, { time: 0.5, opacity: 20 }] });
     const fast = await call('update_clip', { clipId: video.id, speed: 2, keyframes: [{ time: -0.1 }, { time: 0.01 }, { time: 0.02 }] });
     expect((await call('update_clip', { clipId: video.id, keyframes: fast.keyframes })).keyframes).toEqual(fast.keyframes);
     await call('update_clip', { clipId: video.id, speed: 1 });

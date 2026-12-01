@@ -142,7 +142,7 @@
       if (!entry) return [];
       const { lineIndex, itemIndex, track } = entry;
       // 有关键帧时元素停在当前帧的位置，拖动和缩放改的是播放头处的关键帧
-      const pose = track.type === 'text' ? track : poseAt(track, store.playStartFrame);
+      const pose = poseAt(track, store.playStartFrame);
       const scale = pose.scale / 100;
       return [{
         lineIndex,
@@ -158,8 +158,8 @@
         left: store.playerWidth / 2 - track.width / 2,
         top: store.playerHeight / 2 - track.height / 2,
         motion: layer.motion,
-        crop: layer.kind === 'text' ? undefined : layer.crop,
-        mask: layer.kind === 'text' ? undefined : layer.mask,
+        crop: layer.crop,
+        mask: layer.mask,
         ghost: layer.ghost
       }];
     });
@@ -187,8 +187,10 @@
         const bleed = bleedOf(layer);
         const x = (layer.kind === 'text' ? layer.x : layer.rect.x) - bleed;
         const y = (layer.kind === 'text' ? layer.y : layer.rect.y) - bleed;
-        const drawWidth = layer.kind === 'text' ? track.drawWidth : layer.rect.width;
-        const drawHeight = layer.kind === 'text' ? track.drawHeight : layer.rect.height;
+        // 文字按当前帧的缩放（可能来自关键帧）绘制
+        const textScale = layer.kind === 'text' && track.type === 'text' ? layer.style.fontSize / track.fontSize : 1;
+        const drawWidth = layer.kind === 'text' ? track.width * textScale : layer.rect.width;
+        const drawHeight = layer.kind === 'text' ? track.height * textScale : layer.rect.height;
         const width = Math.max(1, Math.round((drawWidth + bleed * 2) * ratio));
         const height = Math.max(1, Math.round((drawHeight + bleed * 2) * ratio));
         if (canvas.width !== width || canvas.height !== height) {

@@ -7,9 +7,11 @@ export const textLineHeight = 1.2;
 const radius = 4;
 const strokeWidth = 4;
 
-export function fontOf({ fontSize, fontFamily }: Pick<TextStyle, 'fontSize' | 'fontFamily'>) {
-  return `${fontSize}px ${fontFamily}`;
+export function fontOf({ fontSize, fontFamily, bold, italic }: Pick<TextStyle, 'fontSize' | 'fontFamily' | 'bold' | 'italic'>) {
+  return `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${fontSize}px ${fontFamily}`;
 }
+
+const alignShift = { left: 0, center: 0.5, right: 1 } as const;
 
 // 只依赖 measureText，预览与导出排版一致
 export function layoutText(ctx: Context, style: TextStyle) {
@@ -43,14 +45,16 @@ export function drawText(ctx: Context, x: number, y: number, style: TextStyle) {
   }
   ctx.textBaseline = 'top';
   const top = y + (height - lines.length * style.fontSize) / 2;
+  const shift = alignShift[style.align ?? 'left'];
   lines.forEach((line, index) => {
     const lineY = top + index * lineHeight;
+    const lineX = shift ? x + (width - ctx.measureText(line).width) * shift : x;
     if (style.stroke) {
       ctx.strokeStyle = style.stroke;
       ctx.lineWidth = strokeWidth;
-      ctx.strokeText(line, x, lineY);
+      ctx.strokeText(line, lineX, lineY);
     }
     ctx.fillStyle = style.fill;
-    ctx.fillText(line, x, lineY);
+    ctx.fillText(line, lineX, lineY);
   });
 }

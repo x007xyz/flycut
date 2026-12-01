@@ -223,8 +223,8 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
       fill: { alpha: 1, content: { render_type: 'solid', solid: { alpha: 1, color: color(track.fill, [1, 1, 1]) }}},
       range: [0, track.content.length],
       size: jianyingTextSize(track.fontSize * track.scale / 100, player),
-      bold: false,
-      italic: false,
+      bold: track.bold,
+      italic: track.italic,
       underline: false,
       strokes: track.stroke ? [{ content: { solid: { alpha: 1, color: color(track.stroke, [0, 0, 0]) }}, width: 0.08 }] : []
     };
@@ -237,7 +237,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     } : {};
     materials.texts.push({
       id, content: JSON.stringify({ styles: [style], text: track.content }),
-      typesetting: 0, alignment: 1, letter_spacing: 0, line_spacing: 0.02, line_feed: 1, line_max_width: 0.82,
+      typesetting: 0, alignment: ['left', 'center', 'right'].indexOf(track.align), letter_spacing: 0, line_spacing: 0.02, line_feed: 1, line_max_width: 0.82,
       force_apply_line_max_width: false, check_flag: 7 | (track.stroke ? 8 : 0) | (track.textBackgroundColor ? 16 : 0),
       type: 'text', global_alpha: 1, ...background
     });
@@ -319,6 +319,33 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     return segment;
   }
 
+  /** 文字的不透明度和关键帧；剪映的文字没有蒙版、滤镜和转场 */
+  function textEffects(segment: Json, track: TextTrack) {
+    if (track.mask.shape !== 'none') skipped.add('文字「蒙版」');
+    const { brightness, contrast, saturation, hue } = track.adjust;
+    if (brightness !== 100 || contrast !== 100 || saturation !== 100 || hue) skipped.add('文字「滤镜」');
+    if (track.transition.kind !== 'none') skipped.add('文字「转场」');
+    if (track.keyframes.length) {
+      const end = track.end;
+      const inside = track.keyframes.map(keyframe => timelineFrame(track, keyframe.frame)).filter(frame => frame > track.start && frame < end);
+      // 文字的缩放已算进字号，关键帧的缩放相对片段本身的缩放
+      const points = [track.start, ...inside, end].map(frame => {
+        const pose = poseAt(track, frame);
+        return {
+          time: us(frame - track.start), x: pose.centerX / (player.width / 2), y: -pose.centerY / (player.height / 2),
+          scale: pose.scale / (track.scale || 1), alpha: pose.opacity / 100
+        };
+      });
+      (segment.common_keyframes as Json[]).push(
+        keyframeList('KFTypePositionX', points.map(point => [point.time, point.x])),
+        keyframeList('KFTypePositionY', points.map(point => [point.time, point.y])),
+        keyframeList('KFTypeScaleX', points.map(point => [point.time, point.scale])),
+        keyframeList('KFTypeAlpha', points.map(point => [point.time, point.alpha]))
+      );
+    }
+    return segment;
+  }
+
   // flycut 越靠前的轨道层级越高，剪映则是越靠后的轨道越在上层
   for (const line of lines.filter(({ list }) => list.length).reverse()) {
     const renderIndex = tracks.length;
@@ -329,7 +356,10 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
       materials.speeds.push({ curve_speed: null, id: speedId, mode: 0, speed: speedOf(track), type: 'speed' });
       if (track instanceof TextTrack) {
         type = 'text';
-        segments.push(animate({ ...baseSegment(textMaterial(track), track, speedId, renderIndex), source_timerange: null, clip: clip(track, 1, player), uniform_scale: { on: true, value: 1 }}, track));
+        segments.push(textEffects(animate({
+          ...baseSegment(textMaterial(track), track, speedId, renderIndex), source_timerange: null,
+          clip: { ...clip(track, 1, player), alpha: round(track.opacity / 100) }, uniform_scale: { on: true, value: 1 }
+        }, track), track));
       } else if (track instanceof AudioTrack) {
         type = 'audio';
         segments.push(fade({

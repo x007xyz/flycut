@@ -1,3 +1,5 @@
+import { fontOf } from '@/render/text';
+
 export function formatPlayerTime(frameCount: number) {
     let f = Math.round(frameCount % 30);
     frameCount = Math.floor(frameCount / 30);
@@ -9,7 +11,7 @@ export function formatPlayerTime(frameCount: number) {
     return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}:${f < 10 ? '0' : ''}${f}`;
 }
 
-export function getTextRect({ text = 'Hello World', fontSize = 40, fontFamily = 'Arial' }: { text?: string, fontSize?: number, fontFamily?: string }) {
+export function getTextRect({ text = 'Hello World', fontSize = 40, fontFamily = 'Arial', bold = false, italic = false }: { text?: string, fontSize?: number, fontFamily?: string, bold?: boolean, italic?: boolean }) {
     const padding = 4;
     const canvas = new OffscreenCanvas(1000, 1000);
     const ctx = canvas.getContext('2d');
@@ -19,7 +21,7 @@ export function getTextRect({ text = 'Hello World', fontSize = 40, fontFamily = 
     }
 
     const lines = text.split('\n');
-    ctx.font = `${fontSize}px ${fontFamily}`;
+    ctx.font = fontOf({ fontSize, fontFamily, bold, italic });
     const lineHeight = fontSize * 1.2; // Adjust line height as needed
 
     // Measure the widest line

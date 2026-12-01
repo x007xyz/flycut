@@ -1,4 +1,4 @@
-import { maskShapes, transitionKinds, type Adjust, type Crop, type Mask, type MaskShape, type Transition, type TransitionKind } from '@/render/scene';
+import { maskShapes, textAligns, transitionKinds, type TextAlign, type Adjust, type Crop, type Mask, type MaskShape, type Transition, type TransitionKind } from '@/render/scene';
 import type { Keyframe } from '@/render/keyframes';
 import { AudioTrack, type AudioSource } from '@/class/AudioTrack';
 import { activeAnimations, packAnimations, unpackAnimations, validAnimations, withDefaults, type ClipAnimations } from '@/render/animation';
@@ -16,7 +16,8 @@ export const draftKey = 'flycut.editorDraft';
 
 type Timing = { start: number; end: number; frameCount: number };
 type Placement = { centerX: number; centerY: number; scale: number };
-type Size = { width: number; height: number; crop?: Crop; adjust?: Adjust; transition?: Transition; mask?: Mask; opacity?: number; keyframes?: Keyframe[] };
+type Visual = { adjust?: Adjust; transition?: Transition; mask?: Mask; opacity?: number; keyframes?: Keyframe[] };
+type Size = { width: number; height: number; crop?: Crop } & Visual;
 type Animations = { animations?: Partial<ClipAnimations> };
 type Trim = { offsetL: number; offsetR: number; silent?: boolean; volume?: number; fadeIn?: number; fadeOut?: number; speed?: number };
 type MediaSource = AudioSource | ImageSource | VideoSource;
@@ -25,7 +26,7 @@ type DraftTrack = Timing & (
     { type: 'audio'; source: Omit<AudioSource, 'url'>; trim: Trim }
   | ({ type: 'video'; source: Omit<VideoSource, 'url'>; trim: Trim; placement: Placement & Size } & Animations)
   | ({ type: 'image'; source: Omit<ImageSource, 'url'>; playOffset?: number; placement: Placement & Size } & Animations)
-  | ({ type: 'text'; source: TextSource; placement: Placement } & Animations)
+  | ({ type: 'text'; source: TextSource; placement: Placement & Visual } & Animations)
 );
 
 interface Draft {
@@ -44,17 +45,24 @@ function placementOf({ centerX, centerY, scale }: Placement): Placement {
   return { centerX, centerY, scale };
 }
 
-function geometryOf(placement: Placement & Size): Placement & Size {
-  const { crop, adjust, transition, mask, opacity = 100, keyframes } = placement;
-  const cropped = crop && (crop.left || crop.top || crop.right || crop.bottom);
+/** 滤镜、转场、蒙版、不透明度和关键帧，默认值不写入 */
+function visualOf({ adjust, transition, mask, opacity = 100, keyframes }: Visual): Visual {
   const adjusted = adjust && (adjust.brightness !== 100 || adjust.contrast !== 100 || adjust.saturation !== 100 || adjust.hue);
   return {
-    ...placementOf(placement), width: placement.width, height: placement.height,
-    ...(cropped ? { crop: { ...crop }} : {}), ...(adjusted ? { adjust: { ...adjust }} : {}),
+    ...(adjusted ? { adjust: { ...adjust }} : {}),
     ...(transition && transition.kind !== 'none' ? { transition: { ...transition }} : {}),
     ...(mask && mask.shape !== 'none' ? { mask: { ...mask }} : {}),
     ...(opacity !== 100 ? { opacity } : {}),
     ...(keyframes?.length ? { keyframes: keyframes.map(keyframe => ({ ...keyframe })) } : {})
+  };
+}
+
+function geometryOf(placement: Placement & Size): Placement & Size {
+  const { crop } = placement;
+  const cropped = crop && (crop.left || crop.top || crop.right || crop.bottom);
+  return {
+    ...placementOf(placement), width: placement.width, height: placement.height,
+    ...(cropped ? { crop: { ...crop }} : {}), ...visualOf(placement)
   };
 }
 
@@ -76,10 +84,11 @@ function captureBase(track: Track): DraftTrack {
   if (track instanceof ImageTrack) {
     return { ...timing, type: 'image', source: mediaReference(track.source), ...(track.playOffset ? { playOffset: track.playOffset } : {}), placement: geometryOf(track) };
   }
-  const { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor } = track;
+  const { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor, bold, italic, align } = track;
   return {
-    ...timing, type: 'text', source: { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor },
-    placement: placementOf(track)
+    ...timing, type: 'text',
+    source: { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor, bold: bold || undefined, italic: italic || undefined, align: align !== 'left' ? align : undefined },
+    placement: { ...placementOf(track), ...visualOf(track) }
   };
 }
 
@@ -102,7 +111,7 @@ function numbers(value: unknown, ...keys: string[]) {
   return record(value) && keys.every(key => Number.isFinite(value[key]));
 }
 
-type Style = Pick<TextSource, 'fontSize' | 'fontFamily' | 'fill' | 'stroke' | 'textBackgroundColor'>;
+type Style = Pick<TextSource, 'fontSize' | 'fontFamily' | 'fill' | 'stroke' | 'textBackgroundColor' | 'bold' | 'italic' | 'align'>;
 interface PackedAsset { id: string; n: string; f: string; d?: number; w?: number; h?: number }
 interface PackedClip {
   // 素材序号（媒体片段）或文字内容与样式序号（文字片段）
@@ -175,10 +184,10 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
     const clip: PackedClip = { s: item.start, e: item.end };
     if (item.frameCount !== defaultFrameCount(item)) clip.fc = item.frameCount;
     if (item.type === 'text') {
-      const { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor } = item.source;
+      const { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor, bold, italic, align } = item.source;
       clip.t = content;
       if (name !== content) clip.n = name;
-      clip.st = indexOf(styles, compact({ fontSize, fontFamily, fill, stroke, textBackgroundColor }), 's');
+      clip.st = indexOf(styles, compact({ fontSize, fontFamily, fill, stroke, textBackgroundColor, bold, italic, align }), 's');
     } else {
       const { id, name, format } = item.source;
       const source = item.source as Partial<VideoSource>;
@@ -234,6 +243,28 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
   };
 }
 
+function unpackVisual(clip: Record<string, unknown>, placement: Record<string, unknown>) {
+  if (Array.isArray(clip.ad)) {
+    const [brightness, contrast, saturation, hue] = clip.ad;
+    placement.adjust = { brightness, contrast, saturation, hue };
+  }
+  if (Array.isArray(clip.tr)) {
+    const [kind, duration] = clip.tr;
+    placement.transition = { kind, duration };
+  }
+  if (Array.isArray(clip.mk)) {
+    const [shape, size, invert] = clip.mk;
+    placement.mask = { shape, size, invert: invert === 1 };
+  }
+  if (clip.op !== undefined) placement.opacity = clip.op;
+  if (Array.isArray(clip.kf)) {
+    placement.keyframes = clip.kf.map(keyframe => (Array.isArray(keyframe)
+      ? { frame: keyframe[0], centerX: keyframe[1], centerY: keyframe[2], scale: keyframe[3], opacity: keyframe[4] }
+      : keyframe));
+  }
+  return placement;
+}
+
 function unpack(packed: Record<string, unknown>): Draft {
   const { assets, styles, lines } = packed;
   if (!numbers(packed, 'scale', 'at') || !Array.isArray(assets) || !Array.isArray(styles) || !Array.isArray(lines)) {
@@ -247,7 +278,7 @@ function unpack(packed: Record<string, unknown>): Draft {
       const style = (styles as unknown[])[clip.st as number];
       if (!record(style)) throw new Error('Invalid text style');
       return compact({
-        ...timing, frameCount: clip.fc ?? baseFps * 60, type, source: { ...style, name: clip.n ?? clip.t, content: clip.t }, placement,
+        ...timing, frameCount: clip.fc ?? baseFps * 60, type, source: { ...style, name: clip.n ?? clip.t, content: clip.t }, placement: unpackVisual(clip, placement),
         animations: unpackAnimations(clip.an)
       });
     }
@@ -263,24 +294,7 @@ function unpack(packed: Record<string, unknown>): Draft {
         const [left, top, right, bottom] = clip.cp;
         (item.placement as Record<string, unknown>).crop = { left, top, right, bottom };
       }
-      if (Array.isArray(clip.ad)) {
-        const [brightness, contrast, saturation, hue] = clip.ad;
-        (item.placement as Record<string, unknown>).adjust = { brightness, contrast, saturation, hue };
-      }
-      if (Array.isArray(clip.tr)) {
-        const [kind, duration] = clip.tr;
-        (item.placement as Record<string, unknown>).transition = { kind, duration };
-      }
-      if (Array.isArray(clip.mk)) {
-        const [shape, size, invert] = clip.mk;
-        (item.placement as Record<string, unknown>).mask = { shape, size, invert: invert === 1 };
-      }
-      if (clip.op !== undefined) (item.placement as Record<string, unknown>).opacity = clip.op;
-      if (Array.isArray(clip.kf)) {
-        (item.placement as Record<string, unknown>).keyframes = clip.kf.map(keyframe => (Array.isArray(keyframe)
-          ? { frame: keyframe[0], centerX: keyframe[1], centerY: keyframe[2], scale: keyframe[3], opacity: keyframe[4] }
-          : keyframe));
-      }
+      unpackVisual(clip, item.placement as Record<string, unknown>);
       if (clip.an !== undefined) item.animations = unpackAnimations(clip.an);
     }
     item.frameCount = clip.fc ?? defaultFrameCount(item as unknown as DraftTrack);
@@ -315,25 +329,7 @@ function optionalString(value: unknown) {
   return value === undefined || typeof value === 'string';
 }
 
-function validTrack(track: unknown, type: string) {
-  if (!record(track) || track.type !== type || !numbers(track, 'start', 'end', 'frameCount')) return false;
-  const { source, placement, trim, animations } = track;
-  if (!record(source) || !strings(source, 'name')) return false;
-  if (animations !== undefined && (type === 'audio' || !validAnimations(animations))) return false;
-  if (type === 'text') {
-    return numbers(placement, 'centerX', 'centerY', 'scale') && numbers(source, 'fontSize')
-      && strings(source, 'content', 'fill', 'fontFamily')
-      && optionalString(source.stroke) && optionalString(source.textBackgroundColor);
-  }
-  // Media references are content hashes from the importers, not filesystem paths.
-  if (typeof source.id !== 'string' || !/^[a-f0-9]{64}$/.test(source.id) || !strings(source, 'format')) return false;
-  if (type === 'image' && track.playOffset !== undefined && !(Number.isFinite(track.playOffset) && (track.playOffset as number) >= 0)) return false;
-  if (type !== 'image' && (!numbers(source, 'duration') || !record(trim) || !numbers(trim, 'offsetL', 'offsetR')
-    || (trim.silent !== undefined && typeof trim.silent !== 'boolean')
-    || ['volume', 'fadeIn', 'fadeOut'].some(key => trim[key] !== undefined && !(Number.isFinite(trim[key]) && (trim[key] as number) >= 0))
-    || (trim.speed !== undefined && !(Number.isFinite(trim.speed) && (trim.speed as number) > 0)))) return false;
-  const crop = record(placement) ? placement.crop : undefined;
-  if (crop !== undefined && !(record(crop) && ['left', 'top', 'right', 'bottom'].every(key => Number.isFinite(crop[key]) && (crop[key] as number) >= 0 && (crop[key] as number) < 100))) return false;
+function validVisual(placement: unknown) {
   const adjust = record(placement) ? placement.adjust : undefined;
   if (adjust !== undefined && !(numbers(adjust, 'hue') && ['brightness', 'contrast', 'saturation'].every(key => (adjust as Record<string, number>)[key] >= 0))) return false;
   const transition = record(placement) ? placement.transition : undefined;
@@ -346,6 +342,32 @@ function validTrack(track: unknown, type: string) {
   if (opacity !== undefined && !(Number.isFinite(opacity) && (opacity as number) >= 0 && (opacity as number) <= 100)) return false;
   const keyframes = record(placement) ? placement.keyframes : undefined;
   if (keyframes !== undefined && !(Array.isArray(keyframes) && keyframes.every(keyframe => numbers(keyframe, 'frame', 'centerX', 'centerY', 'scale', 'opacity')))) return false;
+  return true;
+}
+
+function validTrack(track: unknown, type: string) {
+  if (!record(track) || track.type !== type || !numbers(track, 'start', 'end', 'frameCount')) return false;
+  const { source, placement, trim, animations } = track;
+  if (!record(source) || !strings(source, 'name')) return false;
+  if (animations !== undefined && (type === 'audio' || !validAnimations(animations))) return false;
+  if (type === 'text') {
+    return numbers(placement, 'centerX', 'centerY', 'scale') && numbers(source, 'fontSize')
+      && strings(source, 'content', 'fill', 'fontFamily')
+      && optionalString(source.stroke) && optionalString(source.textBackgroundColor)
+      && ['bold', 'italic'].every(key => source[key] === undefined || typeof source[key] === 'boolean')
+      && (source.align === undefined || textAligns.includes(source.align as TextAlign))
+      && validVisual(placement);
+  }
+  // Media references are content hashes from the importers, not filesystem paths.
+  if (typeof source.id !== 'string' || !/^[a-f0-9]{64}$/.test(source.id) || !strings(source, 'format')) return false;
+  if (type === 'image' && track.playOffset !== undefined && !(Number.isFinite(track.playOffset) && (track.playOffset as number) >= 0)) return false;
+  if (type !== 'image' && (!numbers(source, 'duration') || !record(trim) || !numbers(trim, 'offsetL', 'offsetR')
+    || (trim.silent !== undefined && typeof trim.silent !== 'boolean')
+    || ['volume', 'fadeIn', 'fadeOut'].some(key => trim[key] !== undefined && !(Number.isFinite(trim[key]) && (trim[key] as number) >= 0))
+    || (trim.speed !== undefined && !(Number.isFinite(trim.speed) && (trim.speed as number) > 0)))) return false;
+  const crop = record(placement) ? placement.crop : undefined;
+  if (crop !== undefined && !(record(crop) && ['left', 'top', 'right', 'bottom'].every(key => Number.isFinite(crop[key]) && (crop[key] as number) >= 0 && (crop[key] as number) < 100))) return false;
+  if (!validVisual(placement)) return false;
   return type === 'audio' || (numbers(source, 'width', 'height') && numbers(placement, 'centerX', 'centerY', 'scale', 'width', 'height'));
 }
 
@@ -394,7 +416,7 @@ export async function restoreDraft(json: string) {
     const { start, end, frameCount, type } = item;
     const timing = { start, end, frameCount };
     if (type === 'text') {
-      return Object.assign(new TextTrack(item.source, start), timing, placementOf(item.placement), { animations: withDefaults(item.animations) });
+      return Object.assign(new TextTrack(item.source, start), timing, placementOf(item.placement), visualOf(item.placement), { animations: withDefaults(item.animations) });
     }
 
     const { id, format } = item.source;

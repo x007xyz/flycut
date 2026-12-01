@@ -1,5 +1,7 @@
 import { mappingFormItem } from '@/utils/formItemUtils';
 import { animationItems } from '@/data/animationItems';
+import { poseItems } from '@/data/keyframeItems';
+import { alignOptions, maskOptions, transitionOptions } from '@/render/scene';
 // 元素属性配置
 export const Options = {
     attributes: [
@@ -13,19 +15,7 @@ export const Options = {
                                 mappingFormItem('CollapsePane', {
                                     name: '位置',
                                     children: [
-                                        mappingFormItem('Flex', { attr: { col: 2 }, name: '位置', children: [
-                                                mappingFormItem('Number', { attr: {
-                                                        controlsPosition: 'right'
-                                                    }, name: 'x', mappingKey: 'centerX', defaultValue: 0 }),
-                                                mappingFormItem('Number', { attr: {
-                                                        controlsPosition: 'right'
-                                                    }, name: 'y', mappingKey: 'centerY', defaultValue: 0 })
-                                            ] }),
-                                        mappingFormItem('Slider', { attr: {
-                                                min: 1,
-                                                max: 200,
-                                                step: 1
-                                            }, name: '缩放', mappingKey: 'scale', defaultValue: 100, label: '%' })
+                                        ...poseItems()
                                     ]
                                 })
                             ]
@@ -47,8 +37,33 @@ export const Options = {
                                             }, name: '内容', mappingKey: 'content', defaultValue: '默认文本' }),
                                         mappingFormItem('Color', { name: '颜色', mappingKey: 'fill', defaultValue: '#ffffff' }),
                                         mappingFormItem('Color', { name: '描边', mappingKey: 'stroke' }),
-                                        mappingFormItem('Color', { name: '背景', mappingKey: 'textBackgroundColor' })
+                                        mappingFormItem('Color', { name: '背景', mappingKey: 'textBackgroundColor' }),
+                                        mappingFormItem('Boolean', { name: '粗体', mappingKey: 'bold', defaultValue: false }),
+                                        mappingFormItem('Boolean', { name: '斜体', mappingKey: 'italic', defaultValue: false }),
+                                        mappingFormItem('Select', { name: '对齐', mappingKey: 'align', defaultValue: 'left', options: alignOptions })
                                     ]
+                                }),
+                                mappingFormItem('CollapsePane', {
+                                    name: '蒙版',
+                                    children: [
+                                        mappingFormItem('Select', { name: '形状', mappingKey: 'mask.shape', defaultValue: 'none', options: maskOptions }),
+                                        mappingFormItem('Slider', { attr: { min: 10, max: 100, step: 1 }, name: '大小', mappingKey: 'mask.size', defaultValue: 60, label: '%' }),
+                                        mappingFormItem('Boolean', { name: '反转', mappingKey: 'mask.invert', defaultValue: false })
+                                    ]
+                                }),
+                                mappingFormItem('CollapsePane', {
+                                    name: '转场',
+                                    children: [
+                                        mappingFormItem('Select', { name: '效果', mappingKey: 'transition.kind', defaultValue: 'none', options: transitionOptions }),
+                                        mappingFormItem('Slider', { attr: { min: 0.1, max: 3, step: 0.1 }, name: '时长', mappingKey: 'transition.duration', defaultValue: 0.5, label: 's' })
+                                    ]
+                                }),
+                                mappingFormItem('CollapsePane', {
+                                    name: '滤镜',
+                                    children: ([['亮度', 'brightness', 0, 200, 100, '%'], ['对比度', 'contrast', 0, 200, 100, '%'], ['饱和度', 'saturation', 0, 200, 100, '%'], ['色相', 'hue', -180, 180, 0, '°']] as const)
+                                        .map(([name, key, min, max, defaultValue, label]) => mappingFormItem('Slider', {
+                                            attr: { min, max, step: 1 }, name, mappingKey: `adjust.${key}`, defaultValue, label
+                                        }))
                                 })
                             ]
                         })
