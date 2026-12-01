@@ -206,7 +206,7 @@
     });
     download(blob, `${safeName(name)}.zip`);
     if (skipped.length) {
-      alertDialog(t('剪映没有以下动画的对应效果，草稿中已省略，请在剪映中手动添加：{list}。其余动画已换成剪映内置的相近动画，缓动曲线不会保留。', { list: skipped.join('、') }), t('部分动画未导出'));
+      alertDialog(t('剪映没有以下动画或效果的对应项，草稿中已省略，请在剪映中手动添加：{list}。其余动画已换成剪映内置的相近动画，缓动曲线不会保留。', { list: skipped.join('、') }), t('部分效果未导出'));
     } else if (animated) {
       message.info(t('动画已换成剪映内置的相近动画，缓动曲线不会保留'));
     }
