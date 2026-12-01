@@ -1,4 +1,5 @@
 import { mappingFormItem } from '@/utils/formItemUtils';
+import { poseItems } from '@/data/keyframeItems';
 import { maskOptions, transitionOptions } from '@/render/scene';
 import { useTrackState } from '@/stores/trackState';
 import { animationItems } from '@/data/animationItems';
@@ -15,27 +16,7 @@ export const Options = {
                                 mappingFormItem('CollapsePane', {
                                     name: '位置',
                                     children: [
-                                        mappingFormItem('Flex', {
-                                            attr: { col: 2 }, name: '位置', children: [
-                                                mappingFormItem('Number', {
-                                                    attr: {
-                                                        controlsPosition: 'right'
-                                                    }, name: 'x', mappingKey: 'centerX', defaultValue: 0
-                                                }),
-                                                mappingFormItem('Number', {
-                                                    attr: {
-                                                        controlsPosition: 'right'
-                                                    }, name: 'y', mappingKey: 'centerY', defaultValue: 0
-                                                })
-                                            ]
-                                        }),
-                                        mappingFormItem('Slider', {
-                                            attr: {
-                                                min: 1,
-                                                max: 200,
-                                                step: 1
-                                            }, name: '缩放', mappingKey: 'scale', defaultValue: 100, label: '%'
-                                        })
+                                        ...poseItems()
                                     ]
                                 }),
                                 mappingFormItem('CollapsePane', {

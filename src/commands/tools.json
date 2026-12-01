@@ -111,7 +111,7 @@
   },
   {
     "name": "update_clip",
-    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted, volume (percent, 100 = original), fadeIn and fadeOut (seconds) and speed (playback rate, 1 = original; changes the clip length) apply to video and audio; crop (percent cut from each side, the rest stays in place) and adjust (filter: brightness, contrast and saturation in percent, 100 = original; hue rotation in degrees) and transition (effect from the previous clip on the same line into this clip, starting at this clip's start; kind none, fade, wipe, slide or zoom; duration in seconds) and mask (shape none, linear, mirror, ellipse, rect, heart or star centered on the clip; size in percent of the clip; invert keeps the outside) apply to video and image; content, fontSize, fill and stroke apply to text.",
+    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted, volume (percent, 100 = original), fadeIn and fadeOut (seconds) and speed (playback rate, 1 = original; changes the clip length) apply to video and audio; crop (percent cut from each side, the rest stays in place) and adjust (filter: brightness, contrast and saturation in percent, 100 = original; hue rotation in degrees) and transition (effect from the previous clip on the same line into this clip, starting at this clip's start; kind none, fade, wipe, slide or zoom; duration in seconds) and mask (shape none, linear, mirror, ellipse, rect, heart or star centered on the clip; size in percent of the clip; invert keeps the outside) and opacity (percent) and keyframes (replaces all keyframes; each has time in seconds from the clip start (may fall outside the clip after trimming) plus any of x, y, scale and opacity, missing values keep the clip's current ones; values change linearly between keyframes; an empty list removes them) apply to video and image; content, fontSize, fill and stroke apply to text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -135,6 +135,22 @@
         "scale": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 100 },
+        "keyframes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "time": { "type": "number" },
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "scale": { "type": "number", "exclusiveMinimum": 0 },
+              "opacity": { "type": "number", "minimum": 0, "maximum": 100 }
+            },
+            "required": ["time"],
+            "additionalProperties": false
+          }
         },
         "crop": {
           "type": "object",

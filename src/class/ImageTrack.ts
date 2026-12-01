@@ -1,6 +1,7 @@
 import { uniqueId } from 'lodash-es';
 import { noAdjust, noMask, noTransition, type Mask, type Transition, noCrop, type Adjust, type Crop } from '@/render/scene';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
+import type { Keyframe } from '@/render/keyframes';
 import type { BaseTractItem, TrackType } from './Base';
 
 export interface ImageSource {
@@ -35,6 +36,9 @@ export class ImageTrack implements BaseTractItem {
   adjust: Adjust = noAdjust();
   transition: Transition = noTransition();
   mask: Mask = noMask();
+  // 不透明度百分比；有关键帧时位置、缩放和不透明度按关键帧变化
+  opacity = 100;
+  keyframes: Keyframe[] = [];
   height: number;
   width: number;
   get drawHeight() {

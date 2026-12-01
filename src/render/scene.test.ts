@@ -118,4 +118,15 @@ describe('transitions', () => {
     const tracks = pair('none');
     expect(row(tracks, 45).layers).toHaveLength(1);
   });
+
+  it('moves, scales and fades the clip along its keyframes', () => {
+    const track = video();
+    track.end = 60;
+    track.keyframes = [
+      { frame: 0, centerX: 0, centerY: 0, scale: 100, opacity: 100 },
+      { frame: 30, centerX: 30, centerY: 0, scale: 50, opacity: 50 }
+    ];
+    const [layer] = buildScene([track], 15, size).layers;
+    expect(layer).toMatchObject({ rect: { x: 15 + 180 * 0.125, y: 320 * 0.125, width: 180 * 0.75, height: 320 * 0.75 }, motion: { opacity: 0.75 }});
+  });
 });

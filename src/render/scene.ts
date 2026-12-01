@@ -4,6 +4,7 @@ import { TextTrack } from '@/class/TextTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
 import { motionAt, type Motion } from './animation';
+import { poseAt } from './keyframes';
 
 export type Track = AudioTrack | ImageTrack | TextTrack | VideoTrack;
 export type Size = { width: number, height: number };
@@ -75,8 +76,11 @@ export interface Scene {
   layers: Layer[]
 }
 
-function rectOf(track: ImageTrack | VideoTrack, { width, height }: Size): Rect {
-  return { x: track.getDrawX(width), y: track.getDrawY(height), width: track.drawWidth, height: track.drawHeight };
+function rectOf(track: ImageTrack | VideoTrack, { width, height }: Size, frame: number): Rect {
+  const { centerX, centerY, scale } = poseAt(track, frame);
+  const w = track.width * scale / 100;
+  const h = track.height * scale / 100;
+  return { x: width / 2 - w / 2 + centerX, y: height / 2 - h / 2 + centerY, width: w, height: h };
 }
 
 function cropOf({ crop, adjust, mask }: ImageTrack | VideoTrack) {
@@ -99,9 +103,12 @@ export function croppedRect({ x, y, width, height }: Rect, { left, top, right, b
 }
 
 function withMotion(layer: Layer, track: Exclude<Track, AudioTrack>, frame: number, size: Size): Layer {
-  const motion = motionAt(track.animations, (frame - track.start) / baseFps, (track.end - track.start) / baseFps);
+  const opacity = track instanceof TextTrack ? 1 : poseAt(track, frame).opacity / 100;
+  const motion = motionAt(track.animations, (frame - track.start) / baseFps, (track.end - track.start) / baseFps)
+    ?? (opacity < 1 ? { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blur: 0, reveal: 1 } : null);
   if (!motion) return layer;
   const { reveal, ...rest } = motion;
+  rest.opacity *= opacity;
   if (layer.kind === 'text' && reveal < 1) {
     const chars = Array.from(layer.style.content);
     layer.style.content = chars.slice(0, Math.round(chars.length * reveal)).join('');
@@ -112,11 +119,11 @@ function withMotion(layer: Layer, track: Exclude<Track, AudioTrack>, frame: numb
 
 function layerOf(track: Exclude<Track, AudioTrack>, frame: number, size: Size): Layer {
   if (track instanceof VideoTrack) {
-    return { kind: 'video', clipId: track.id, sourceId: track.source.id, time: track.sourceTime(frame), rect: rectOf(track, size), ...cropOf(track) };
+    return { kind: 'video', clipId: track.id, sourceId: track.source.id, time: track.sourceTime(frame), rect: rectOf(track, size, frame), ...cropOf(track) };
   }
   if (track instanceof ImageTrack) {
     const time = Math.max(frame - track.start, 0) / baseFps;
-    return { kind: 'image', clipId: track.id, sourceId: track.source.id, format: track.source.format, time, rect: rectOf(track, size), ...cropOf(track) };
+    return { kind: 'image', clipId: track.id, sourceId: track.source.id, format: track.source.format, time, rect: rectOf(track, size, frame), ...cropOf(track) };
   }
   return {
     kind: 'text',
@@ -148,16 +155,16 @@ function transitionLayer(track: Exclude<Track, AudioTrack>, previous: Track, fra
   const progress = (frame - track.start) / length;
   if (!(length > 0 && progress >= 0 && progress < 1)) return undefined;
   const layer = layerOf(previous, frame, size) as Exclude<Layer, { kind: 'text' }>;
-  const motion = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blur: 0 };
+  const motion = { x: 0, y: 0, scale: 1, rotate: 0, opacity: poseAt(previous, frame).opacity / 100, blur: 0 };
   const { kind } = track.transition;
-  if (kind === 'fade' || kind === 'zoom') motion.opacity = 1 - progress;
+  if (kind === 'fade' || kind === 'zoom') motion.opacity *= 1 - progress;
   if (kind === 'zoom') motion.scale = 1 + progress / 2;
   if (kind === 'slide') motion.x = -progress * size.width;
   if (kind === 'wipe') {
     const { left = 0, top = 0, right = 0, bottom = 0 } = layer.crop ?? {};
     layer.crop = { left, top, bottom, right: right + Math.max(0, 100 - left - right) * progress };
   }
-  return { ...layer, ...(kind === 'wipe' ? {} : { motion }), ghost: true };
+  return { ...layer, ...(kind === 'wipe' && motion.opacity === 1 ? {} : { motion }), ghost: true };
 }
 
 /**

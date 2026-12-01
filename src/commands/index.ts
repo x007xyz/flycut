@@ -1,6 +1,7 @@
 import { previousClips, type Adjust, type Crop, type Mask, type Transition, type Track as SceneTrack } from '@/render/scene';
 import { toRaw } from 'vue';
 import { activeAnimations, isPreset, type AnimationKind } from '@/render/animation';
+import { keyframeFrame, timelineFrame, type Keyed } from '@/render/keyframes';
 import { renderProgress, showLoading } from '@/lib/feedback';
 import tools from './tools.json';
 import { baseFps } from '@/data/trackConfig';
@@ -109,7 +110,15 @@ function describeClip(track: Track, line: number) {
   }
   if (track.type !== 'audio') {
     Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale });
-    if (track.type !== 'text') Object.assign(clip, { crop: { ...track.crop }, adjust: { ...track.adjust }, transition: { ...track.transition }, mask: { ...track.mask }});
+    if (track.type !== 'text') {
+      Object.assign(clip, { crop: { ...track.crop }, adjust: { ...track.adjust }, transition: { ...track.transition }, mask: { ...track.mask }, opacity: track.opacity });
+      if (track.keyframes.length) {
+        clip.keyframes = track.keyframes.map(({ frame, centerX, centerY, scale, opacity }) => ({
+          // 不按整帧取整：变速、裁剪后关键帧可能落在两帧之间或片段开头之前，原样传回不会丢失
+          time: Math.round((timelineFrame(track, frame) - track.start) / baseFps * 1e6) / 1e6, x: centerX, y: centerY, scale, opacity
+        }));
+      }
+    }
     const animations = activeAnimations(track.animations);
     if (animations) clip.animations = animations;
   }
@@ -206,7 +215,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().addTrack(track);
     return describeById(track.id);
   },
-  update_clip({ clipId, start, duration, x, y, scale, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke }) {
+  update_clip({ clipId, start, duration, x, y, scale, opacity, keyframes, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke }) {
     const { track, line } = findClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
@@ -215,7 +224,9 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if ((muted ?? volume ?? fadeIn ?? fadeOut ?? speed) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn, fadeOut and speed apply to video and audio clips');
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
     if ((x ?? y ?? scale) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
-    if ((crop ?? adjust ?? transition ?? mask) !== undefined && track.type !== 'video' && track.type !== 'image') throw new Error('crop, adjust, transition and mask apply to video and image clips');
+    if ((crop ?? adjust ?? transition ?? mask ?? opacity ?? keyframes) !== undefined && track.type !== 'video' && track.type !== 'image') {
+      throw new Error('crop, adjust, transition, mask, opacity and keyframes apply to video and image clips');
+    }
     const previous = { start: track.start, end: track.end, frameCount: track.frameCount, ...('speed' in track ? { speed: track.speed } : {}) };
     if (typeof start === 'number') {
       const length = track.end - track.start;
@@ -252,6 +263,21 @@ const handlers: Record<string, (args: Args) => unknown> = {
     }
     if ((track.type === 'video' || track.type === 'image') && mask && typeof mask === 'object') {
       track.mask = { ...track.mask, ...mask as Partial<Mask> };
+    }
+    if ((track.type === 'video' || track.type === 'image') && typeof opacity === 'number') track.opacity = opacity;
+    if ((track.type === 'video' || track.type === 'image') && Array.isArray(keyframes)) {
+      const base = { centerX: track.centerX, centerY: track.centerY, scale: track.scale, opacity: track.opacity };
+      track.keyframes = (keyframes as { time: number, x?: number, y?: number, scale?: number, opacity?: number }[])
+        .map(keyframe => ({
+          // 和工程保存一样精确到 0.01 帧，重复的只留一个，重新打开后不会变
+          frame: Math.round(keyframeFrame(track as Keyed, track.start + keyframe.time * baseFps) * 100) / 100,
+          centerX: keyframe.x ?? base.centerX,
+          centerY: keyframe.y ?? base.centerY,
+          scale: keyframe.scale ?? base.scale,
+          opacity: keyframe.opacity ?? base.opacity
+        }))
+        .sort((a, b) => a.frame - b.frame)
+        .filter((keyframe, index, list) => !index || keyframe.frame !== list[index - 1].frame);
     }
     if (track.type === 'video' || track.type === 'audio') {
       if (typeof muted === 'boolean') track.silent = muted;

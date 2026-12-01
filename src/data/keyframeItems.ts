@@ -1,0 +1,30 @@
+import { mappingFormItem } from '@/utils/formItemUtils';
+import { poseAt, setPose, type Keyed, type Pose } from '@/render/keyframes';
+import { usePlayerState } from '@/stores/playerState';
+import { useTrackState } from '@/stores/trackState';
+
+// 位置、缩放和不透明度显示播放头处的值，修改时写到播放头处的关键帧（片段有关键帧时）
+function poseField(key: keyof Pose) {
+  return {
+    mappingKey: key,
+    value: (track: Keyed) => poseAt(track, usePlayerState().playStartFrame)[key],
+    update: (value: number) => {
+      const track = useTrackState().selectResource as Keyed | undefined;
+      if (track) setPose(track, usePlayerState().playStartFrame, { [key]: value });
+    }
+  };
+}
+
+export function poseItems() {
+  return [
+    mappingFormItem('Flex', {
+      attr: { col: 2 }, name: '位置', children: [
+        mappingFormItem('Number', { attr: { controlsPosition: 'right' }, name: 'x', defaultValue: 0, ...poseField('centerX') }),
+        mappingFormItem('Number', { attr: { controlsPosition: 'right' }, name: 'y', defaultValue: 0, ...poseField('centerY') })
+      ]
+    }),
+    mappingFormItem('Slider', { attr: { min: 1, max: 200, step: 1 }, name: '缩放', defaultValue: 100, label: '%', ...poseField('scale') }),
+    mappingFormItem('Slider', { attr: { min: 0, max: 100, step: 1 }, name: '不透明度', defaultValue: 100, label: '%', ...poseField('opacity') }),
+    mappingFormItem('Keyframe', { name: '关键帧' })
+  ];
+}
