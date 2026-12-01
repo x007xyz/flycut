@@ -1,3 +1,4 @@
+/* eslint-disable camelcase -- 剪映草稿的字段名 */
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
@@ -24,7 +25,13 @@ test('exports a JianYing draft with media, placement and text', async({ page }) 
   await expect(page.locator('.media-loading')).toHaveCount(0);
   const [asset] = await call('list_assets');
   const video = await call('add_clip', { assetId: asset.id, start: 0 });
-  await call('update_clip', { clipId: video.id, x: 45, muted: true });
+  await call('update_clip', { clipId: video.id, x: 45, muted: true, opacity: 80, adjust: { brightness: 150, hue: 10 }, mask: { shape: 'mirror', size: 40 }});
+  // 第二个片段紧接在后面：带转场、裁剪、淡入和关键帧
+  const second = await call('add_clip', { assetId: asset.id, start: video.end });
+  await call('update_clip', {
+    clipId: second.id, fadeIn: 0.2, crop: { left: 20 }, transition: { kind: 'fade', duration: 0.3 },
+    keyframes: [{ time: 0, x: 0, opacity: 100 }, { time: 0.5, x: 90, opacity: 0 }]
+  });
   const caption = await call('add_text', { content: '你好剪映', start: 0.5, duration: 1, y: 100, fill: 'black', stroke: 'rgb(255, 0, 0)' });
   // 剪映没有视频的模糊进入和循环动画；入场出场超出片段时长时，未导出的入场也参与按比例缩短
   await call('set_animation', { clipId: video.id, kind: 'in', preset: 'blur', duration: 0.4 });
@@ -45,9 +52,10 @@ test('exports a JianYing draft with media, placement and text', async({ page }) 
     .click();
   const file = await download;
   // 剪映视频没有循环动画，提示用户这个动画被省略了
-  const warning = page.locator('[data-slot="dialog-content"]', { hasText: '部分动画未导出' });
+  const warning = page.locator('[data-slot="dialog-content"]', { hasText: '部分效果未导出' });
   await expect(warning).toContainText('画面「模糊进入」');
   await expect(warning).toContainText('画面循环「呼吸」');
+  await expect(warning).toContainText('画面「色相」');
   await expect(warning).toContainText('文字循环「摇摆」（入场和出场占满了片段）');
   const zip = unzipSync(new Uint8Array(Buffer.concat(await (await file.createReadStream()).toArray())));
   const folder = file.suggestedFilename().replace(/\.zip$/, '');
@@ -70,6 +78,27 @@ test('exports a JianYing draft with media, placement and text', async({ page }) 
   expect(segment.volume).toBe(0);
   expect(segment.clip.transform.x).toBeCloseTo(45 / 90, 3);
   expect(content.materials.speeds.map((speed: any) => speed.id)).toContain(segment.extra_material_refs[0]);
+
+  expect(segment.clip.alpha).toBe(0.8);
+  const refsOf = (item: any, list: any[]) => list.filter((entry: any) => item.extra_material_refs.includes(entry.id));
+  expect(segment.common_keyframes.map((list: any) => [list.property_type, list.keyframe_list[0].values[0]])).toEqual([['KFTypeBrightness', 0.5]]);
+  const [mask] = refsOf(segment, content.materials.masks);
+  expect(mask).toMatchObject({ name: '镜面', config: { height: 0.4, invert: false }});
+  expect(refsOf(segment, content.materials.common_mask)).toHaveLength(1);
+  expect(refsOf(segment, content.materials.transitions)).toMatchObject([{ name: '叠化', duration: 300000 }]);
+
+  const next = videoTrack.segments[1];
+  expect(refsOf(next, content.materials.audio_fades)).toMatchObject([{ fade_in_duration: 200000, fade_out_duration: 0 }]);
+  const cropped = content.materials.videos.find((item: any) => item.id === next.material_id);
+  expect(cropped.id).not.toBe(material.id);
+  expect(cropped.crop).toMatchObject({ upper_left_x: 0.2, upper_right_x: 1, lower_left_x: 0.2 });
+  const keyframesOf = (type: string) => next.common_keyframes.find((list: any) => list.property_type === type).keyframe_list
+    .map(({ time_offset, values }: any) => [time_offset, values[0]]);
+  expect(keyframesOf('KFTypeAlpha')).toEqual([[0, 1], [500000, 0]]);
+  // 左边裁掉 20% 后留下部分的中心右移 10% 片段宽度
+  const [[, startX], [, endX]] = keyframesOf('KFTypePositionX');
+  expect(endX - startX).toBeCloseTo(90 / 90, 3);
+  expect(startX).toBeGreaterThan(0);
 
   const textTrack = content.tracks.find((track: any) => track.type === 'text');
   const [textSegment] = textTrack.segments;

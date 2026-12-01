@@ -37,9 +37,9 @@ const en: Record<string, string> = {
   '填写剪映的草稿位置（剪映“全局设置 → 草稿位置”），解压到这个目录后素材会自动链接。留空则导入剪映后需要手动重新链接素材。':
     'Enter the JianYing draft folder (JianYing "Settings → Draft location"). Media is linked automatically when the zip is extracted there. Leave it empty to relink media manually after importing into JianYing.',
   'C:/Users/用户名/AppData/Local/JianyingPro/User Data/Projects/com.lveditor.draft': 'C:/Users/<user>/AppData/Local/JianyingPro/User Data/Projects/com.lveditor.draft',
-  '剪映没有以下动画的对应效果，草稿中已省略，请在剪映中手动添加：{list}。其余动画已换成剪映内置的相近动画，缓动曲线不会保留。':
-    'JianYing has no equivalent for these animations, so they were left out of the draft. Add them manually in JianYing: {list}. Other animations were replaced with similar built-in JianYing animations; easing curves are not kept.',
-  部分动画未导出: 'Some animations were not exported',
+  '剪映没有以下动画或效果的对应项，草稿中已省略，请在剪映中手动添加：{list}。其余动画已换成剪映内置的相近动画，缓动曲线不会保留。':
+    'JianYing has no equivalent for these animations or effects, so they were left out of the draft. Add them manually in JianYing: {list}. Other animations were replaced with similar built-in JianYing animations; easing curves are not kept.',
+  部分效果未导出: 'Some effects were not exported',
   '动画已换成剪映内置的相近动画，缓动曲线不会保留': 'Animations were replaced with similar built-in JianYing animations; easing curves are not kept',
   重命名工程: 'Rename project',
   删除工程: 'Delete project',

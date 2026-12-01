@@ -6,9 +6,11 @@ import { TextTrack } from '@/class/TextTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
 import { active, animationPresets, type AnimationKind } from '@/render/animation';
-import type { Size, Track } from '@/render/scene';
+import { previousClips, type Crop, type Size, type Track } from '@/render/scene';
+import { timelineFrame, type Pose } from '@/render/keyframes';
 import { assetStore } from '@/storage/assets';
 import { jianyingAnimations } from './animations';
+import { jianyingTransitions, keyframeList, maskConfig } from './effects';
 import contentTemplate from './draftContent.json';
 import metaTemplate from './draftMeta.json';
 import { t } from '@/lib/i18n';
@@ -76,7 +78,7 @@ function baseSegment(materialId: string, track: Track, speedId: string, renderIn
     id: uuid(),
     material_id: materialId,
     target_timerange: { start: us(track.start), duration: us(track.end) - us(track.start) },
-    common_keyframes: [],
+    common_keyframes: [] as Json[],
     keyframe_refs: [],
     speed: speedOf(track),
     volume: 1,
@@ -105,12 +107,35 @@ function clip(track: VideoTrack | ImageTrack | TextTrack, scale: number, player:
   };
 }
 
+/**
+ * 画面片段在某个姿态下的剪映位置和缩放。剪映缩放 1 表示（裁剪后的）素材完整放进画布，并把裁剪后的画面放在 transform 处；
+ * flycut 裁剪后留下的画面不移动，所以把位置挪到留下部分的中心
+ */
+function placement(track: VideoTrack | ImageTrack, { centerX, centerY, scale }: Pose, player: Size) {
+  const { left, top, right, bottom } = track.crop as Crop;
+  const keepX = 1 - (left + right) / 100;
+  const keepY = 1 - (top + bottom) / 100;
+  const width = track.width * scale / 100;
+  const height = track.height * scale / 100;
+  const sourceWidth = track.source.width * keepX;
+  const sourceHeight = track.source.height * keepY;
+  const fit = Math.min(player.width / sourceWidth, player.height / sourceHeight) * sourceWidth;
+  const x = centerX + (left - right) / 200 * width;
+  const y = centerY + (top - bottom) / 200 * height;
+  return { x: x / (player.width / 2), y: -y / (player.height / 2), scale: width * keepX / fit };
+}
+
 /** 生成剪映草稿文件夹的 zip：draft_content.json、draft_meta_info.json 和 materials/ 下的素材；skipped 是剪映没有对应效果、未导出的动画，animated 是已导出的动画数 */
 export async function buildJianyingDraft(lines: { list: Track[] }[], { name, draftRoot, player, canvas }: JianyingOptions) {
   const folder = safeName(name);
   const root = draftRoot?.trim().replace(/[\\/]+$/, '');
   const files: Zippable = {};
-  const materials = { videos: [] as Json[], audios: [] as Json[], texts: [] as Json[], speeds: [] as Json[], material_animations: [] as Json[] };
+  const materials = {
+    videos: [] as Json[], audios: [] as Json[], texts: [] as Json[], speeds: [] as Json[], material_animations: [] as Json[],
+    audio_fades: [] as Json[], masks: [] as Json[], common_mask: [] as Json[], transitions: [] as Json[]
+  };
+  const previous = previousClips(lines);
+  const segmentOf = new Map<string, Json>();
   const skipped = new Set<string>();
   let animated = 0;
 
@@ -216,6 +241,79 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     return id;
   }
 
+  /** 剪映的裁剪设置在素材上，有裁剪的片段各用一份素材 */
+  async function croppedMaterial(track: VideoTrack | ImageTrack) {
+    const id = await mediaMaterial(track);
+    const { left, top, right, bottom } = track.crop;
+    if (!(left || top || right || bottom)) return id;
+    const base = materials.videos.find(material => material.id === id);
+    if (!base) return id;
+    const copy = uuid();
+    const x0 = left / 100;
+    const x1 = 1 - right / 100;
+    const y0 = top / 100;
+    const y1 = 1 - bottom / 100;
+    materials.videos.push({
+      ...base, id: copy, material_id: copy,
+      crop: { upper_left_x: x0, upper_left_y: y0, upper_right_x: x1, upper_right_y: y0, lower_left_x: x0, lower_left_y: y1, lower_right_x: x1, lower_right_y: y1 }
+    });
+    return copy;
+  }
+
+  /** 音频淡入淡出是一份 audio_fade 素材 */
+  function fade(segment: Json, track: VideoTrack | AudioTrack) {
+    if (!track.fadeIn && !track.fadeOut) return segment;
+    const id = uuid();
+    materials.audio_fades.push({ id, fade_in_duration: Math.round(track.fadeIn * 1e6), fade_out_duration: Math.round(track.fadeOut * 1e6), fade_type: 0, type: 'audio_fade' });
+    (segment.extra_material_refs as string[]).push(id);
+    return segment;
+  }
+
+  /** 蒙版、不透明度、亮度/对比度/饱和度和关键帧；剪映的基础调节范围是 -1 到 1，0 为原样，和 CSS 滤镜不完全一样 */
+  function visualEffects(segment: Json, track: VideoTrack | ImageTrack) {
+    const refs = segment.extra_material_refs as string[];
+    const masked = maskConfig(track.mask, track.source.width, track.source.height, uuid());
+    if (masked) {
+      materials.masks.push(masked.mask);
+      materials.common_mask.push(masked.common);
+      refs.push(masked.mask.id);
+    }
+    const lists = segment.common_keyframes as Json[];
+    const { brightness, contrast, saturation, hue } = track.adjust;
+    const adjust = (value: number) => Math.max(-1, Math.min(1, (value - 100) / 100));
+    if (brightness !== 100) lists.push(keyframeList('KFTypeBrightness', [[0, adjust(brightness)]]));
+    if (contrast !== 100) lists.push(keyframeList('KFTypeContrast', [[0, adjust(contrast)]]));
+    if (saturation !== 100) lists.push(keyframeList('KFTypeSaturation', [[0, adjust(saturation)]]));
+    if (hue) skipped.add('画面「色相」');
+    if (track.keyframes.length) {
+      const points = track.keyframes.map(keyframe => ({
+        time: Math.max(0, us(timelineFrame(track, keyframe.frame) - track.start)),
+        ...placement(track, keyframe, player),
+        alpha: keyframe.opacity / 100
+      }));
+      lists.push(
+        keyframeList('KFTypePositionX', points.map(point => [point.time, point.x])),
+        keyframeList('KFTypePositionY', points.map(point => [point.time, point.y])),
+        keyframeList('KFTypeScaleX', points.map(point => [point.time, point.scale])),
+        keyframeList('KFTypeAlpha', points.map(point => [point.time, point.alpha]))
+      );
+    }
+    const before = previous.get(track.id);
+    const transition = jianyingTransitions[track.transition.kind];
+    const target = before && segmentOf.get(before.id);
+    // 剪映的转场挂在前一个片段上
+    if (transition && target) {
+      const [transitionName, resourceId, effectId, isOverlap] = transition;
+      const id = uuid();
+      materials.transitions.push({
+        category_id: '', category_name: '', duration: Math.round(track.transition.duration * 1e6), effect_id: effectId,
+        id, is_overlap: isOverlap, name: transitionName, platform: 'all', resource_id: resourceId, type: 'transition'
+      });
+      (target.extra_material_refs as string[]).push(id);
+    }
+    return segment;
+  }
+
   // flycut 越靠前的轨道层级越高，剪映则是越靠后的轨道越在上层
   for (const line of lines.filter(({ list }) => list.length).reverse()) {
     const renderIndex = tracks.length;
@@ -229,24 +327,26 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
         segments.push(animate({ ...baseSegment(textMaterial(track), track, speedId, renderIndex), source_timerange: null, clip: clip(track, 1, player), uniform_scale: { on: true, value: 1 }}, track));
       } else if (track instanceof AudioTrack) {
         type = 'audio';
-        segments.push({
+        segments.push(fade({
           // eslint-disable-next-line no-await-in-loop -- 素材按顺序写入 zip
           ...baseSegment(await mediaMaterial(track), track, speedId, renderIndex),
           ...timing(track, track.offsetL, track.source.duration),
           volume: track.silent ? 0 : track.volume / 100, clip: null, hdr_settings: null
-        });
+        }, track));
       } else if (track instanceof VideoTrack || track instanceof ImageTrack) {
-        // 剪映缩放 1 表示素材完整放进画布
-        const fit = Math.min(player.width / track.source.width, player.height / track.source.height) * track.source.width;
-        segments.push(animate({
+        const { x, y, scale } = placement(track, track, player);
+        const segment = animate({
           // eslint-disable-next-line no-await-in-loop -- 素材按顺序写入 zip
-          ...baseSegment(await mediaMaterial(track), track, speedId, renderIndex),
+          ...baseSegment(await croppedMaterial(track), track, speedId, renderIndex),
           ...(track instanceof VideoTrack ? timing(track, track.offsetL, track.source.duration) : timing(track, 0)),
           volume: track instanceof VideoTrack && !track.silent ? track.volume / 100 : 0,
-          clip: clip(track, track.drawWidth / fit, player),
+          clip: { ...clip(track, scale, player), alpha: round(track.opacity / 100), transform: { x: round(x), y: round(y) }},
           uniform_scale: { on: true, value: 1 },
           hdr_settings: { intensity: 1, mode: 1, nits: 1000 }
-        }, track));
+        }, track);
+        visualEffects(track instanceof VideoTrack ? fade(segment, track) : segment, track);
+        segmentOf.set(track.id, segment);
+        segments.push(segment);
       }
     }
     tracks.push({ attribute: 0, flag: 0, id: uuid(), is_default_name: true, name: '', segments, type });
