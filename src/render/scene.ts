@@ -10,6 +10,18 @@ export type Size = { width: number, height: number };
 export type Rect = { x: number, y: number, width: number, height: number };
 // 四边各裁掉的百分比
 export type Crop = { left: number, top: number, right: number, bottom: number };
+// 片段开头与同一行前一个片段之间的转场
+export const transitionKinds = ['none', 'fade', 'wipe', 'slide', 'zoom'] as const;
+export type TransitionKind = typeof transitionKinds[number];
+export type Transition = { kind: TransitionKind, duration: number };
+export const noTransition = (): Transition => ({ kind: 'none', duration: 0.5 });
+export const transitionOptions: { value: TransitionKind, label: string }[] = [
+  { value: 'none', label: '无' },
+  { value: 'fade', label: '叠化' },
+  { value: 'wipe', label: '擦除' },
+  { value: 'slide', label: '推出' },
+  { value: 'zoom', label: '放大' }
+];
 export const noCrop = (): Crop => ({ left: 0, top: 0, right: 0, bottom: 0 });
 // 滤镜调色：亮度、对比度、饱和度为百分比（100 为原样），色相为旋转角度
 export type Adjust = { brightness: number, contrast: number, saturation: number, hue: number };
@@ -39,7 +51,7 @@ export type Layer = (
   | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect, crop?: Crop, filter?: string }
   | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect, crop?: Crop, filter?: string }
   | { kind: 'text', clipId: string, x: number, y: number, style: TextStyle }
-) & { motion?: Omit<Motion, 'reveal'> };
+) & { motion?: Omit<Motion, 'reveal'>, ghost?: true };
 
 // 一帧画面的纯数据描述：坐标为播放器尺寸下的逻辑像素，图层自下而上排列
 export interface Scene {
@@ -107,17 +119,62 @@ function layerOf(track: Exclude<Track, AudioTrack>, frame: number, size: Size): 
   };
 }
 
+export const hasTransition = (track: Track) => 'transition' in track && track.transition.kind !== 'none';
+
+export function transitionFrames(track: ImageTrack | VideoTrack) {
+  return Math.min(Math.round(track.transition.duration * baseFps), track.end - track.start);
+}
+
+// 前一个片段的素材在结尾之后还有画面时继续播放；超出素材时长的时间由解码器限制在最后一帧
+function transitionLayer(track: Exclude<Track, AudioTrack>, previous: Track, frame: number, size: Size): Layer | undefined {
+  if (track instanceof TextTrack || track.transition.kind === 'none') return undefined;
+  if (!(previous instanceof VideoTrack || previous instanceof ImageTrack) || previous.end !== track.start) return undefined;
+  const length = transitionFrames(track);
+  const progress = (frame - track.start) / length;
+  if (!(length > 0 && progress >= 0 && progress < 1)) return undefined;
+  const layer = layerOf(previous, frame, size) as Exclude<Layer, { kind: 'text' }>;
+  const motion = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blur: 0 };
+  const { kind } = track.transition;
+  if (kind === 'fade' || kind === 'zoom') motion.opacity = 1 - progress;
+  if (kind === 'zoom') motion.scale = 1 + progress / 2;
+  if (kind === 'slide') motion.x = -progress * size.width;
+  if (kind === 'wipe') {
+    const { left = 0, top = 0, right = 0, bottom = 0 } = layer.crop ?? {};
+    layer.crop = { left, top, bottom, right: right + Math.max(0, 100 - left - right) * progress };
+  }
+  return { ...layer, ...(kind === 'wipe' ? {} : { motion }), ghost: true };
+}
+
 /**
  * tracks 按时间轴顺序传入，越靠前的轨道层级越高。
  * includeEnd 用于预览：播放头停在片段结束帧时仍显示最后一帧。
+ * previous 来自 previousClips，给出同一行的前一个片段，用于转场。
  */
-export function buildScene(tracks: Track[], frame: number, size: Size, { includeEnd = false } = {}): Scene {
+/** 每个片段在同一行里紧挨着的前一个片段，用于转场 */
+export function previousClips(lines: { list: Track[] }[]) {
+  const previous = new Map<string, Track>();
+  for (const { list } of lines) list.forEach((track, index) => index && previous.set(track.id, list[index - 1]));
+  return previous;
+}
+
+export interface SceneOptions {
+  includeEnd?: boolean,
+  previous?: ReadonlyMap<string, Track>
+}
+
+export function buildScene(tracks: Track[], frame: number, size: Size, { includeEnd = false, previous: before }: SceneOptions = {}): Scene {
   const layers: Layer[] = [];
+  const shown = new Set<string>();
   for (const track of tracks) {
     const active = frame >= track.start && (frame < track.end || (includeEnd && frame === track.end));
     if (active && track.type !== 'audio') {
       const visual = track as Exclude<Track, AudioTrack>;
       layers.unshift(withMotion(layerOf(visual, frame, size), visual, frame, size));
+      shown.add(track.id);
+      const previous = before?.get(track.id);
+      const ghost = previous && !shown.has(previous.id) ? transitionLayer(visual, previous, frame, size) : undefined;
+      // 前一个片段在转场期间叠在当前片段上方逐渐退出
+      if (ghost) layers.splice(1, 0, ghost);
     }
   }
   return { ...size, background: 'black', layers };

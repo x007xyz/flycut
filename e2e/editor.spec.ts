@@ -882,6 +882,35 @@ test('a zero-saturation filter turns the preview grey and is saved', async({ pag
   await expect.poll(colorful).toBe(0);
 });
 
+test('a dissolve transition keeps the previous clip on screen over the next one and is saved', async({ page }) => {
+  await addMedia(page);
+  await expectImported(page);
+  const video = page.locator('.tk-track-clip[data-type="video"]');
+  const targets = page.locator('.move-target[data-kind="video"]');
+  const seek = async(frame: number) => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Home');
+    await Array.from({ length: frame }).reduce<Promise<void>>(done => done.then(() => page.keyboard.press('ArrowRight')), Promise.resolve());
+  };
+  await video.click({ position: { x: 12, y: 14 }});
+  await seek(6);
+  await page.keyboard.press('ControlOrMeta+b');
+  await expect(video).toHaveCount(2);
+  await seek(9);
+  await expect(targets).toHaveCount(1);
+  await video.nth(1).click({ position: { x: 12, y: 14 }});
+  await page.getByRole('button', { name: '转场' }).click();
+  await page.locator('.formItem:visible', { hasText: /^效果/ }).first()
+    .getByRole('combobox')
+    .click();
+  await page.getByRole('option', { name: '叠化' }).click();
+  await expect.poll(async() => videoClips(await readDraft(page))?.[1]?.tr).toEqual(['fade', 0.5]);
+  await seek(9);
+  await expect(targets).toHaveCount(2);
+  // 退出中的前一个片段不拦截点击
+  expect(await targets.evaluateAll(elements => elements.map(element => getComputedStyle(element).pointerEvents === 'none'))).toEqual([false, true]);
+});
+
 test('exported MP4 keeps the position the video was dragged to', async({ page }) => {
   await addMedia(page);
   await expectImported(page);

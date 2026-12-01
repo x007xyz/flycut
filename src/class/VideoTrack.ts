@@ -1,5 +1,5 @@
 import { cloneDeep, uniqueId } from 'lodash-es';
-import { noAdjust, noCrop, type Adjust, type Crop } from '@/render/scene';
+import { noAdjust, noTransition, type Transition, noCrop, type Adjust, type Crop } from '@/render/scene';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
@@ -30,6 +30,7 @@ export class VideoTrack implements BaseTractItem {
   scale: number;
   crop: Crop = noCrop();
   adjust: Adjust = noAdjust();
+  transition: Transition = noTransition();
   height: number;
   width: number;
   offsetL: number;

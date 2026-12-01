@@ -1,4 +1,4 @@
-import type { Adjust, Crop } from '@/render/scene';
+import { previousClips, type Adjust, type Crop, type Transition, type Track as SceneTrack } from '@/render/scene';
 import { toRaw } from 'vue';
 import { activeAnimations, isPreset, type AnimationKind } from '@/render/animation';
 import { renderProgress, showLoading } from '@/lib/feedback';
@@ -109,7 +109,7 @@ function describeClip(track: Track, line: number) {
   }
   if (track.type !== 'audio') {
     Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale });
-    if (track.type !== 'text') Object.assign(clip, { crop: { ...track.crop }, adjust: { ...track.adjust }});
+    if (track.type !== 'text') Object.assign(clip, { crop: { ...track.crop }, adjust: { ...track.adjust }, transition: { ...track.transition }});
     const animations = activeAnimations(track.animations);
     if (animations) clip.animations = animations;
   }
@@ -206,7 +206,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().addTrack(track);
     return describeById(track.id);
   },
-  update_clip({ clipId, start, duration, x, y, scale, crop, adjust, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke }) {
+  update_clip({ clipId, start, duration, x, y, scale, crop, adjust, transition, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke }) {
     const { track, line } = findClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
@@ -215,7 +215,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if ((muted ?? volume ?? fadeIn ?? fadeOut ?? speed) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn, fadeOut and speed apply to video and audio clips');
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
     if ((x ?? y ?? scale) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
-    if ((crop ?? adjust) !== undefined && track.type !== 'video' && track.type !== 'image') throw new Error('crop and adjust apply to video and image clips');
+    if ((crop ?? adjust ?? transition) !== undefined && track.type !== 'video' && track.type !== 'image') throw new Error('crop, adjust and transition apply to video and image clips');
     const previous = { start: track.start, end: track.end, frameCount: track.frameCount, ...('speed' in track ? { speed: track.speed } : {}) };
     if (typeof start === 'number') {
       const length = track.end - track.start;
@@ -246,6 +246,9 @@ const handlers: Record<string, (args: Args) => unknown> = {
     }
     if ((track.type === 'video' || track.type === 'image') && adjust && typeof adjust === 'object') {
       track.adjust = { ...track.adjust, ...adjust as Partial<Adjust> };
+    }
+    if ((track.type === 'video' || track.type === 'image') && transition && typeof transition === 'object') {
+      track.transition = { ...track.transition, ...transition as Partial<Transition> };
     }
     if (track.type === 'video' || track.type === 'audio') {
       if (typeof muted === 'boolean') track.silent = muted;
@@ -352,7 +355,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const loading = showLoading(t('正在合成视频'));
     // 没有用户手势时无法弹出保存对话框，合成后直接下载
     try {
-      await saveRenderedVideo(target => renderTimeline(tracks, { width: player.playerWidth, height: player.playerHeight }, target, { onProgress: renderProgress(loading) }), async() => new WritableStream<Uint8Array>({
+      await saveRenderedVideo(target => renderTimeline(tracks, { width: player.playerWidth, height: player.playerHeight }, target, { onProgress: renderProgress(loading), previous: previousClips(toRaw(timeline.trackList) as unknown as { list: SceneTrack[] }[]) }), async() => new WritableStream<Uint8Array>({
         write(chunk) {
           chunks.push(new Blob([chunk]));
           size += chunk.byteLength;

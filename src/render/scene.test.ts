@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TextTrack } from '@/class/TextTrack';
 import { VideoTrack } from '@/class/VideoTrack';
-import { adjustFilter, buildScene, croppedRect, frameKey, noAdjust } from './scene';
+import { adjustFilter, buildScene, croppedRect, frameKey, noAdjust, previousClips, type TransitionKind } from './scene';
 
 vi.mock('@/utils/common', () => ({ getTextRect: () => ({ width: 40, height: 20 }) }));
 
@@ -53,5 +53,60 @@ describe('buildScene', () => {
     const track = text();
     expect(frameKey(buildScene([track], 1, size))).toBe(frameKey(buildScene([track], 2, size)));
     expect(frameKey(buildScene([video()], 1, size))).not.toBe(frameKey(buildScene([video()], 2, size)));
+  });
+});
+
+describe('transitions', () => {
+  // 两段相邻片段：a 在 0–30 帧，b 在 30–90 帧，b 开头带 1 秒转场
+  const pair = (kind: TransitionKind) => {
+    const a = video();
+    a.id = 'a';
+    a.end = 30;
+    a.offsetR = 30;
+    const b = video();
+    b.id = 'b';
+    b.start = 30;
+    b.end = 90;
+    b.offsetL = 30;
+    b.transition = { kind, duration: 1 };
+    return [a, b];
+  };
+  const row = (tracks: VideoTrack[], frame: number) => buildScene(tracks, frame, size, { previous: previousClips([{ list: tracks }]) });
+
+  it('fades the previous clip out above the next one', () => {
+    const { layers } = row(pair('fade'), 45);
+    expect(layers.map(layer => layer.clipId)).toEqual(['b', 'a']);
+    expect(layers[1]).toMatchObject({ ghost: true, time: 1.5, motion: { opacity: 0.5 }});
+  });
+
+  it('ends after the transition duration', () => {
+    expect(row(pair('fade'), 60).layers.map(layer => layer.clipId)).toEqual(['b']);
+  });
+
+  it('wipes the previous clip with a growing crop', () => {
+    const [, ghost] = row(pair('wipe'), 45).layers;
+    expect(ghost).toMatchObject({ ghost: true, crop: { left: 0, right: 50 }});
+  });
+
+  it('keeps playing the previous clip past its end and pushes it out', () => {
+    const [, ghost] = row(pair('slide'), 45).layers;
+    expect(ghost).toMatchObject({ time: 1.5, motion: { x: -90 }});
+  });
+
+  it('needs the previous clip to end where the next one starts', () => {
+    const tracks = pair('fade');
+    tracks[0].end = 20;
+    expect(row(tracks, 45).layers).toHaveLength(1);
+  });
+
+  it('needs the previous clip to be on the same line', () => {
+    const [a, b] = pair('fade');
+    const lines = [{ list: [a] }, { list: [b] }];
+    expect(buildScene([a, b], 45, size, { previous: previousClips(lines) }).layers).toHaveLength(1);
+  });
+
+  it('shows no transition by default', () => {
+    const tracks = pair('none');
+    expect(row(tracks, 45).layers).toHaveLength(1);
   });
 });
