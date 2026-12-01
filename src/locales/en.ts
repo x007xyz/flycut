@@ -152,6 +152,7 @@ const en: Record<string, string> = {
   静音: 'Mute',
   音量: 'Volume',
   '淡入（秒）': 'Fade in (s)',
+  '速度（倍）': 'Speed (×)',
   '淡出（秒）': 'Fade out (s)',
   字号: 'Font size',
   内容: 'Content',

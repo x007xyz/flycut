@@ -57,8 +57,10 @@ export function peaksOf(id: string, type: string) {
 }
 
 function visibleRange({ clip }: ClipRenderContext) {
-  const from = (clip.trim?.startMs ?? 0) / 1000;
-  const to = (clip.trim?.endMs ?? clip.durationMs ?? clip.endMs - clip.startMs) / 1000;
+  // 裁剪点是时间轴时长，乘以速度得到素材时间
+  const speed = Number(clip.meta?.speed ?? 1);
+  const from = (clip.trim?.startMs ?? 0) * speed / 1000;
+  const to = (clip.trim?.endMs ?? clip.durationMs ?? clip.endMs - clip.startMs) * speed / 1000;
   return { from, to: Math.max(from + 0.01, to) };
 }
 

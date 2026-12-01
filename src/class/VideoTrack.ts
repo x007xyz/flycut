@@ -2,7 +2,7 @@ import { cloneDeep, uniqueId } from 'lodash-es';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
-import { gainAt, gainEnvelope, releaseElementGain, setElementGain } from '@/utils/audioGain';
+import { gainAt, gainEnvelope, playAtSpeed, releaseElementGain, setElementGain } from '@/utils/audioGain';
 
 export interface VideoSource {
   id: string,
@@ -31,6 +31,8 @@ export class VideoTrack implements BaseTractItem {
   width: number;
   offsetL: number;
   offsetR: number;
+  // 播放速度倍数；裁剪量和 frameCount 以素材帧计，时间轴长度为素材长度除以速度
+  speed = 1;
   get drawHeight() {
     return this.height * this.scale / 100;
   }
@@ -70,7 +72,7 @@ export class VideoTrack implements BaseTractItem {
   }
   // 片段内某一帧对应的素材时间，单位为秒
   sourceTime(frameIndex: number) {
-    return Math.max(frameIndex - this.start + this.offsetL, 0) / baseFps;
+    return Math.max(this.offsetL + (frameIndex - this.start) * this.speed, 0) / baseFps;
   }
   resize({ width, height }: { width: number, height: number }) {
     // 视频、图片元素，在添加到画布中时，需要缩放为合适的尺寸，目标是能在画布中完整显示内容
@@ -95,9 +97,8 @@ export class VideoTrack implements BaseTractItem {
       this.audio = new Audio(this.source.url);
     }
     if (this.audio?.paused) {
-      this.audio.currentTime = (currentFrame - this.start + this.offsetL) / baseFps;
-      console.log('🚀 ~ VideoTrack ~ play ~ this.audio.currentTime:', this.audio.currentTime);
-      this.audio.play();
+      this.audio.currentTime = this.sourceTime(currentFrame);
+      playAtSpeed(this.audio, this.speed);
     }
     setElementGain(this.audio, gainAt(gainEnvelope(this), currentFrame / baseFps));
   }
@@ -110,7 +111,8 @@ export class VideoTrack implements BaseTractItem {
   split(cutFrame: number) {
     const copy = new VideoTrack(this.source, cutFrame);
     copy.end = this.end;
-    copy.offsetL = this.offsetL + cutFrame - this.start;
+    copy.speed = this.speed;
+    copy.offsetL = this.offsetL + (cutFrame - this.start) * this.speed;
     copy.offsetR = this.offsetR;
     copy.silent = this.silent;
     // 淡入留在前半段，淡出移到后半段
@@ -123,7 +125,8 @@ export class VideoTrack implements BaseTractItem {
     copy.animations = { ...cloneDeep(this.animations), in: defaultAnimations().in };
     this.animations.out = defaultAnimations().out;
 
-    this.offsetR += this.end - cutFrame;
+    // 前半段的素材终点就是后半段的起点，避免时长取整后两段之间出现空隙或重叠
+    this.offsetR = this.frameCount - copy.offsetL;
     this.end = cutFrame;
     return copy;
   }

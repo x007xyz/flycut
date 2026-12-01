@@ -111,7 +111,7 @@
   },
   {
     "name": "update_clip",
-    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted, volume (percent, 100 = original), fadeIn and fadeOut (seconds) apply to video and audio; content, fontSize, fill and stroke apply to text.",
+    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted, volume (percent, 100 = original), fadeIn and fadeOut (seconds) and speed (playback rate, 1 = original; changes the clip length) apply to video and audio; content, fontSize, fill and stroke apply to text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -151,6 +151,11 @@
         "fadeOut": {
           "type": "number",
           "minimum": 0
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 10
         },
         "content": {
           "type": "string",
@@ -241,7 +246,7 @@
   },
   {
     "name": "trim_clip",
-    "description": "Trim a video or audio clip: trimStart/trimEnd are the seconds of source media cut from its beginning/end. The clip start stays where it is.",
+    "description": "Trim a video or audio clip: trimStart/trimEnd are the seconds of source media cut from its beginning/end. The clip start stays where it is; on a sped-up clip the timeline length is the remaining source divided by speed.",
     "inputSchema": {
       "type": "object",
       "properties": {

@@ -14,8 +14,11 @@ function clipOf(track: Track): TimelineClip {
   const name = 'content' in track ? track.content.replace(/\s+/g, ' ').trim() || track.name : track.name;
   const clip: TimelineClip = { id: track.id, type: track.type, name, startMs: frameMs(track.start), endMs: frameMs(track.end) };
   if (trimmable(track)) {
-    clip.durationMs = frameMs(track.frameCount);
-    clip.trim = { startMs: frameMs(track.offsetL), endMs: frameMs(track.frameCount - track.offsetR) };
+    // 时间轴上的素材长度和裁剪点按速度换算成时间轴时长
+    const { speed } = track;
+    clip.durationMs = frameMs(track.frameCount / speed);
+    clip.trim = { startMs: frameMs(track.offsetL / speed), endMs: frameMs((track.frameCount - track.offsetR) / speed) };
+    clip.meta = { speed };
   }
   if ('source' in track && 'id' in track.source) clip.resource = track.source.id;
   return clip;
@@ -51,8 +54,13 @@ export function applyDocument(lines: TrackLineItem[], document: TimelineDocument
       track.start = msFrame(clip.startMs);
       track.end = moved ? track.start + length : Math.max(track.start + 1, msFrame(clip.endMs));
       if (trimmable(track) && clip.trim) {
-        track.offsetL = msFrame(clip.trim.startMs);
-        track.offsetR = Math.max(0, track.frameCount - track.offsetL - (track.end - track.start));
+        const { speed, frameCount } = track;
+        const sourceFrame = (ms: number) => Math.round(ms * baseFps / 1000 * speed);
+        // 只改动被拖动的一侧，另一侧保留原裁剪量，避免速度换算的取整误差累积
+        if (Math.abs(clip.trim.startMs - frameMs(track.offsetL / speed)) >= 0.5) track.offsetL = sourceFrame(clip.trim.startMs);
+        if (Math.abs(clip.trim.endMs - frameMs((frameCount - track.offsetR) / speed)) >= 0.5) {
+          track.offsetR = Math.max(0, frameCount - sourceFrame(clip.trim.endMs));
+        }
       }
       return [track];
     })

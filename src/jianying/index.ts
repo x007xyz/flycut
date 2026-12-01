@@ -56,6 +56,8 @@ function color(value: string | undefined, fallback: number[]) {
   return channels?.length === 3 ? channels.map(channel => round(channel / 255)) : fallback;
 }
 
+const speedOf = (track: Track) => ('speed' in track ? track.speed : 1);
+
 function baseSegment(materialId: string, track: Track, speedId: string, renderIndex: number): Json {
   return {
     enable_adjust: true,
@@ -76,19 +78,20 @@ function baseSegment(materialId: string, track: Track, speedId: string, renderIn
     target_timerange: { start: us(track.start), duration: us(track.end) - us(track.start) },
     common_keyframes: [],
     keyframe_refs: [],
-    speed: 1,
+    speed: speedOf(track),
     volume: 1,
     extra_material_refs: [speedId],
     is_tone_modify: false
   };
 }
 
-/** 片段时长不超过素材剩余时长：帧数取整后可能比素材略长 */
+/** 片段时长不超过素材剩余时长：帧数取整后可能比素材略长；变速片段的素材时长为时间轴时长乘以速度 */
 function timing(track: Track, sourceStart: number, sourceDuration?: number) {
   const start = us(track.start);
-  let duration = us(track.end) - start;
-  if (sourceDuration !== undefined) duration = Math.max(0, Math.min(duration, Math.round(sourceDuration * 1e6) - us(sourceStart)));
-  return { target_timerange: { start, duration }, source_timerange: { start: us(sourceStart), duration }};
+  const speed = speedOf(track);
+  let source = Math.round((us(track.end) - start) * speed);
+  if (sourceDuration !== undefined) source = Math.max(0, Math.min(source, Math.round(sourceDuration * 1e6) - us(sourceStart)));
+  return { target_timerange: { start, duration: Math.round(source / speed) }, source_timerange: { start: us(sourceStart), duration: source }};
 }
 
 /** flycut 以画布中心为原点、向下为正；剪映以半个画布为单位、向上为正 */
@@ -220,7 +223,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     let type = 'video';
     for (const track of [...line.list].sort((a, b) => a.start - b.start)) {
       const speedId = uuid();
-      materials.speeds.push({ curve_speed: null, id: speedId, mode: 0, speed: 1, type: 'speed' });
+      materials.speeds.push({ curve_speed: null, id: speedId, mode: 0, speed: speedOf(track), type: 'speed' });
       if (track instanceof TextTrack) {
         type = 'text';
         segments.push(animate({ ...baseSegment(textMaterial(track), track, speedId, renderIndex), source_timerange: null, clip: clip(track, 1, player), uniform_scale: { on: true, value: 1 }}, track));

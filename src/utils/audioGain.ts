@@ -73,3 +73,10 @@ export function releaseElementGain(element: HTMLMediaElement | null) {
   route.gain.disconnect();
   route.connected = false;
 }
+
+/** 预览按片段速度播放；导出用 AudioBufferSourceNode.playbackRate 变速会同时变调，预览也不保持音高，两者听感一致 */
+export function playAtSpeed(element: HTMLMediaElement, speed: number) {
+  element.preservesPitch = false;
+  element.playbackRate = speed;
+  element.play();
+}

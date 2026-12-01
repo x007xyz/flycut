@@ -49,7 +49,7 @@ function timelineTracks() {
 export async function timelineSpeech(tracks = timelineTracks()) {
   const clips = await audioClips(tracks);
   if (!clips.length) return null;
-  const duration = Math.max(...clips.map(({ offset, from, to }) => offset + to - from));
+  const duration = Math.max(...clips.map(({ offset, from, to, speed }) => offset + (to - from) / speed));
   const audio = new Float32Array(Math.ceil(duration * asrRate));
   for (let start = 0; start < duration; start += audioWindow) {
     // eslint-disable-next-line no-await-in-loop -- 分段混音，控制内存

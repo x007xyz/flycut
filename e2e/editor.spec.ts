@@ -599,6 +599,26 @@ test('clip volume persists and is applied to the exported audio', async({ page }
   await expectPlayableAudio(page, 'volume-zero.mp4', false);
 });
 
+test('clip speed shortens the clip and the exported video', async({ page }) => {
+  await addMedia(page);
+  await expectImported(page);
+  await page.locator('.move-target[data-kind="video"]').click();
+  await expect.poll(async() => videoClips(await readDraft(page))?.[0]?.e).toBeGreaterThan(0);
+  const { e: end } = videoClips(await readDraft(page))[0];
+  const speed = page.locator('.formItem', { hasText: '速度' }).locator('input');
+  await speed.fill('2');
+  await speed.press('Tab');
+  await expect.poll(async() => videoClips(await readDraft(page))?.[0]).toMatchObject({ sp: 2, e: Math.round(end / 2) });
+  await saveToOpfs(page, 'speed.mp4');
+
+  const bytes = await page.evaluate(async name => {
+    const directory = await navigator.storage.getDirectory();
+    return Array.from(new Uint8Array(await (await (await directory.getFileHandle(name)).getFile()).arrayBuffer()));
+  }, 'speed.mp4');
+  const input = new Input({ source: new BufferSource(Buffer.from(bytes)), formats: ALL_FORMATS });
+  expect(await input.computeDuration()).toBeCloseTo(Math.round(end / 2) / 30, 1);
+});
+
 test('exported MP4 plays the source audio and can be edited again', async({ page, browser, baseURL }) => {
   await addMedia(page);
   await expectImported(page);

@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import { VideoTrack } from '@/class/VideoTrack';
 import { useTrackState } from '@/stores/trackState';
+import { applyDocument, toDocument } from '@/timeline/document';
 
 vi.mock('@/utils/webcodecs', () => ({}));
 
@@ -44,5 +45,96 @@ describe('VideoTrack.split', () => {
     store.redo();
     expect(store.trackList[0].list).toHaveLength(2);
     expect(store.frameCount).toBe(originalEnd);
+  });
+});
+
+describe('clip speed', () => {
+  function speedClip(speed: number) {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const track = new VideoTrack(source, 30);
+    track.offsetL = 30;
+    track.end -= 30;
+    store.addTrack(track);
+    store.setSpeed(speed);
+    return { store, track: store.trackList[0].list[0] as VideoTrack };
+  }
+
+  it('shortens the clip and maps timeline frames to faster source time', () => {
+    const { track } = speedClip(2);
+    // 8s 素材去掉开头 1s，2 倍速占时间轴 3.5s
+    expect(track).toMatchObject({ start: 30, end: 135, offsetL: 30, offsetR: 0, speed: 2 });
+    expect(track.sourceTime(30)).toBe(1);
+    expect(track.sourceTime(60)).toBe(3);
+  });
+
+  it('moves a slowed clip to another line instead of overlapping', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const first = new VideoTrack(source, 0);
+    const second = new VideoTrack(source, 240);
+    store.addTrack(first);
+    store.addTrack(second);
+    store.selectTrackById(first.id);
+    store.setSpeed(0.5);
+    expect(store.trackList).toHaveLength(2);
+    expect(store.selectResource).toMatchObject({ id: first.id, start: 0, end: 480, speed: 0.5 });
+  });
+
+  it('splits in source frames', () => {
+    const { track } = speedClip(2);
+    const tail = track.split(90);
+    expect(track).toMatchObject({ end: 90, offsetL: 30, offsetR: 90 });
+    expect(tail).toMatchObject({ start: 90, end: 135, offsetL: 150, offsetR: 0, speed: 2 });
+    expect(tail.sourceTime(90)).toBe(track.sourceTime(90));
+  });
+
+  it('splits without a source gap when the clip length was rounded', () => {
+    // 210 帧素材 4 倍速是 52.5 帧，时间轴上取整为 53 帧
+    const { track } = speedClip(4);
+    const tail = track.split(60);
+    expect(track.frameCount - track.offsetR).toBe(tail.offsetL);
+    expect(tail).toMatchObject({ offsetL: 150, offsetR: 0 });
+  });
+
+  it('keeps the untouched trim when a rounded clip is trimmed on one side', () => {
+    const { store, track } = speedClip(4);
+    const doc = toDocument(store.trackList);
+    const [clip] = doc.tracks[0].clips;
+    clip.startMs += 500;
+    if (clip.trim) clip.trim.startMs += 500;
+    applyDocument(store.trackList, doc);
+    expect(track).toMatchObject({ offsetL: 90, offsetR: 0 });
+  });
+
+  it('keeps source trims through the timeline document when moved or trimmed', () => {
+    const { store, track } = speedClip(3);
+    const original = { offsetL: track.offsetL, offsetR: track.offsetR };
+    const moved = toDocument(store.trackList);
+    const clip = moved.tracks[0].clips[0];
+    clip.startMs += 1000;
+    clip.endMs += 1000;
+    applyDocument(store.trackList, moved);
+    expect(track).toMatchObject({ start: 60, ...original });
+
+    const trimmed = toDocument(store.trackList);
+    const [trimmedClip] = trimmed.tracks[0].clips;
+    trimmedClip.startMs += 1000;
+    if (trimmedClip.trim) trimmedClip.trim.startMs += 1000;
+    applyDocument(store.trackList, trimmed);
+    // 时间轴上裁掉 1s，对应 3 倍速下 3s 素材
+    expect(track).toMatchObject({ start: 90, offsetL: 120, offsetR: original.offsetR });
+  });
+});
+
+describe('clip speed drafts', () => {
+  it('stores non-default speed compactly', async() => {
+    const { captureTimeline, encodeDraft, validateDraft } = await import('@/utils/editorDraft');
+    const track = new VideoTrack({ ...source, id: 'a'.repeat(64) }, 0);
+    track.speed = 2;
+    const json = encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track] }]), 60, 0);
+    expect(JSON.parse(json).lines[0].c[0].sp).toBe(2);
+    expect(() => validateDraft(json)).not.toThrow();
+    expect(() => validateDraft(json.replace('"sp":2', '"sp":0'))).toThrow();
   });
 });
