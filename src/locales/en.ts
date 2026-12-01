@@ -131,6 +131,7 @@ const en: Record<string, string> = {
   撤销: 'Undo',
   重做: 'Redo',
   分割: 'Split',
+  复制片段: 'Duplicate',
   '正在恢复本地草稿…': 'Restoring local draft…',
   '无法自动保存工程，请检查浏览器的存储空间。': 'The project could not be saved automatically. Check the browser storage space.',
   '草稿中有素材丢失或无法读取，已恢复其余内容。': 'Some media in the draft is missing or unreadable; the rest was restored.',

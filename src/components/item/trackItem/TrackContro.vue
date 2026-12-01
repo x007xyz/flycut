@@ -6,7 +6,7 @@
       <TooltipProvider :delay-duration="300">
         <Tooltip v-for="item of icons" :key="item.label" :disabled="item.disable">
           <TooltipTrigger as-child>
-            <div @click="handlerIcon(item)">
+            <div :data-action="item.icon" @click="handlerIcon(item)">
               <component
                 :is="item.icon"
                 class="focus:outline-0"
@@ -93,6 +93,12 @@
       icon: 'SplitIcon'
     },
     {
+      label: '复制片段',
+      title: `${t('复制片段')} (${mod}D)`,
+      disable: trackStore.selectTrackItem.line === -1 && trackStore.selectTrackItem.index === -1,
+      icon: 'DuplicateIcon'
+    },
+    {
       label: '删除',
       title: `${t('删除')} (Delete)`,
       disable: trackStore.selectTrackItem.line === -1 && trackStore.selectTrackItem.index === -1,
@@ -113,6 +119,8 @@
       trackStore.redo();
     } else if (type === 'SplitIcon') {
       trackStore.splitSelected(playerStore.playStartFrame);
+    } else if (type === 'DuplicateIcon') {
+      trackStore.duplicateSelected();
     }
   }
 </script>

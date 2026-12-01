@@ -53,6 +53,30 @@ async function addText(page: Page, content: string) {
   await page.getByPlaceholder('请输入内容').fill(content);
 }
 
+test('clips can be copied, pasted at the playhead and duplicated', async({ page }) => {
+  // 时间轴只渲染可见区域内的片段，用草稿里的起点检查
+  const starts = async() => {
+    const draft = JSON.parse(await readDraft(page) ?? '{}');
+    const lines = draft.lines?.filter((line: { t: string }) => line.t === 'text') ?? [];
+    return lines.flatMap((line: { c: { s: number }[] }) => line.c.map(clip => clip.s)).sort((x: number, y: number) => x - y);
+  };
+  await addText(page, 'Copy me');
+  await page.locator(textClip).click({ position: { x: 12, y: 14 }});
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('End');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect.poll(starts).toEqual([0, 1800]);
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect.poll(starts).toEqual([0, 1800, 3600]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(starts).toEqual([0, 1800]);
+  await page.locator(textClip).first()
+    .click({ position: { x: 12, y: 14 }});
+  // 和后面的片段重叠时放到新的一行
+  await page.locator('[data-action="DuplicateIcon"]').click();
+  await expect.poll(starts).toEqual([0, 1800, 1800]);
+});
+
 async function removeClip(page: Page, selector: string) {
   await page.locator(selector).click({ position: { x: 12, y: 14 }});
   await page.keyboard.press('Backspace');
