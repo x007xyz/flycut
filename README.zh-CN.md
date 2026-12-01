@@ -13,11 +13,12 @@
 - **资源库**：导入的视频、图片、音频先进入资源列表，自动压缩转码并生成封面和波形，再从列表拖到时间轴。
 - **时间轴**：基于 [@flycut/timeline-kit](https://github.com/x007xyz/timeline-kit)，支持多轨道、拖动、裁剪、分割、吸附、撤销重做和快捷键。
 - **画布**：预览和导出共用同一套 Canvas 渲染（`drawFrame`），画面一致；在画布上直接拖动、缩放片段。顶部可切换画布比例（9:16、16:9、1:1、3:4、4:3），导出分辨率随之变化（如 16:9 为 1920×1080）。
+- **片段编辑**：复制、粘贴、创建副本；多选后一起移动、复制、删除；变速；音量和音频淡入淡出；裁剪；滤镜调色（亮度、对比度、饱和度、色相）；蒙版（线性、镜面、圆形、矩形、爱心、星形）；相邻片段间的转场（叠化、擦除、推出、放大）；位置、缩放、不透明度关键帧。
 - **文字和动画**：文字样式、入场/出场/循环动画（[anime.js](https://animejs.com)）。
 - **字幕**：浏览器内用 Whisper（Transformers.js）识别字幕，支持 SRT 导入导出。
-- **导出**：用 [MediaBunny](https://github.com/Vanilagy/mediabunny) 导出 MP4；也可以导出剪映草稿。
+- **导出**：用 [MediaBunny](https://github.com/Vanilagy/mediabunny) 导出 MP4（可设置分辨率、帧率和码率，显示进度并可取消）；也可以导出剪映草稿。
 - **工程**：工程和素材存在浏览器 OPFS 中，自动保存，支持多个工程和 `.flycut` 工程包导入导出。
-- **界面**：深色和浅色主题共用一套颜色变量。界面正在迁移到 [shadcn-vue](https://www.shadcn-vue.com) + Tailwind CSS v4 + [Lucide](https://lucide.dev) 图标，顶部栏已完成，各面板暂时仍用 Element Plus。
+- **界面**：使用 [shadcn-vue](https://www.shadcn-vue.com)（reka-ui）+ Tailwind CSS v4 + [Lucide](https://lucide.dev) 图标，深色和浅色主题共用一套颜色变量；支持中英文界面，手机上使用底部面板标签页并支持触摸操作。
 - **AI**：本地 MCP 服务（配对码认证）和 WebMCP，AI 可以导入素材、编辑时间轴、生成字幕和导出。
 
 ## 开发
@@ -76,6 +77,7 @@ pnpm test:e2e     # Playwright
 | ← / → | 上一帧 / 下一帧（按住 Shift 为 1 秒） |
 | Home / End | 跳到开头 / 结尾 |
 | Ctrl/⌘ + B | 在播放头处分割选中的视频 |
+| Ctrl/⌘ + C / V / D | 复制选中的片段，粘贴到播放头处，创建副本 |
 | Delete / Backspace | 删除选中的片段 |
 | Ctrl/⌘ + Z，Ctrl/⌘ + Shift + Z 或 Ctrl/⌘ + Y | 撤销，重做 |
 | Ctrl/⌘ + = / - | 放大 / 缩小时间轴 |

@@ -13,11 +13,12 @@ Website: [flycut.co](https://flycut.co)
 - **Resource library**: imported video, images and audio go to the resource list first, where they are compressed and converted and get a cover and waveform. Drag them from the list to the timeline.
 - **Timeline**: built on [@flycut/timeline-kit](https://github.com/x007xyz/timeline-kit), with multiple tracks, move, trim, split, snapping, undo/redo and keyboard shortcuts.
 - **Canvas**: preview and export use the same Canvas renderer (`drawFrame`), so they look the same. Move and resize clips directly on the canvas. Switch the canvas ratio (9:16, 16:9, 1:1, 3:4, 4:3) in the header; the export resolution follows it (for example 1920×1080 for 16:9).
+- **Clip editing**: copy, paste and duplicate; select several clips to move, copy or delete them together; speed; volume and audio fades; crop; color filter (brightness, contrast, saturation, hue); masks (linear, mirror, circle, rectangle, heart, star); transitions between adjacent clips (dissolve, wipe, push, zoom); position, scale and opacity keyframes.
 - **Text and animations**: text styles, plus entrance, exit and loop animations ([anime.js](https://animejs.com)).
 - **Subtitles**: in-browser Whisper speech recognition (Transformers.js), SRT import and export.
-- **Export**: MP4 export with [MediaBunny](https://github.com/Vanilagy/mediabunny), and JianYing (剪映) draft export.
+- **Export**: MP4 export with [MediaBunny](https://github.com/Vanilagy/mediabunny) (resolution, frame rate and bitrate settings, progress and cancel), and JianYing (剪映) draft export.
 - **Projects**: projects and media are stored in the browser's OPFS and saved automatically. Multiple projects, `.flycut` package import and export.
-- **Interface**: dark and light themes from one set of color variables. The UI is moving to [shadcn-vue](https://www.shadcn-vue.com) + Tailwind CSS v4 + [Lucide](https://lucide.dev) icons; the header is done, the panels still use Element Plus.
+- **Interface**: built with [shadcn-vue](https://www.shadcn-vue.com) (reka-ui) + Tailwind CSS v4 + [Lucide](https://lucide.dev) icons; dark and light themes from one set of color variables. Chinese and English interface, and a phone layout with bottom panel tabs and touch support.
 - **AI**: a local MCP server (with a pairing code) and WebMCP, so an AI can import media, edit the timeline, generate subtitles and export.
 
 ## Development
@@ -76,6 +77,7 @@ Only pages listed in `FLYCUT_ALLOWED_ORIGINS` (default `http://localhost:4008,ht
 | ← / → | Previous / next frame (Shift: 1 second) |
 | Home / End | Jump to start / end |
 | Ctrl/⌘ + B | Split the selected video at the playhead |
+| Ctrl/⌘ + C / V / D | Copy the selected clips, paste them at the playhead, duplicate them |
 | Delete / Backspace | Delete the selected clip |
 | Ctrl/⌘ + Z, Ctrl/⌘ + Shift + Z or Ctrl/⌘ + Y | Undo, redo |
 | Ctrl/⌘ + = / - | Zoom the timeline in / out |
