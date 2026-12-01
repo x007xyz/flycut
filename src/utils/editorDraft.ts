@@ -199,7 +199,7 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
         const { brightness, contrast, saturation, hue } = placement.adjust;
         clip.ad = [brightness, contrast, saturation, hue].map(round) as PackedClip['ad'];
       }
-      if (placement.transition) clip.tr = [placement.transition.kind, round(placement.transition.duration)];
+      if (placement.transition) clip.tr = [placement.transition.kind, placement.transition.duration];
     }
     const animations = 'animations' in item ? packAnimations(item.animations) : undefined;
     if (animations) clip.an = animations;
