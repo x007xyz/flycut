@@ -3,25 +3,24 @@
     <div
       class="float-left h-9 w-32 flex flex-row flex-nowrap items-center justify-around"
     >
-      <div v-for="item of icons" :key="item.label" @click="handlerIcon(item)">
-        <el-tooltip
-          :disabled="item.disable"
-          class="bg-gray-400"
-          :effect="store.isDark ? 'dark' : 'light'"
-          :content="item.title"
-          placement="bottom-start"
-        >
-          <component
-            :is="item.icon"
-            class="focus:outline-0"
-            :class="item.disable ? 'cursor-not-allowed text-gray-400' : ''"
-          />
-        </el-tooltip>
-      </div>
+      <TooltipProvider :delay-duration="300">
+        <Tooltip v-for="item of icons" :key="item.label" :disabled="item.disable">
+          <TooltipTrigger as-child>
+            <div @click="handlerIcon(item)">
+              <component
+                :is="item.icon"
+                class="focus:outline-0"
+                :class="item.disable ? 'cursor-not-allowed text-gray-400' : ''"
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="start">{{ item.title }}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     </div>
     <div class="float-right flex w-52 h-9 justify-center items-center">
       <SubIcon :style="svgStyle" class="cursor-pointer mr-4" @click="changeScale(-10)" />
-      <el-slider v-model="modelValue" v-bind="sliderProps" />
+      <Slider class="timeline-zoom" :model-value="[modelValue]" v-bind="sliderProps" @update:model-value="value => value && (modelValue = value[0])" />
       <AddIcon :style="svgStyle" class="cursor-pointer ml-4" @click="changeScale(10)" />
     </div>
   </div>
@@ -32,6 +31,8 @@
   import { useTrackState } from '@/stores/trackState';
   import { usePlayerState } from '@/stores/playerState';
   import { ref, reactive, computed } from 'vue';
+  import { Slider } from '@/components/ui/slider';
+  import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
   const props = defineProps({
     modelValue: {
       type: Number,
@@ -60,8 +61,6 @@
     boxSizing: 'content-box'
   });
   const sliderProps = reactive({
-    showTooltip: false,
-    size: 'small',
     step: 10,
     max: 100,
     min: 0

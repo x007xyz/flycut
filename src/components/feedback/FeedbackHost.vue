@@ -1,0 +1,60 @@
+<template>
+  <Toaster position="top-center" rich-colors :theme="page.isDark ? 'dark' : 'light'" />
+  <Dialog :open="Boolean(request)" @update:open="open => !open && cancel()">
+    <DialogContent
+      v-if="request"
+      class="feedback-dialog sm:max-w-md"
+      :show-close-button="request.dismissible"
+      @interact-outside="event => !request?.dismissible && event.preventDefault()"
+    >
+      <DialogHeader>
+        <DialogTitle>{{ request.title }}</DialogTitle>
+        <DialogDescription v-if="request.message" class="whitespace-pre-line">{{ request.message }}</DialogDescription>
+      </DialogHeader>
+      <Input
+        v-if="request.kind === 'prompt'"
+        v-model="input"
+        :placeholder="request.inputPlaceholder"
+        autofocus
+        @keydown.enter.prevent="confirm"
+      />
+      <DialogFooter>
+        <Button v-if="request.kind !== 'alert'" variant="outline" @click="cancel">{{ request.cancelText }}</Button>
+        <Button @click="confirm">{{ request.confirmText }}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+  <div
+    v-if="loadingState.tasks.length"
+    class="app-loading fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-3 bg-gray-800/80 text-sm text-gray-50"
+    role="status"
+  >
+    <LoaderCircle class="size-10 animate-spin text-[var(--brand)]" />
+    <span>{{ loadingState.tasks[loadingState.tasks.length - 1].text }}</span>
+  </div>
+</template>
+
+<script setup lang="ts">
+  import { computed, ref, watch } from 'vue';
+  import { LoaderCircle } from '@lucide/vue';
+  import { Toaster } from '@/components/ui/sonner';
+  import 'vue-sonner/style.css';
+  import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+  import { Input } from '@/components/ui/input';
+  import { Button } from '@/components/ui/button';
+  import { dialogState, loadingState } from '@/lib/feedback';
+  import { usePageState } from '@/stores/pageState';
+
+  const page = usePageState();
+  const request = computed(() => dialogState.current);
+  const input = ref('');
+  watch(request, value => {
+    input.value = value?.inputValue ?? '';
+  });
+  function cancel() {
+    request.value?.resolve(null);
+  }
+  function confirm() {
+    request.value?.resolve(input.value);
+  }
+</script>

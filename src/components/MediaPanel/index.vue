@@ -13,7 +13,7 @@
         :title="item.name"
       >
         <div class="h-20 flex flex-col items-center justify-center bg-black/40 text-xs text-gray-300">
-          <ElIcon class="is-loading text-xl mb-1"><Loading /></ElIcon>
+          <LoaderCircle class="size-5 mb-1 animate-spin" />
           <span class="media-stage">{{ item.stage }}</span>
         </div>
         <div class="px-2 py-1 text-xs truncate">{{ item.name }}</div>
@@ -48,8 +48,8 @@
 </template>
 
 <script setup lang="ts">
-  import { ElIcon, ElMessage, ElMessageBox } from 'element-plus';
-  import { Loading } from '@element-plus/icons-vue';
+  import { confirmDialog, message } from '@/lib/feedback';
+  import { LoaderCircle } from '@lucide/vue';
   import { selectFile } from '@/utils/file';
   import { assetDragType, ensurePoster, importMedia, insertAsset, mediaAccept } from '@/utils/importMedia';
   import { useResourceState } from '@/stores/resourceStore';
@@ -98,13 +98,13 @@
     return used;
   }
 
-  async function confirm(message: string) {
-    return ElMessageBox.confirm(message, '提示', { confirmButtonText: '删除', cancelButtonText: '取消' }).then(() => true, () => false);
+  function confirm(text: string) {
+    return confirmDialog(text, '提示', { confirmText: '删除' });
   }
 
   async function onRemove(asset: AssetRecord) {
     if ((await usedAssets()).has(asset.id)) {
-      ElMessage.warning('素材正在被工程使用，无法删除');
+      message.warning('素材正在被工程使用，无法删除');
       return;
     }
     if (await confirm(`删除素材“${asset.name}”？`)) await resources.remove([asset.id]);
@@ -114,12 +114,12 @@
     const used = await usedAssets();
     const unused = resources.assets.filter(({ id }) => !used.has(id)).map(({ id }) => id);
     if (!unused.length) {
-      ElMessage.info('没有未使用的素材');
+      message.info('没有未使用的素材');
       return;
     }
     if (await confirm(`删除 ${unused.length} 个没有被任何工程使用的素材？`)) {
       await resources.remove(unused);
-      ElMessage.success('已清理未使用素材');
+      message.success('已清理未使用素材');
     }
   }
 </script>

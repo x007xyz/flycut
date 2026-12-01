@@ -121,7 +121,7 @@ test('the local MCP server only accepts an editor with the pairing code', async(
     await expect(call('get_timeline')).rejects.toThrow('No FlyCut editor is connected');
 
     await page.locator('.ai-connect').click();
-    await page.locator('.mcp-pairing-code input').fill(pairingCode.toLowerCase());
+    await page.locator('input.mcp-pairing-code').fill(pairingCode.toLowerCase());
     await page.getByRole('button', { name: '配对' }).click();
     await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
     expect(await call('get_timeline')).toMatchObject({ clips: [] });

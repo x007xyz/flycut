@@ -8,19 +8,6 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useTrackState } from '@/stores/trackState';
 import FormItem from '@/components/item/formItem/FormItem.vue';
 
-vi.mock('element-plus/es/components/switch/style/css', () => ({}));
-vi.mock('element-plus/es/components/select/style/css', () => ({}));
-vi.mock('element-plus/es/components/option/style/css', () => ({}));
-vi.mock('element-plus/es/components/input/style/css', () => ({}));
-vi.mock('element-plus/es/components/input-number/style/css', () => ({}));
-vi.mock('element-plus/es/components/slider/style/css', () => ({}));
-vi.mock('element-plus/es/components/tabs/style/css', () => ({}));
-vi.mock('element-plus/es/components/tab-pane/style/css', () => ({}));
-vi.mock('element-plus/es/components/collapse/style/css', () => ({}));
-vi.mock('element-plus/es/components/collapse-item/style/css', () => ({}));
-vi.mock('element-plus/es/components/radio/style/css', () => ({}));
-vi.mock('element-plus/es/components/radio-button/style/css', () => ({}));
-vi.mock('element-plus/es/components/radio-group/style/css', () => ({}));
 vi.mock('@/components/item/formItem/color/ColorPicker.vue', () => ({ default: { template: '<div />' }}));
 vi.mock('@/utils/formItemUtils', () => ({
   mappingFormItem: (dataType: string, options: Record<string, any>) => ({ dataType, ...options })
@@ -61,12 +48,12 @@ describe('text attribute preview', () => {
     store.selectTrackItem.index = 0;
     const stub = {
       props: ['modelValue'],
-      emits: ['update:modelValue', 'input'],
-      template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />'
+      emits: ['update:modelValue'],
+      template: '<input :value="Array.isArray(modelValue) ? modelValue[0] : modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />'
     };
     const wrapper = mount(FormItem, {
       props: { componentData: { dataType, mappingKey, attr: { max: 200 }}},
-      global: { plugins: [pinia], stubs: { ElInput: stub, ElInputNumber: stub, ElSlider: stub, ColorPicker: stub }}
+      global: { plugins: [pinia], stubs: { Textarea: stub, NumberField: stub, Slider: stub, ColorPicker: stub }}
     });
     try {
       const input = wrapper.find('input');
@@ -78,7 +65,7 @@ describe('text attribute preview', () => {
           await input.setValue(input.element.value + letter);
         }, Promise.resolve());
       } else {
-        wrapper.findComponent(stub).vm.$emit(dataType === 'Slider' ? 'input' : 'update:modelValue', edited);
+        wrapper.findComponent(stub).vm.$emit('update:modelValue', dataType === 'Slider' ? [edited] : edited);
         await nextTick();
       }
       expect(input.element.value).toBe(String(edited));

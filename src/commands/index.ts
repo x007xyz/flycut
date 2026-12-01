@@ -1,6 +1,6 @@
 import { toRaw } from 'vue';
 import { activeAnimations, isPreset, type AnimationKind } from '@/render/animation';
-import { ElLoading } from 'element-plus';
+import { showLoading } from '@/lib/feedback';
 import tools from './tools.json';
 import { baseFps } from '@/data/trackConfig';
 import { TextTrack } from '@/class/TextTrack';
@@ -330,7 +330,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const chunks: Blob[] = [];
     let size = 0;
     // 与界面导出一样遮住编辑器，合成期间片段不能被修改
-    const loading = ElLoading.service({ text: '正在合成视频' });
+    const loading = showLoading('正在合成视频');
     // 没有用户手势时无法弹出保存对话框，合成后直接下载
     try {
       await saveRenderedVideo(target => renderTimeline(tracks, { width: player.playerWidth, height: player.playerHeight }, target), async() => new WritableStream<Uint8Array>({

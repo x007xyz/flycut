@@ -1,4 +1,4 @@
-import { ElMessage } from 'element-plus';
+import { message } from '@/lib/feedback';
 import { getMD5 } from '@/class/Base';
 import { AudioTrack } from '@/class/AudioTrack';
 import { ImageTrack } from '@/class/ImageTrack';
@@ -122,7 +122,7 @@ async function importAsset(file: File, kind: MediaKind, task: PendingAsset): Pro
   } catch (error) {
     console.error(error);
     if (!existing) await assetStore.remove(id).catch(() => {});
-    ElMessage.error(`${failures[kind]}：${file.name}`);
+    message.error(`${failures[kind]}：${file.name}`);
     return null;
   }
 }
@@ -165,10 +165,10 @@ export async function importMedia(files: Iterable<File>) {
   const skipped = list.filter(file => !mediaKind(file)).map(file => file.name);
   const large = supported.filter(({ file }) => file.size > largeFileBytes).map(({ file }) => file.name);
   if (large.length) {
-    ElMessage.warning({ message: `${large.join('、')} 超过 2 GB：导入时不会压缩，处理和导出会占用大量内存；工程包和剪映草稿不支持超过 4 GB`, duration: 8000 });
+    message.warning(`${large.join('、')} 超过 2 GB：导入时不会压缩，处理和导出会占用大量内存；工程包和剪映草稿不支持超过 4 GB`, { duration: 8000 });
   }
-  if (!supported.length) ElMessage.warning('请导入视频、图片或音频文件');
-  else if (skipped.length) ElMessage.warning(`已跳过不支持的文件：${skipped.join('、')}`);
+  if (!supported.length) message.warning('请导入视频、图片或音频文件');
+  else if (skipped.length) message.warning(`已跳过不支持的文件：${skipped.join('、')}`);
   resources.pending.push(...supported.map(({ task }) => task));
   const records: AssetRecord[] = [];
   // 依次处理，保持选择顺序

@@ -4,16 +4,16 @@
       <span class="text-blue-400 mr-1 w-20 inline-block">{{ playTime }}</span>/<span class="ml-2 w-20">{{ allTime }}</span>
     </div>
     <div class="m-auto flex items-center">
-      <ElIcon :size="24" class="cursor-pointer box-content" :class="[disable ? 'cursor-not-allowed' : 'cursor-pointer']">
-        <VideoPause v-show="!store.isPause" @click="pauseVideo" />
-        <VideoPlay v-show="store.isPause" @click="startPlay" />
-      </ElIcon>
+      <span class="player-toggle flex size-6 items-center justify-center" :class="[disable ? 'cursor-not-allowed' : 'cursor-pointer']">
+        <CirclePause v-show="!store.isPause" class="size-6" @click="pauseVideo" />
+        <CirclePlay v-show="store.isPause" class="size-6" @click="startPlay" />
+      </span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { VideoPlay, VideoPause } from '@element-plus/icons-vue';
+  import { CirclePause, CirclePlay } from '@lucide/vue';
   import { ref, computed, watch } from 'vue';
   import { formatPlayerTime, preciseInterval } from '@/utils/common';
   import { usePlayerState } from '@/stores/playerState';

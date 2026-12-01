@@ -39,13 +39,13 @@ test('exports a JianYing draft with media, placement and text', async({ page }) 
 
   await page.locator('.project-menu').click();
   await page.getByText('导出剪映草稿', { exact: true }).click();
-  await page.locator('.el-message-box input').fill('C:/JianYing/Drafts');
+  await page.locator('[data-slot="dialog-content"] input').fill('C:/JianYing/Drafts');
   const download = page.waitForEvent('download');
-  await page.locator('.el-message-box').getByRole('button', { name: '导出' })
+  await page.locator('[data-slot="dialog-content"]').getByRole('button', { name: '导出' })
     .click();
   const file = await download;
   // 剪映视频没有循环动画，提示用户这个动画被省略了
-  const warning = page.locator('.el-message-box', { hasText: '部分动画未导出' });
+  const warning = page.locator('[data-slot="dialog-content"]', { hasText: '部分动画未导出' });
   await expect(warning).toContainText('画面「模糊进入」');
   await expect(warning).toContainText('画面循环「呼吸」');
   await expect(warning).toContainText('文字循环「摇摆」（入场和出场占满了片段）');

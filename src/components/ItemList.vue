@@ -6,11 +6,6 @@
     <div class="min-h-full flex flex-col overflow-hidden dark:border-darker border-gray-300">
       <div class="h-12 dark:border-darker border-gray-300 flex items-center justify-between">
         <span class="inline leading-10 pl-3 select-none">{{ title }}</span>
-        <!--
- <ElIcon :size="16" class="mr-3 mt-1 float-right cursor-pointer p-2 box-content" @click="switchCollapse">
-          <Fold />
-        </ElIcon> 
--->
         <i class="iconfont icon-shuangjiantou_zuo_line" @click="switchCollapse" />
       </div>
       <MediaPanel v-if="activeKey === 'media'" />

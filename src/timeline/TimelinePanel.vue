@@ -38,7 +38,7 @@
   import { usePlayerState } from '@/stores/playerState';
   import { usePageState } from '@/stores/pageState';
   import { baseFps } from '@/data/trackConfig';
-  import { ElMessage } from 'element-plus';
+  import { message } from '@/lib/feedback';
   import { assetDragType, insertAsset } from '@/utils/importMedia';
   import { useResourceState } from '@/stores/resourceStore';
   const resources = useResourceState();
@@ -113,7 +113,7 @@
     event.stopPropagation();
     const record = assetId && resources.assets.find(({ id }) => id === assetId);
     if (record) await insertAsset(record);
-    else if (!assetId) ElMessage.warning('请先在左侧“资源”中导入文件，再把资源拖到时间轴');
+    else if (!assetId) message.warning('请先在左侧“资源”中导入文件，再把资源拖到时间轴');
   }
 </script>
 
