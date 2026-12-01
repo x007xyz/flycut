@@ -1,4 +1,4 @@
-import { uniqueId } from 'lodash-es';
+import { cloneDeep, uniqueId } from 'lodash-es';
 import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { BaseTractItem, TrackType } from './Base';
 import { getTextRect } from '@/utils/common';
@@ -110,6 +110,18 @@ export class TextTrack implements BaseTractItem {
       background: this.textBackgroundColor
     });
     return Promise.resolve();
+  }
+  split(cutFrame: number) {
+    const copy = new TextTrack(this.source, cutFrame);
+    copy.end = this.end;
+    copy.frameCount = this.frameCount;
+    Object.assign(copy, { _content: this._content, _fontSize: this._fontSize, _fontFamily: this._fontFamily, fill: this.fill, stroke: this.stroke, textBackgroundColor: this.textBackgroundColor, name: this.name, centerX: this.centerX, centerY: this.centerY, scale: this.scale });
+    copy.calcSize();
+    // 入场动画留在前半段，出场动画移到后半段
+    copy.animations = { ...cloneDeep(this.animations), in: defaultAnimations().in };
+    this.animations.out = defaultAnimations().out;
+    this.end = cutFrame;
+    return copy;
   }
   id: string;
   name: string;

@@ -24,7 +24,7 @@ type MediaSource = AudioSource | ImageSource | VideoSource;
 type DraftTrack = Timing & (
     { type: 'audio'; source: Omit<AudioSource, 'url'>; trim: Trim }
   | ({ type: 'video'; source: Omit<VideoSource, 'url'>; trim: Trim; placement: Placement & Size } & Animations)
-  | ({ type: 'image'; source: Omit<ImageSource, 'url'>; placement: Placement & Size } & Animations)
+  | ({ type: 'image'; source: Omit<ImageSource, 'url'>; playOffset?: number; placement: Placement & Size } & Animations)
   | ({ type: 'text'; source: TextSource; placement: Placement } & Animations)
 );
 
@@ -74,7 +74,7 @@ function captureBase(track: Track): DraftTrack {
     return { ...timing, type: 'video', source: mediaReference(track.source), trim, placement: geometryOf(track) };
   }
   if (track instanceof ImageTrack) {
-    return { ...timing, type: 'image', source: mediaReference(track.source), placement: geometryOf(track) };
+    return { ...timing, type: 'image', source: mediaReference(track.source), ...(track.playOffset ? { playOffset: track.playOffset } : {}), placement: geometryOf(track) };
   }
   const { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor } = track;
   return {
@@ -113,6 +113,8 @@ interface PackedClip {
   vo?: number; fi?: number; fo?: number;
   // 播放速度倍数
   sp?: number;
+  // 动图从第几帧开始播放
+  po?: number;
   x?: number; y?: number; z?: number; w?: number; h?: number;
   // 裁剪百分比 [左, 上, 右, 下]
   cp?: [number, number, number, number];
@@ -191,6 +193,7 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
       if (item.trim.fadeOut) clip.fo = item.trim.fadeOut;
       if (item.trim.speed !== undefined && item.trim.speed !== 1) clip.sp = item.trim.speed;
     }
+    if (item.type === 'image' && item.playOffset) clip.po = item.playOffset;
     if ('placement' in item) {
       const placement = item.placement as Placement & Partial<Size>;
       if (placement.centerX) clip.x = round(placement.centerX);
@@ -252,6 +255,7 @@ function unpack(packed: Record<string, unknown>): Draft {
     if (!record(asset)) throw new Error('Invalid asset reference');
     const source = compact({ id: asset.id, name: asset.n, format: asset.f, duration: asset.d, width: asset.w, height: asset.h });
     const item: Record<string, unknown> = { ...timing, type, source };
+    if (type === 'image' && clip.po) item.playOffset = clip.po;
     if (type !== 'image') item.trim = { offsetL: clip.l ?? 0, offsetR: clip.r ?? 0, silent: clip.m === 1, volume: clip.vo ?? 100, fadeIn: clip.fi ?? 0, fadeOut: clip.fo ?? 0, speed: clip.sp ?? 1 };
     if (type !== 'audio') {
       item.placement = { ...placement, width: clip.w, height: clip.h };
@@ -323,6 +327,7 @@ function validTrack(track: unknown, type: string) {
   }
   // Media references are content hashes from the importers, not filesystem paths.
   if (typeof source.id !== 'string' || !/^[a-f0-9]{64}$/.test(source.id) || !strings(source, 'format')) return false;
+  if (type === 'image' && track.playOffset !== undefined && !(Number.isFinite(track.playOffset) && (track.playOffset as number) >= 0)) return false;
   if (type !== 'image' && (!numbers(source, 'duration') || !record(trim) || !numbers(trim, 'offsetL', 'offsetR')
     || (trim.silent !== undefined && typeof trim.silent !== 'boolean')
     || ['volume', 'fadeIn', 'fadeOut'].some(key => trim[key] !== undefined && !(Number.isFinite(trim[key]) && (trim[key] as number) >= 0))
@@ -412,7 +417,7 @@ export async function restoreDraft(json: string) {
       return Object.assign(new AudioTrack({ ...item.source, url }, start), timing, audioOf(item.trim));
     }
     if (type === 'image') {
-      return Object.assign(new ImageTrack({ ...item.source, url }, start), timing, geometryOf(item.placement), { animations: withDefaults(item.animations) });
+      return Object.assign(new ImageTrack({ ...item.source, url }, start), timing, geometryOf(item.placement), { playOffset: item.playOffset ?? 0, animations: withDefaults(item.animations) });
     }
     return Object.assign(new VideoTrack({ ...item.source, url }, start), timing, geometryOf(item.placement), {
       ...audioOf(item.trim), animations: withDefaults(item.animations)

@@ -323,7 +323,7 @@
   },
   {
     "name": "split_clip",
-    "description": "Split a video clip at a timeline time in seconds. Returns both resulting clips.",
+    "description": "Split a clip at a timeline time in seconds. Returns both resulting clips.",
     "inputSchema": {
       "type": "object",
       "properties": {

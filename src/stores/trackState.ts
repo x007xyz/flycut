@@ -204,10 +204,13 @@ export const useTrackState = defineStore('trackState', () => {
   }
   function splitSelected(frame: number) {
     const active = selectResource.value;
-    if (!active || active.type !== 'video' || frame <= active.start || frame >= active.end) return;
+    if (!active || frame <= active.start || frame >= active.end) return;
     history.flushHistory();
+    const { line, index } = selectTrackItem;
     const tail = active.split(frame);
-    addTrack(tail, false);
+    // 后半段紧跟在前半段后面，留在同一行，层级不变
+    trackList[line].list.splice(index + 1, 0, tail);
+    selectTrackItem.index = index + 1;
   }
 
   /** 改变选中音视频片段的速度：起点不动，按素材可见长度重新计算终点；与同轨片段重叠时挪到其他轨道 */

@@ -65,4 +65,20 @@ export class AudioTrack implements BaseTractItem {
     }
     releaseElementGain(this.audio);
   }
+  split(cutFrame: number) {
+    const copy = new AudioTrack(this.source, cutFrame);
+    copy.end = this.end;
+    copy.speed = this.speed;
+    copy.offsetL = this.offsetL + (cutFrame - this.start) * this.speed;
+    copy.offsetR = this.offsetR;
+    copy.silent = this.silent;
+    // 淡入留在前半段，淡出移到后半段
+    copy.volume = this.volume;
+    copy.fadeOut = this.fadeOut;
+    this.fadeOut = 0;
+    // 前半段的素材终点就是后半段的起点，避免时长取整后两段之间出现空隙或重叠
+    this.offsetR = this.frameCount - copy.offsetL;
+    this.end = cutFrame;
+    return copy;
+  }
 }
