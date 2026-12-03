@@ -171,6 +171,8 @@ function pixelScale(ctx: Context) {
 }
 
 export function drawText(ctx: Context, x: number, y: number, style: TextStyle) {
+  // 字号不是正数时画不出字，位图尺寸也会算出 NaN
+  if (!(style.fontSize > 0)) return;
   const scale = pixelScale(ctx);
   const entry = typeof OffscreenCanvas === 'undefined' ? null : renderText(style, scale);
   if (entry) {
