@@ -8,10 +8,13 @@ const loading = new Map<string, Promise<void>>();
 
 export const textureOf = (url: string) => textures.get(url);
 
+// 站内纹理按部署路径解析，内嵌图片原样使用
+const resolveTexture = (url: string) => (url.startsWith('data:') ? url : new URL(url.replace(/^\//, ''), new URL(import.meta.env.BASE_URL, location.href)).href);
+
 export function loadTexture(url: string) {
   let pending = loading.get(url);
   if (!pending) {
-    pending = fetch(url)
+    pending = fetch(resolveTexture(url))
       .then(response => {
         if (!response.ok) throw new Error(`Failed to load texture ${response.status}`);
         return response.blob();
