@@ -1,6 +1,7 @@
 import type { TimelineClip, TimelineDocument } from '@flycut/timeline-kit/core';
 import type { Track, TrackLineItem } from '@/class/Track';
 import { baseFps } from '@/data/trackConfig';
+import { type Keyed, timelineFrame } from '@/render/keyframes';
 
 const frameMs = (frame: number) => Math.round(frame * 1000 / baseFps);
 const msFrame = (ms: number) => Math.round(ms * baseFps / 1000);
@@ -21,6 +22,11 @@ function clipOf(track: Track): TimelineClip {
     clip.meta = { speed };
   }
   if ('source' in track && 'id' in track.source) clip.resource = track.source.id;
+  // 关键帧换算成时间轴位置后显示在片段上，被裁掉的不显示
+  if ('keyframes' in track && track.keyframes.length) {
+    const offsets = track.keyframes.map(({ frame }) => timelineFrame(track as Keyed, frame) - track.start).filter(offset => offset >= 0 && offset < track.end - track.start);
+    if (offsets.length) clip.markers = offsets.map(offset => ({ offsetMs: frameMs(offset) }));
+  }
   return clip;
 }
 
