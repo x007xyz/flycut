@@ -26,15 +26,12 @@ export class TextTrack implements BaseTractItem {
   fill: string;
   stroke?: string;
   textBackgroundColor?: string;
-  // 影响文本绘制的属性都使用getter/setter，在设置时，需要重新计算文本宽高
   _fontSize = 24;
   get fontSize() {
     return this._fontSize;
   }
   set fontSize(value: number) {
     this._fontSize = value;
-    // 绘制文本时，需要重新计算文本宽高
-    this.calcSize();
   }
   _fontFamily = 'Arial';
   get fontFamily() {
@@ -42,8 +39,6 @@ export class TextTrack implements BaseTractItem {
   }
   set fontFamily(value: string) {
     this._fontFamily = value;
-    // 绘制文本时，需要重新计算文本宽高
-    this.calcSize();
   }
   _content = '';
   get content() {
@@ -51,8 +46,6 @@ export class TextTrack implements BaseTractItem {
   }
   set content(value: string) {
     this._content = value;
-    // 绘制文本时，需要重新计算文本宽高
-    this.calcSize();
   }
   _bold = false;
   get bold() {
@@ -60,7 +53,6 @@ export class TextTrack implements BaseTractItem {
   }
   set bold(value: boolean) {
     this._bold = value;
-    this.calcSize();
   }
   _italic = false;
   get italic() {
@@ -68,7 +60,6 @@ export class TextTrack implements BaseTractItem {
   }
   set italic(value: boolean) {
     this._italic = value;
-    this.calcSize();
   }
   align: TextAlign = 'left';
   adjust: Adjust = noAdjust();
@@ -103,14 +94,13 @@ export class TextTrack implements BaseTractItem {
     this.centerX = 0;
     this.centerY = 0;
     this.scale = 100;
-
-    this.calcSize();
   }
-  calcSize() {
-    const { width, height } = getTextRect({ text: this._content, fontSize: this._fontSize, fontFamily: this._fontFamily, bold: this._bold, italic: this._italic });
-    // 计算文本宽高
-    this.height = height;
-    this.width = width;
+  // 宽高由文字排版得出，字体加载后自动更新
+  get width() {
+    return getTextRect({ text: this._content, fontSize: this._fontSize, fontFamily: this._fontFamily, bold: this._bold, italic: this._italic }).width;
+  }
+  get height() {
+    return getTextRect({ text: this._content, fontSize: this._fontSize, fontFamily: this._fontFamily, bold: this._bold, italic: this._italic }).height;
   }
   get drawWidth() {
     return this.width * this.scale / 100;
@@ -122,8 +112,6 @@ export class TextTrack implements BaseTractItem {
   centerX = 0;
   centerY = 0;
   scale = 100;
-  width = 0;
-  height = 0;
   getDrawX(width: number) {
     return width / 2 - this.drawWidth / 2 + this.centerX;
   }
@@ -157,7 +145,6 @@ export class TextTrack implements BaseTractItem {
       centerX: this.centerX, centerY: this.centerY, scale: this.scale, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity,
       keyframes: this.keyframes.map(keyframe => ({ ...keyframe, frame: keyframe.frame - shift }))
     });
-    copy.calcSize();
     // 入场动画留在前半段，出场动画移到后半段
     copy.animations = { ...cloneDeep(this.animations), in: defaultAnimations().in };
     this.animations.out = defaultAnimations().out;

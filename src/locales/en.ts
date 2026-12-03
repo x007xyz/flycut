@@ -187,6 +187,7 @@ const en: Record<string, string> = {
   背景: 'Background',
   粗体: 'Bold',
   斜体: 'Italic',
+  字体: 'Font',
   对齐: 'Align',
   左对齐: 'Left',
   居中: 'Center',

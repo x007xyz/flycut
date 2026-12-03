@@ -2,6 +2,7 @@ import { mappingFormItem } from '@/utils/formItemUtils';
 import { animationItems } from '@/data/animationItems';
 import { poseItems } from '@/data/keyframeItems';
 import { alignOptions, maskOptions, transitionOptions } from '@/render/scene';
+import { fontOptions } from '@/utils/fonts';
 // 元素属性配置
 export const Options = {
     attributes: [
@@ -28,6 +29,7 @@ export const Options = {
                                         mappingFormItem('Number', { attr: {
                                                 controlsPosition: 'right'
                                             }, name: '字号', mappingKey: 'fontSize', defaultValue: 24 }),
+                                        mappingFormItem('Select', { name: '字体', mappingKey: 'fontFamily', defaultValue: 'Arial', options: fontOptions }),
                                         mappingFormItem('TextArea', { attr: {
                                                 autosize: {
                                                     minRows: 1,
