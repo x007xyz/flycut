@@ -129,8 +129,8 @@ export function clearTextCache() {
   rendered.clear();
 }
 
-function renderText(style: TextStyle, scale: number) {
-  const key = JSON.stringify([style, scale, renderedFonts, textureVersion.value]);
+function renderText(style: TextStyle, pixels: number) {
+  const key = JSON.stringify([style, pixels, renderedFonts, textureVersion.value]);
   let entry = rendered.get(key);
   if (entry) {
     rendered.delete(key);
@@ -139,10 +139,10 @@ function renderText(style: TextStyle, scale: number) {
     if (!measure) return null;
     const { width, height } = layoutText(measure, style);
     const bleed = textBleed(style);
-    const [imageWidth, imageHeight] = [width, height].map(length => Math.max(1, Math.ceil((length + bleed * 2) * scale)));
-    // 阴影偏移或模糊特别大时位图会占用过多内存，改为直接画到画布上
-    if (imageWidth > maxBitmapSide || imageHeight > maxBitmapSide || imageWidth * imageHeight > maxBitmapArea) return null;
-    const image = new OffscreenCanvas(imageWidth, imageHeight);
+    const [boxWidth, boxHeight] = [width + bleed * 2, height + bleed * 2];
+    // 阴影偏移或模糊特别大时降低位图分辨率，避免占用过多内存
+    const scale = Math.min(pixels, maxBitmapSide / boxWidth, maxBitmapSide / boxHeight, Math.sqrt(maxBitmapArea / (boxWidth * boxHeight)));
+    const image = new OffscreenCanvas(Math.max(1, Math.ceil(boxWidth * scale)), Math.max(1, Math.ceil(boxHeight * scale)));
     const ctx = image.getContext('2d');
     if (!ctx) return null;
     ctx.setTransform(scale, 0, 0, scale, bleed * scale, bleed * scale);
@@ -165,8 +165,8 @@ export function drawText(ctx: Context, x: number, y: number, style: TextStyle) {
   const scale = pixelScale(ctx);
   const entry = typeof OffscreenCanvas === 'undefined' ? null : renderText(style, scale);
   if (entry) {
-    const { image, bleed } = entry;
-    ctx.drawImage(image, x - bleed, y - bleed, image.width / scale, image.height / scale);
+    const { image, bleed, scale: imageScale } = entry;
+    ctx.drawImage(image, x - bleed, y - bleed, image.width / imageScale, image.height / imageScale);
     return;
   }
   ctx.save();
