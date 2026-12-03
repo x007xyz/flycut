@@ -2,7 +2,9 @@
   <ul class="textList">
     <li v-for="(item, index) in templateList" :key="index" @click="$emit('addText', item)">
       <!-- <img :src="item" crossorigin="anonymous" alt=""> -->
-      <span class="text" :style="calcStyle(item)">{{ t('花字') }}</span>
+      <span class="text" :style="{ color: item.fill, backgroundColor: item.textBackgroundColor }">
+        <span v-if="item.stroke" class="stroke" :style="{ WebkitTextStroke: `4px ${item.stroke}` }" aria-hidden="true">{{ t('花字') }}</span>{{ t('花字') }}
+      </span>
     </li>
   </ul>
 </template>
@@ -13,33 +15,12 @@
   const emit = defineEmits({
     addText: (item: any) => true
   });
-
-  function calcStyle(item: { fill: string, stroke?: string, textBackgroundColor?: string }) {
-    const style: Record<string, string> = { color: item.fill };
-    const strokeWidth = 2;
-    const strokeColor = item.stroke;
-    if (strokeColor) {
-      style.textShadow = `-${strokeWidth}px -${strokeWidth}px ${strokeColor}, ${strokeWidth}px -${strokeWidth}px ${strokeColor}, -${strokeWidth}px ${strokeWidth}px ${strokeColor}, ${strokeWidth}px ${strokeWidth}px ${strokeColor}`;
-      // style.textStroke = `${strokeWidth}px ${strokeColor}`;
-    }
-    const backgroundColor = item.textBackgroundColor;
-    if (backgroundColor) {
-      style.backgroundColor = backgroundColor;
-    }
-    return style;
-  }
-
-  const style = computed(() => {
-    const strokeWidth = 2;
-    const strokeColor = 'red';
-    return {
-      textShadow: `-${strokeWidth}px -${strokeWidth}px red, ${strokeWidth}px -${strokeWidth}px red, -${strokeWidth}px ${strokeWidth}px red, ${strokeWidth}px ${strokeWidth}px ${strokeColor}`
-    };
-  });
 </script>
 
 <style lang="scss" scoped>
   .text {
+    position: relative;
+    z-index: 0;
     display: inline-block;
     font-size: 32px;
     border-radius: 8px;
@@ -47,9 +28,16 @@
     line-height: 1;
     font-weight: 800;
   }
+  // 与画布 drawText 一致：描边居中绘制，填充叠在描边之上
+  .stroke {
+    position: absolute;
+    inset: 8px;
+    z-index: -1;
+  }
   .textList {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 8px;
 
     li {
       position: relative;
@@ -57,16 +45,13 @@
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      width: 105px;
-      height: 105px;
+      aspect-ratio: 1;
       background: #f4f4f7;
       border-radius: 4px;
       text-align: center;
       // line-height: 105px;
       font-weight: 500;
       font-size: 16px;
-      margin-right: 8px;
-      margin-bottom: 8px;
       cursor: pointer;
 
       img {
@@ -88,10 +73,6 @@
         height: 100%;
         border: 1.5px solid #683cfd;
       }
-    }
-
-    li:nth-child(3n) {
-      margin-right: 0;
     }
   }
 </style>
