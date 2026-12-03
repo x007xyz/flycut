@@ -121,7 +121,9 @@
     if (command.type === 'clip:marker-move') {
       const { clipId, markerId, offsetMs } = command.payload as { clipId: string, markerId?: string, offsetMs: number };
       store.flushHistory();
-      moveKeyframe(store.trackList as TrackLineItem[], clipId, markerId, offsetMs);
+      const frame = moveKeyframe(store.trackList as TrackLineItem[], clipId, markerId, offsetMs);
+      // 拖到片段末端时播放头会停在片段外，移回关键帧实际所在的帧
+      if (frame !== undefined) playerStore.playStartFrame = frame;
       return false;
     }
     const run = delegated[command.type];
