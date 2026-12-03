@@ -82,7 +82,8 @@ export const initHotKey = () => {
         seek(store.frameCount);
         break;
       case 'escape':
-        store.clearSelection();
+        // 弹出层（取色器、下拉框等）打开时 Esc 只用来关闭它
+        if (!document.querySelector('[data-dismissable-layer]')) store.clearSelection();
         break;
       default:
         break;
