@@ -76,16 +76,18 @@ export function applyDocument(lines: TrackLineItem[], document: TimelineDocument
   lines.splice(0, lines.length, ...next);
 }
 
-/** 时间轴上拖动关键帧标记后，把关键帧移到新位置；落在别的关键帧上时替换它 */
+/** 时间轴上拖动关键帧标记后，把关键帧移到新位置；落在别的关键帧标记上时替换它 */
 export function moveKeyframe(lines: TrackLineItem[], clipId: string, markerId: string | undefined, offsetMs: number) {
   const track = lines.flatMap(line => line.list).find(item => item.id === clipId) as (Track & Keyed) | undefined;
   const keyframe = track && 'keyframes' in track ? track.keyframes[Number(markerId)] : undefined;
   if (!track || !keyframe) return false;
   const at = Math.min(Math.max(track.start + msFrame(offsetMs), track.start), track.end - 1);
+  // 和标记一样按取整后的时间轴帧比较
+  const shownAt = (frame: number) => Math.round(timelineFrame(track, frame));
+  if (shownAt(keyframe.frame) === at) return false;
   const frame = keyframeFrame(track, at);
-  const speed = track.speed ?? 1;
   track.keyframes = track.keyframes
-    .filter(other => other === keyframe || Math.abs(other.frame - frame) > speed / 2 + 1e-6)
+    .filter(other => other === keyframe || shownAt(other.frame) !== at)
     .map(other => (other === keyframe ? { ...other, frame } : other))
     .sort((a, b) => a.frame - b.frame);
   return true;
