@@ -122,6 +122,8 @@ function paintText(ctx: Context, style: TextStyle, scale: number) {
 // 同样的文字按画布像素比例画成位图缓存，每帧只贴图；字体或纹理加载后失效
 const rendered = new Map<string, { image: OffscreenCanvas, bleed: number, scale: number }>();
 let renderedFonts = 0;
+const maxBitmapSide = 8192;
+const maxBitmapArea = 4096 * 4096;
 export function clearTextCache() {
   renderedFonts++;
   rendered.clear();
@@ -137,7 +139,10 @@ function renderText(style: TextStyle, scale: number) {
     if (!measure) return null;
     const { width, height } = layoutText(measure, style);
     const bleed = textBleed(style);
-    const image = new OffscreenCanvas(Math.max(1, Math.ceil((width + bleed * 2) * scale)), Math.max(1, Math.ceil((height + bleed * 2) * scale)));
+    const [imageWidth, imageHeight] = [width, height].map(length => Math.max(1, Math.ceil((length + bleed * 2) * scale)));
+    // 阴影偏移或模糊特别大时位图会占用过多内存，改为直接画到画布上
+    if (imageWidth > maxBitmapSide || imageHeight > maxBitmapSide || imageWidth * imageHeight > maxBitmapArea) return null;
+    const image = new OffscreenCanvas(imageWidth, imageHeight);
     const ctx = image.getContext('2d');
     if (!ctx) return null;
     ctx.setTransform(scale, 0, 0, scale, bleed * scale, bleed * scale);
