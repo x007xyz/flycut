@@ -55,15 +55,17 @@ function isPaint(value: unknown): value is Paint {
     && value.stops.every(stop => isRecord(stop) && isNumber(stop.offset, 0, 1) && isColor(stop.color));
 }
 
+// 旧版 4px 换算到 1px 字号时是 400%，上限要留出余量
+const maxLength = 1000;
 const list = (value: unknown, valid: (item: Record<string, unknown>) => boolean) => Array.isArray(value) && value.length <= 16 && value.every(item => isRecord(item) && valid(item));
 
 export function isTextEffect(value: unknown): value is TextEffect {
   if (!isRecord(value)) return false;
   const { background } = value;
   return isPaint(value.fill)
-    && list(value.strokes, stroke => isColor(stroke.color) && isNumber(stroke.width, 0, 200))
-    && list(value.shadows, shadow => isColor(shadow.color) && isNumber(shadow.blur, 0, 200) && isNumber(shadow.x, -500, 500) && isNumber(shadow.y, -500, 500))
+    && list(value.strokes, stroke => isColor(stroke.color) && isNumber(stroke.width, 0, maxLength))
+    && list(value.shadows, shadow => isColor(shadow.color) && isNumber(shadow.blur, 0, maxLength) && isNumber(shadow.x, -maxLength, maxLength) && isNumber(shadow.y, -maxLength, maxLength))
     && (background === undefined || (isRecord(background) && isColor(background.color) && isNumber(background.opacity, 0, 100)
-      && isNumber(background.radius, 0, 200) && isNumber(background.padding, 0, 200)))
+      && isNumber(background.radius, 0, maxLength) && isNumber(background.padding, 0, maxLength)))
     && isNumber(value.letterSpacing, -100, 200) && isNumber(value.lineHeight, 0.5, 5);
 }
