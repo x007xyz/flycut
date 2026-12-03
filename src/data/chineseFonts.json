@@ -254,7 +254,6 @@
     "family": "KingHwa_OldSong",
     "package": "@chinese-fonts/jhlst",
     "css": [
-      "https://cdn.jsdelivr.net/npm/@chinese-fonts/jhlst@3.0.0/dist/京華老宋体v1_007/result.css",
       "https://cdn.jsdelivr.net/npm/@chinese-fonts/jhlst@3.0.0/dist/京華老宋体v2_002/result.css"
     ]
   },
@@ -575,7 +574,6 @@
     "family": "MuzaiPixel",
     "package": "@chinese-fonts/mzxst",
     "css": [
-      "https://cdn.jsdelivr.net/npm/@chinese-fonts/mzxst@3.0.0/dist/MZPXflat/result.css",
       "https://cdn.jsdelivr.net/npm/@chinese-fonts/mzxst@3.0.0/dist/MZPXorig/result.css"
     ]
   },

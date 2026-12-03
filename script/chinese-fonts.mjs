@@ -20,14 +20,17 @@ async function faceOf(url) {
   const css = await (await fetch(url)).text();
   const family = css.match(/font-family:\s*"([^"]+)"/)?.[1];
   const weight = Number(css.match(/font-weight:\s*(\d+)/)?.[1] ?? 400);
-  return family && { family, weight, url };
+  const style = css.match(/font-style:\s*(\w+)/)?.[1] ?? 'normal';
+  return family && { family, weight, style, url };
 }
 
 async function fontsOf(name, labels) {
   const { version } = await json(`https://registry.npmjs.org/${name}/latest`);
   const { files } = await json(`https://data.jsdelivr.com/v1/packages/npm/${name}@${version}?structure=flat`);
   const stylesheets = files.filter(file => file.name.endsWith('/result.css'));
-  const faces = (await Promise.all(stylesheets.map(file => faceOf(`${cdn}/${name}@${version}${file.name}`)))).filter(Boolean);
+  const loaded = (await Promise.all(stylesheets.map(file => faceOf(`${cdn}/${name}@${version}${file.name}`)))).filter(Boolean);
+  // 同名同字重同样式的多个版本（如京華老宋体 v1/v2）会互相覆盖字形，只保留最后一个
+  const faces = [...new Map(loaded.map(face => [`${face.family}:${face.weight}:${face.style}`, face])).values()];
   const families = [...new Set(faces.map(face => face.family))];
   const key = name.slice('@chinese-fonts/'.length);
   // 同一字体有多个字重时，常规字重排在最前
