@@ -79,7 +79,7 @@ describe('text attribute preview', () => {
     vi.stubGlobal('OffscreenCanvas', class {
       getContext() { return null; }
     });
-    expect(() => new TextTrack({ content: 'text', fill: '#fff', fontSize: 24, fontFamily: 'Arial', name: 'Text' }, 0))
+    expect(() => new TextTrack({ content: 'text', fill: '#fff', fontSize: 24, fontFamily: 'Arial', name: 'Text' }, 0).width)
       .toThrow('Canvas 2D context is not supported');
   });
 });

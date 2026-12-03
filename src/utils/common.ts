@@ -12,7 +12,6 @@ export function formatPlayerTime(frameCount: number) {
     return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}:${f < 10 ? '0' : ''}${f}`;
 }
 
-let measureContext: OffscreenCanvasRenderingContext2D | null = null;
 const textRects = new Map<string, { width: number, height: number, lineHeight: number, lines: string[] }>();
 let measuredVersion = -1;
 
@@ -27,8 +26,7 @@ export function getTextRect({ text = 'Hello World', fontSize = 40, fontFamily = 
     if (cached) return cached;
 
     const padding = 4;
-    measureContext ??= new OffscreenCanvas(1, 1).getContext('2d');
-    const ctx = measureContext;
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d');
 
     if (!ctx) {
         throw new Error('Canvas 2D context is not supported');
