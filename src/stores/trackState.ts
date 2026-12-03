@@ -151,7 +151,7 @@ export const useTrackState = defineStore('trackState', () => {
       const { hasOverlap, insertIndex } = checkTrackListOverlap(line.list, newItem);
       if (!hasOverlap) {
         line.list.splice(insertIndex, 0, newItem);
-        selectTrackItem.line = index;
+        selectTrackItem.line = trackList.indexOf(line);
         selectTrackItem.index = insertIndex;
         return;
       }
@@ -162,14 +162,14 @@ export const useTrackState = defineStore('trackState', () => {
         type: newItem.type,
         list: [newItem]
       });
-      selectTrackItem.line = 0;
+      selectTrackItem.line = trackList.length - 1;
       selectTrackItem.index = 0;
     } else {
       trackList.unshift({
         type: newItem.type,
         list: [newItem]
       });
-      selectTrackItem.line = trackList.length - 1;
+      selectTrackItem.line = 0;
       selectTrackItem.index = 0;
     }
   }
