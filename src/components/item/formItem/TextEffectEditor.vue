@@ -134,7 +134,8 @@
 
   function setFillType(type: Paint['type']) {
     if (!effect.value || effect.value.fill.type === type) return;
-    const color = paintColor(effect.value.fill);
+    // 旧草稿的颜色可能被清空，画布不接受空颜色
+    const color = paintColor(effect.value.fill) || '#FFFFFF';
     effect.value.fill = type === 'solid'
       ? { type, color }
       : type === 'linear'
