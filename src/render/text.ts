@@ -86,10 +86,12 @@ function paintText(ctx: Context, style: TextStyle, scale: number) {
   setLetterSpacing(ctx, length(effect.letterSpacing));
   ctx.textBaseline = 'top';
   ctx.lineJoin = 'round';
-  const top = (height - lines.length * fontSize) / 2;
+  // 每行在自己的行高内垂直居中
+  const top = (lineHeight - fontSize) / 2;
   const shift = alignShift[style.align ?? 'left'];
   const each = (draw: (line: string, x: number, y: number) => void) => lines.forEach((line, index) => draw(line, (width - widths[index]) * shift, top + index * lineHeight));
-  const strokes = [...effect.strokes].sort((a, b) => b.width - a.width);
+  // 宽度为 0 时 canvas 会忽略 lineWidth，沿用上一次的宽度，要跳过
+  const strokes = effect.strokes.filter(stroke => stroke.width > 0).sort((a, b) => b.width - a.width);
   // 阴影按文字和最外层描边的轮廓投射：轮廓画在画面外，只把阴影偏移回来
   const away = width + height + textBleed(style) * 4;
   effect.shadows.forEach(({ color, blur, x, y }) => {
