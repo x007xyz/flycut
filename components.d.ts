@@ -101,7 +101,6 @@ declare module '@vue/runtime-core' {
     TabsList: typeof import('./src/components/ui/tabs/TabsList.vue')['default']
     TabsTrigger: typeof import('./src/components/ui/tabs/TabsTrigger.vue')['default']
     Textarea: typeof import('./src/components/ui/textarea/Textarea.vue')['default']
-    TextEffectEditor: typeof import('./src/components/item/formItem/TextEffectEditor.vue')['default']
     TextIcon: typeof import('./src/components/icons/TextIcon.vue')['default']
     TextPanel: typeof import('./src/components/TextPanel/index.vue')['default']
     TextTemplate: typeof import('./src/components/TextPanel/TextTemplate.vue')['default']
