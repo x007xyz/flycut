@@ -15,7 +15,9 @@ export interface WebFont {
 export const webFonts: WebFont[] = chineseFonts;
 const fontsByFamily = new Map(webFonts.map(font => [font.family, font]));
 
-export const fontOptions = [{ label: 'Arial', value: 'Arial' }, ...webFonts.map(({ name, family }) => ({ label: name, value: family }))];
+// 每个字体包自带用该字体字形绘制的 preview.svg，下拉选项直接展示，不必先加载字体
+const previewOf = ({ css }: WebFont) => css[0].replace(/[^/]+$/, 'preview.svg');
+export const fontOptions = [{ label: 'Arial', value: 'Arial' }, ...webFonts.map(font => ({ label: font.name, value: font.family, preview: previewOf(font) }))];
 
 // 有字形加载完成时自增；文字尺寸和画面据此重新测量、重绘
 export const fontVersion = ref(0);
