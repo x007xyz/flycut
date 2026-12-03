@@ -88,7 +88,17 @@
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem v-for="option in componentData.options" :key="option.value" :value="option.value || emptyOption">{{ t(option.label) }}</SelectItem>
+          <SelectItem
+            v-for="option in componentData.options"
+            :key="option.value"
+            :value="option.value || emptyOption"
+            :class="option.preview && 'flex-col items-start gap-1'"
+          >
+            {{ t(option.label) }}
+            <template v-if="option.preview" #extra>
+              <img :src="option.preview" :alt="option.label" loading="lazy" class="h-7 w-auto max-w-full dark:invert">
+            </template>
+          </SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -105,6 +115,7 @@
       <ColorPicker v-model="formValue" v-bind="componentData.attr" />
     </div>
   </div>
+  <TextEffectEditor v-else-if="componentData.dataType === 'TextEffect'" />
   <div class="formItem" v-else-if="componentData.dataType === 'Flex'">
     <span class="formTitle" v-show="componentData.name">{{ t(componentData.name) }}</span>
     <div class="formContentFlex">
@@ -127,6 +138,7 @@
   import { Switch } from '@/components/ui/switch';
   import AttrContainer from '@/components/item/formItem/AttrContainer.vue';
   import KeyframeControl from '@/components/item/formItem/KeyframeControl.vue';
+  import TextEffectEditor from '@/components/item/formItem/TextEffectEditor.vue';
   import { ref, computed } from 'vue';
   import { useTrackState } from '@/stores/trackState';
   import { storeToRefs } from 'pinia';

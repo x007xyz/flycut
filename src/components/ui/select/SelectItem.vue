@@ -20,6 +20,7 @@
     <SelectItemText>
       <slot />
     </SelectItemText>
+    <slot name="extra" />
   </SelectItem>
 </template>
 

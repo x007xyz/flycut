@@ -1,7 +1,7 @@
 import type { VideoSample } from 'mediabunny';
 import { imageDecoder, videoDecoder } from '@/utils/webcodecs';
 import { croppedRect, type Crop, type Layer, type Mask, type Rect, type Scene } from './scene';
-import { drawText, layoutText, textPadding } from './text';
+import { drawText, layoutText, textBleed } from './text';
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type MediaLayer = Exclude<Layer, { kind: 'text' }>;
@@ -137,8 +137,7 @@ function boxOf(ctx: Context, layer: Layer): Rect {
 }
 
 // 文字的转场擦除按文字框裁剪，框外留出背景、描边和超出行高的字形
-function clipText(ctx: Context, rect: Rect, crop: Crop, fontSize: number) {
-  const bleed = textPadding + 2 + fontSize * 0.5;
+function clipText(ctx: Context, rect: Rect, crop: Crop, bleed: number) {
   const box = croppedRect({ x: rect.x - bleed, y: rect.y - bleed, width: rect.width + bleed * 2, height: rect.height + bleed * 2 }, crop);
   ctx.beginPath();
   ctx.rect(box.x, box.y, box.width, box.height);
@@ -162,7 +161,7 @@ export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
     ctx.clip(mask.invert ? 'evenodd' : 'nonzero');
   }
   if (layer.kind === 'text') {
-    if (textCrop) clipText(ctx, rect, textCrop, layer.style.fontSize);
+    if (textCrop) clipText(ctx, rect, textCrop, textBleed(layer.style));
     drawText(ctx, layer.x, layer.y, layer.style);
   } else if (image) {
     if (layer.crop) drawCropped(ctx, image, rect, layer.crop);

@@ -63,7 +63,9 @@
   import { useTrackState } from '@/stores/trackState';
   import { buildScene, croppedRect, frameKey, hasTransition, previousClips, type Crop, type Layer, type Mask, type Track } from '@/render/scene';
   import { drawLayer, loadFrameSources, maskClipPath } from '@/render/drawFrame';
-  import { textPadding } from '@/render/text';
+  import { textBleed } from '@/render/text';
+  import { textureVersion } from '@/render/textures';
+  import { fontVersion } from '@/utils/fonts';
   import { poseAt, setPose } from '@/render/keyframes';
   import type { VideoTrack } from '@/class/VideoTrack';
   import type { TextTrack } from '@/class/TextTrack';
@@ -82,7 +84,7 @@
   const moveTarget = ref();
   // 文字描边、背景和超出行高的字形（如越南语声调符号）可能超出文字框
   function bleedOf(layer: Layer) {
-    return layer.kind === 'text' ? textPadding + 2 + layer.style.fontSize * 0.5 : 0;
+    return layer.kind === 'text' ? textBleed(layer.style) : 0;
   }
   interface TargetItem {
     id: string;
@@ -175,7 +177,7 @@
     const current = toRaw(scene.value);
     const ratio = (window.devicePixelRatio || 1) * props.zoom;
     // 动画变换由 CSS 完成，不需要重绘画面
-    const key = `${ratio}:${frameKey({ ...current, layers: current.layers.map(({ motion, ...layer }) => layer as Layer) })}`;
+    const key = `${ratio}:${fontVersion.value}:${textureVersion.value}:${frameKey({ ...current, layers: current.layers.map(({ motion, ...layer }) => layer as Layer) })}`;
     if (key === painted.key) return;
     const sources = await loadFrameSources(current);
     try {
@@ -212,7 +214,7 @@
   }
   // 同一时间只解码绘制一帧，期间的变化在完成后按最新画面再画一次，见 serialTask
   const paint = serialTask(paintLatest);
-  watch([scene, () => props.zoom, () => store.ingLoadingCount], paint, { deep: true, flush: 'post', immediate: true });
+  watch([scene, () => props.zoom, () => store.ingLoadingCount, fontVersion, textureVersion], paint, { deep: true, flush: 'post', immediate: true });
   const draggableOptions = reactive({
     target: moveTarget,
     className: 'cc-move',

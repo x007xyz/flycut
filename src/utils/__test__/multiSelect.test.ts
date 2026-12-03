@@ -33,6 +33,15 @@ function starts(store: ReturnType<typeof useTrackState>) {
 }
 
 describe('multi-select', () => {
+  it('selects the newly added clip when it opens a new row', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const clips = [0, 0, 0].map(start => new VideoTrack(source, start));
+    clips.forEach(clip => {
+      store.addTrack(clip);
+      expect(store.selectResource?.id).toBe(clip.id);
+    });
+  });
   it('falls back to the single selected clip when another clip is selected directly', () => {
     const { store, ids } = threeClips();
     store.setSelection([ids[0], ids[1]], ids[1]);
