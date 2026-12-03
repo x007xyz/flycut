@@ -18,7 +18,7 @@ import { gainEnvelope, scheduleGain, type GainEnvelope } from './audioGain';
 import { encoderConfig, loadExportSettings, type ExportSettings } from './exportSettings';
 import { stretchChannels } from './timeStretch';
 import { audioDecoder, imageDecoder, videoDecoder, type MediaAsset } from './webcodecs';
-import { loadTrackFonts } from './fonts';
+import { loadTextAssets } from './fonts';
 
 export type { Track };
 
@@ -198,7 +198,7 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
     return (await iterator.next()).value ?? null;
   };
   try {
-    await loadTrackFonts(tracks);
+    await loadTextAssets(tracks);
     const audioSources = await audioClips(tracks);
     await output.start();
 

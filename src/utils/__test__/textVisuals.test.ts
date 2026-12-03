@@ -73,6 +73,24 @@ describe('text visuals', () => {
     });
   });
 
+  it('round-trips layered effects and migrates legacy fill, stroke and background', async() => {
+    const track = styled();
+    track.effect = {
+      fill: { type: 'linear', angle: 90, stops: [{ offset: 0, color: '#ff0' }, { offset: 1, color: '#f00' }] },
+      strokes: [{ color: '#000', width: 20 }, { color: '#fff', width: 8 }],
+      shadows: [{ color: '#f0f', blur: 30, x: 0, y: 0 }],
+      background: { color: '#000', opacity: 60, radius: 20, padding: 15 },
+      letterSpacing: 10, lineHeight: 1.5
+    };
+    const { lines } = await restoreDraft(encodeDraft(captureTimeline([{ type: 'text', list: [track] }]), 60, 0));
+    expect((lines[0].list[0] as TextTrack).effect).toEqual(track.effect);
+
+    const [legacy] = captureTimeline([{ type: 'text', list: [styled()] }])[0].tracks;
+    Object.assign(legacy.source, { effect: undefined, fill: '#123456', stroke: '#000', textBackgroundColor: '#fff' });
+    const restored = (await restoreDraft(encodeDraft([{ type: 'text', main: false, tracks: [legacy] }], 60, 0))).lines[0].list[0] as TextTrack;
+    expect(restored.effect).toMatchObject({ fill: { type: 'solid', color: '#123456' }, strokes: [{ color: '#000', width: 20 }], background: { color: '#fff', padding: 20 }});
+  });
+
   it('does not add a keyframe when a position field commits its unchanged value', () => {
     const track = styled();
     const store = useTrackState();

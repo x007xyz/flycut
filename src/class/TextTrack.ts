@@ -5,6 +5,7 @@ import type { Keyframe } from '@/render/keyframes';
 import type { BaseTractItem, TrackType } from './Base';
 import { getTextRect } from '@/utils/common';
 import { drawText } from '@/render/text';
+import { effectFrom, legacyLength, paintColor, type TextEffect } from '@/render/textEffect';
 
 export interface TextSource {
   content: string,
@@ -16,16 +17,37 @@ export interface TextSource {
   bold?: boolean,
   italic?: boolean,
   align?: TextAlign,
+  // 分层花字样式；旧草稿只有 fill、stroke、textBackgroundColor，读取时转换
+  effect?: TextEffect,
   name: string
 }
 
 export class TextTrack implements BaseTractItem {
   source: TextSource;
   animations: ClipAnimations = defaultAnimations();
-  // 文本内容
-  fill: string;
-  stroke?: string;
-  textBackgroundColor?: string;
+  effect: TextEffect;
+  // 单色填充、第一层描边和背景色的简便读写，供属性面板和命令使用
+  get fill() {
+    return paintColor(this.effect.fill);
+  }
+  set fill(color: string) {
+    this.effect.fill = { type: 'solid', color };
+  }
+  get stroke() {
+    return this.effect.strokes[0]?.color;
+  }
+  set stroke(color: string | undefined) {
+    const [first, ...rest] = this.effect.strokes;
+    this.effect.strokes = color ? [first ? { ...first, color } : { color, width: legacyLength(this._fontSize) }, ...rest] : rest;
+  }
+  get textBackgroundColor() {
+    return this.effect.background?.color;
+  }
+  set textBackgroundColor(color: string | undefined) {
+    const length = legacyLength(this._fontSize);
+    if (color) this.effect.background = { opacity: 100, radius: length, padding: length, ...this.effect.background, color };
+    else delete this.effect.background;
+  }
   _fontSize = 24;
   get fontSize() {
     return this._fontSize;
@@ -75,9 +97,7 @@ export class TextTrack implements BaseTractItem {
     this.source = source;
     // 设置文字信息
     this._content = source.content;
-    this.fill = source.fill;
-    this.stroke = source.stroke;
-    this.textBackgroundColor = source.textBackgroundColor;
+    this.effect = source.effect ? cloneDeep(source.effect) : effectFrom(source);
     this._fontSize = source.fontSize;
     this._fontFamily = source.fontFamily;
     this._bold = source.bold ?? false;
@@ -96,11 +116,15 @@ export class TextTrack implements BaseTractItem {
     this.scale = 100;
   }
   // 宽高由文字排版得出，字体加载后自动更新
+  get rect() {
+    const { _content: text, _fontSize: fontSize, _fontFamily: fontFamily, _bold: bold, _italic: italic, effect: { letterSpacing, lineHeight }} = this;
+    return getTextRect({ text, fontSize, fontFamily, bold, italic, letterSpacing: letterSpacing * fontSize / 100, lineHeight });
+  }
   get width() {
-    return getTextRect({ text: this._content, fontSize: this._fontSize, fontFamily: this._fontFamily, bold: this._bold, italic: this._italic }).width;
+    return this.rect.width;
   }
   get height() {
-    return getTextRect({ text: this._content, fontSize: this._fontSize, fontFamily: this._fontFamily, bold: this._bold, italic: this._italic }).height;
+    return this.rect.height;
   }
   get drawWidth() {
     return this.width * this.scale / 100;
@@ -124,9 +148,7 @@ export class TextTrack implements BaseTractItem {
       content: this.content,
       fontSize: this.fontSize * this.scale / 100,
       fontFamily: this.fontFamily,
-      fill: this.fill,
-      stroke: this.stroke,
-      background: this.textBackgroundColor,
+      effect: this.effect,
       bold: this.bold,
       italic: this.italic,
       align: this.align
@@ -141,7 +163,7 @@ export class TextTrack implements BaseTractItem {
     const shift = cutFrame - this.start;
     Object.assign(copy, {
       _content: this._content, _fontSize: this._fontSize, _fontFamily: this._fontFamily, _bold: this._bold, _italic: this._italic, align: this.align,
-      fill: this.fill, stroke: this.stroke, textBackgroundColor: this.textBackgroundColor, name: this.name,
+      effect: cloneDeep(this.effect), name: this.name,
       centerX: this.centerX, centerY: this.centerY, scale: this.scale, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity,
       keyframes: this.keyframes.map(keyframe => ({ ...keyframe, frame: keyframe.frame - shift }))
     });
