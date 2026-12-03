@@ -8,6 +8,7 @@ import { baseFps } from '@/data/trackConfig';
 import { active, animationPresets, type AnimationKind } from '@/render/animation';
 import { previousClips, transitionFrames, type Crop, type Size, type Track } from '@/render/scene';
 import { poseAt, timelineFrame, type Pose } from '@/render/keyframes';
+import { defaultLineHeight } from '@/render/textEffect';
 import { assetStore } from '@/storage/assets';
 import { jianyingAnimations } from './animations';
 import { jianyingTransitions, keyframeList, maskConfig } from './effects';
@@ -233,7 +234,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
       background_style: 1, background_color: `#${color(track.textBackgroundColor, [0, 0, 0]).map(c => Math.round(c * 255).toString(16)
 .padStart(2, '0'))
 .join('')}`,
-      background_alpha: 1, background_round_radius: 0, background_height: 0.14, background_width: 0.14,
+      background_alpha: (track.effect.background?.opacity ?? 100) / 100, background_round_radius: 0, background_height: 0.14, background_width: 0.14,
       background_horizontal_offset: 0, background_vertical_offset: 0
     } : {};
     materials.texts.push({
@@ -324,6 +325,13 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
   function textEffects(segment: Json, track: TextTrack) {
     if (track.fontFamily !== 'Arial') skipped.add(`文字字体「${fontOptions.find(option => option.value === track.fontFamily)?.label ?? track.fontFamily}」`);
     if (track.mask.shape !== 'none') skipped.add('文字「蒙版」');
+    const { fill, strokes, shadows, letterSpacing, lineHeight } = track.effect;
+    if (fill.type === 'linear') skipped.add('文字「渐变填充」');
+    if (fill.type === 'image') skipped.add('文字「纹理填充」');
+    if (strokes.length > 1) skipped.add('文字「多层描边」');
+    if (shadows.length) skipped.add('文字「阴影/发光」');
+    if (letterSpacing) skipped.add('文字「字间距」');
+    if (lineHeight !== defaultLineHeight) skipped.add('文字「行距」');
     const { brightness, contrast, saturation, hue } = track.adjust;
     if (brightness !== 100 || contrast !== 100 || saturation !== 100 || hue) skipped.add('文字「滤镜」');
     if (track.transition.kind !== 'none') skipped.add('文字「转场」');

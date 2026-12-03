@@ -16,12 +16,12 @@ const textRects = new Map<string, { width: number, height: number, lineHeight: n
 let measuredVersion = -1;
 
 // 结果按参数缓存，字体加载后（fontVersion 变化）重新测量；读取 fontVersion 让依赖尺寸的计算随之更新
-export function getTextRect({ text = 'Hello World', fontSize = 40, fontFamily = 'Arial', bold = false, italic = false }: { text?: string, fontSize?: number, fontFamily?: string, bold?: boolean, italic?: boolean }) {
+export function getTextRect({ text = 'Hello World', fontSize = 40, fontFamily = 'Arial', bold = false, italic = false, letterSpacing = 0, lineHeight: lineScale = 1.2 }: { text?: string, fontSize?: number, fontFamily?: string, bold?: boolean, italic?: boolean, letterSpacing?: number, lineHeight?: number }) {
     if (fontVersion.value !== measuredVersion || textRects.size > 1000) {
         textRects.clear();
         measuredVersion = fontVersion.value;
     }
-    const key = JSON.stringify([text, fontSize, fontFamily, bold, italic]);
+    const key = JSON.stringify([text, fontSize, fontFamily, bold, italic, letterSpacing, lineScale]);
     const cached = textRects.get(key);
     if (cached) return cached;
 
@@ -34,10 +34,11 @@ export function getTextRect({ text = 'Hello World', fontSize = 40, fontFamily = 
 
     const lines = text.split('\n');
     ctx.font = fontOf({ fontSize, fontFamily, bold, italic });
-    const lineHeight = fontSize * 1.2; // Adjust line height as needed
+    if ('letterSpacing' in ctx) (ctx as { letterSpacing: string }).letterSpacing = `${letterSpacing}px`;
+    const lineHeight = fontSize * lineScale;
 
     // Measure the widest line
-    const textWidth = Math.max(...lines.map(line => ctx.measureText(line).width));
+    const textWidth = Math.max(...lines.map(line => (line ? Math.max(0, ctx.measureText(line).width - letterSpacing) : 0)));
 
     // Calculate total height
     const totalHeight = lines.length * lineHeight;

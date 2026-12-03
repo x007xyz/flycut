@@ -5,6 +5,7 @@ import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
 import { motionAt, type Motion } from './animation';
 import { poseAt } from './keyframes';
+import type { TextEffect } from './textEffect';
 
 export type Track = AudioTrack | ImageTrack | TextTrack | VideoTrack;
 export type Size = { width: number, height: number };
@@ -64,9 +65,7 @@ export interface TextStyle {
   content: string,
   fontSize: number,
   fontFamily: string,
-  fill: string,
-  stroke?: string,
-  background?: string,
+  effect: TextEffect,
   bold?: boolean,
   italic?: boolean,
   align?: TextAlign
@@ -146,9 +145,7 @@ function layerOf(track: Exclude<Track, AudioTrack>, frame: number, size: Size): 
       content: track.content,
       fontSize: track.fontSize * scale / 100,
       fontFamily: track.fontFamily,
-      fill: track.fill,
-      stroke: track.stroke,
-      background: track.textBackgroundColor,
+      effect: track.effect,
       ...(track.bold ? { bold: true } : {}),
       ...(track.italic ? { italic: true } : {}),
       ...(track.align !== 'left' ? { align: track.align } : {})

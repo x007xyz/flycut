@@ -1,5 +1,7 @@
 import { maskShapes, textAligns, transitionKinds, type TextAlign, type Adjust, type Crop, type Mask, type MaskShape, type Transition, type TransitionKind } from '@/render/scene';
 import type { Keyframe } from '@/render/keyframes';
+import { isTextEffect } from '@/render/textEffect';
+import { cloneDeep } from 'lodash-es';
 import { AudioTrack, type AudioSource } from '@/class/AudioTrack';
 import { activeAnimations, packAnimations, unpackAnimations, validAnimations, withDefaults, type ClipAnimations } from '@/render/animation';
 import { ImageTrack, type ImageSource } from '@/class/ImageTrack';
@@ -84,10 +86,10 @@ function captureBase(track: Track): DraftTrack {
   if (track instanceof ImageTrack) {
     return { ...timing, type: 'image', source: mediaReference(track.source), ...(track.playOffset ? { playOffset: track.playOffset } : {}), placement: geometryOf(track) };
   }
-  const { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor, bold, italic, align } = track;
+  const { name, content, fontSize, fontFamily, fill, effect, bold, italic, align } = track;
   return {
     ...timing, type: 'text',
-    source: { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor, bold: bold || undefined, italic: italic || undefined, align: align !== 'left' ? align : undefined },
+    source: { name, content, fontSize, fontFamily, fill, effect: cloneDeep(effect), bold: bold || undefined, italic: italic || undefined, align: align !== 'left' ? align : undefined },
     placement: { ...placementOf(track), ...visualOf(track) }
   };
 }
@@ -111,7 +113,7 @@ function numbers(value: unknown, ...keys: string[]) {
   return record(value) && keys.every(key => Number.isFinite(value[key]));
 }
 
-type Style = Pick<TextSource, 'fontSize' | 'fontFamily' | 'fill' | 'stroke' | 'textBackgroundColor' | 'bold' | 'italic' | 'align'>;
+type Style = Pick<TextSource, 'fontSize' | 'fontFamily' | 'fill' | 'stroke' | 'textBackgroundColor' | 'effect' | 'bold' | 'italic' | 'align'>;
 interface PackedAsset { id: string; n: string; f: string; d?: number; w?: number; h?: number }
 interface PackedClip {
   // 素材序号（媒体片段）或文字内容与样式序号（文字片段）
@@ -184,10 +186,10 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
     const clip: PackedClip = { s: item.start, e: item.end };
     if (item.frameCount !== defaultFrameCount(item)) clip.fc = item.frameCount;
     if (item.type === 'text') {
-      const { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor, bold, italic, align } = item.source;
+      const { name, content, fontSize, fontFamily, fill, stroke, textBackgroundColor, effect, bold, italic, align } = item.source;
       clip.t = content;
       if (name !== content) clip.n = name;
-      clip.st = indexOf(styles, compact({ fontSize, fontFamily, fill, stroke, textBackgroundColor, bold, italic, align }), 's');
+      clip.st = indexOf(styles, compact({ fontSize, fontFamily, fill, stroke, textBackgroundColor, effect, bold, italic, align }), 's');
     } else {
       const { id, name, format } = item.source;
       const source = item.source as Partial<VideoSource>;
@@ -354,6 +356,7 @@ function validTrack(track: unknown, type: string) {
     return numbers(placement, 'centerX', 'centerY', 'scale') && numbers(source, 'fontSize')
       && strings(source, 'content', 'fill', 'fontFamily')
       && optionalString(source.stroke) && optionalString(source.textBackgroundColor)
+      && (source.effect === undefined || isTextEffect(source.effect))
       && ['bold', 'italic'].every(key => source[key] === undefined || typeof source[key] === 'boolean')
       && (source.align === undefined || textAligns.includes(source.align as TextAlign))
       && validVisual(placement);

@@ -1,6 +1,8 @@
 import { ref } from 'vue';
 import chineseFonts from '@/data/chineseFonts.json';
-import { fontOf } from '@/render/text';
+import { clearTextCache, fontOf } from '@/render/text';
+import type { TextEffect } from '@/render/textEffect';
+import { effectTextures, loadTexture } from '@/render/textures';
 
 export interface WebFont {
   name: string,
@@ -58,9 +60,15 @@ export async function loadFont({ fontFamily, content, bold, italic }: FontReques
   } catch (error) {
     throw new Error(`Failed to load font ${font.name}`, { cause: error });
   }
+  clearTextCache();
   fontVersion.value++;
 }
 
-export function loadTrackFonts(tracks: readonly { type: string }[]) {
-  return Promise.all(tracks.filter((track): track is FontRequest & { type: 'text' } => track.type === 'text').map(loadFont));
+// 字体和纹理填充用到的图片都要在绘制前加载好
+export function loadTextAssets(tracks: readonly { type: string }[]) {
+  const texts = tracks.filter((track): track is FontRequest & { type: 'text', effect: TextEffect } => track.type === 'text');
+  return Promise.all([
+    ...texts.map(loadFont),
+    ...[...new Set(texts.flatMap(({ effect }) => effectTextures(effect)))].map(loadTexture)
+  ]);
 }

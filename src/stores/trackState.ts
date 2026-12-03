@@ -5,7 +5,8 @@ import { checkTrackListOverlap } from '@/utils/storeUtil';
 import type { Track, TrackLineItem } from '@/class/Track';
 import { cloneTimeline, useTimelineHistory } from './timelineHistory';
 import { usePlayerState } from './playerState';
-import { loadTrackFonts } from '@/utils/fonts';
+import { loadTextAssets } from '@/utils/fonts';
+import { effectTextures } from '@/render/textures';
 
 export const useTrackState = defineStore('trackState', () => {
   const moveTrackData = reactive({ // 行内移动
@@ -33,9 +34,9 @@ export const useTrackState = defineStore('trackState', () => {
       player.playTargetTrackMap.forEach(track => track.pause?.());
       player.playTargetTrackMap.clear();
     });
-  // 新增、恢复或修改文字后加载用到的字体分包
-  watch(() => trackList.flatMap(({ list }) => list.flatMap(track => (track.type === 'text' ? [track.fontFamily, track.bold, track.italic, track.content] : []))).join('\n'),
-    () => loadTrackFonts(trackList.flatMap(({ list }) => list)).catch(console.warn), { immediate: true });
+  // 新增、恢复或修改文字后加载用到的字体分包和纹理
+  watch(() => trackList.flatMap(({ list }) => list.flatMap(track => (track.type === 'text' ? [track.fontFamily, track.bold, track.italic, track.content, ...effectTextures(track.effect)] : []))).join('\n'),
+    () => loadTextAssets(trackList.flatMap(({ list }) => list)).catch(console.warn), { immediate: true });
   // 选中元素
   const selectResource = computed(() => {
     if (selectTrackItem.line === -1) {
