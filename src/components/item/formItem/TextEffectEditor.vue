@@ -114,13 +114,14 @@
   import { Switch } from '@/components/ui/switch';
   import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
   import ColorPicker from '@/components/item/formItem/color/ColorPicker.vue';
-  import { paintColor, type Paint, type TextEffect, type TextShadow } from '@/render/textEffect';
+  import { isTextureUrl, paintColor, type Paint, type TextEffect, type TextShadow } from '@/render/textEffect';
   import { builtinTextures, textureSrc } from '@/render/textures';
   import { useTrackState } from '@/stores/trackState';
 
   // 长度都是字号的百分比
   const maxLayers = 8;
   const maxTextureSize = 1024 * 1024;
+  const textureTypes = ['image/png', 'image/jpeg', 'image/webp'];
   const fillTypes = [['solid', '纯色'], ['linear', '渐变'], ['image', '纹理']] as const;
   const shadowFields = [['blur', '模糊', 0, 100], ['x', '水平偏移', -50, 50], ['y', '垂直偏移', -50, 50]] as const satisfies readonly (readonly [keyof Omit<TextShadow, 'color'>, string, number, number])[];
   const backgroundFields = [['opacity', '透明度', 100], ['radius', '圆角', 100], ['padding', '内边距', 100]] as const;
@@ -156,20 +157,30 @@
     else delete effect.value.background;
   }
   // 上传的纹理以 data URL 存进草稿，限制大小以免草稿过大
-  function uploadTexture(event: Event) {
+  async function uploadTexture(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
-    if (file.size > maxTextureSize) {
-      message.error(t('纹理图片不能超过 1MB'));
+    // 读取期间可能切换了选中的片段，只改上传时选中的那段
+    const target = effect.value;
+    if (!file || !target) return;
+    if (!textureTypes.includes(file.type) || file.size > maxTextureSize) {
+      message.error(t('纹理需为 1MB 以内的 PNG、JPEG 或 WebP 图片'));
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (effect.value && typeof reader.result === 'string') effect.value.fill = { type: 'image', url: reader.result };
-    };
-    reader.readAsDataURL(file);
+    try {
+      (await createImageBitmap(file)).close();
+      const url = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Unreadable texture')));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      if (!isTextureUrl(url)) throw new Error('Invalid texture');
+      target.fill = { type: 'image', url };
+    } catch {
+      message.error(t('纹理图片无法读取'));
+    }
   }
 </script>
 
