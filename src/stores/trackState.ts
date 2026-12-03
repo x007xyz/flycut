@@ -35,7 +35,7 @@ export const useTrackState = defineStore('trackState', () => {
     });
   // 新增、恢复或修改文字后加载用到的字体分包
   watch(() => trackList.flatMap(({ list }) => list.flatMap(track => (track.type === 'text' ? [track.fontFamily, track.bold, track.italic, track.content] : []))).join('\n'),
-    () => loadTrackFonts(trackList.flatMap(({ list }) => list)), { immediate: true });
+    () => loadTrackFonts(trackList.flatMap(({ list }) => list)).catch(console.warn), { immediate: true });
   // 选中元素
   const selectResource = computed(() => {
     if (selectTrackItem.line === -1) {

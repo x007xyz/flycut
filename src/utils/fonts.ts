@@ -46,7 +46,7 @@ interface FontRequest {
   italic?: boolean
 }
 
-// 字体按字符分包，按文字内容加载需要的分包；画布绘制不会触发加载，要在绘制前等待
+// 字体按字符分包，按文字内容加载需要的分包；画布绘制不会触发加载，要在绘制前等待。加载失败时抛出，导出据此中止
 export async function loadFont({ fontFamily, content, bold, italic }: FontRequest) {
   const font = fontsByFamily.get(fontFamily);
   if (!font || typeof document === 'undefined' || !document.fonts) return;
@@ -55,10 +55,10 @@ export async function loadFont({ fontFamily, content, bold, italic }: FontReques
     await Promise.all(font.css.map(loadStylesheet));
     if (document.fonts.check(spec, content)) return;
     await document.fonts.load(spec, content);
-    fontVersion.value++;
   } catch (error) {
-    console.warn(error);
+    throw new Error(`Failed to load font ${font.name}`, { cause: error });
   }
+  fontVersion.value++;
 }
 
 export function loadTrackFonts(tracks: readonly { type: string }[]) {
