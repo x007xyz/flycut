@@ -1,0 +1,1030 @@
+[
+  {
+    "name": "bailubangbangshouxieti",
+    "family": "bailubangbangshouxieti",
+    "package": "@chinese-fonts/blbbsxt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/blbbsxt@2.0.0/dist/白路棒棒手写体/result.css"
+    ]
+  },
+  {
+    "name": "白无常可可体",
+    "family": "BWCKKT",
+    "package": "@chinese-fonts/bwckkt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/bwckkt@3.0.0/dist/白无常可可体-Regular/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/bwckkt@3.0.0/dist/白无常可可体-Light/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/bwckkt@3.0.0/dist/白无常可可体-Bold/result.css"
+    ]
+  },
+  {
+    "name": "标小智龙珠体",
+    "family": "LogoSC LongZhuTi",
+    "package": "@chinese-fonts/bxzlzt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/bxzlzt@3.0.0/dist/标小智龙珠体/result.css"
+    ]
+  },
+  {
+    "name": "CEF Fonts CJK",
+    "family": "CEF Fonts CJK",
+    "package": "@chinese-fonts/cef",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/cef@3.0.0/dist/CEFFontsCJK-Regular/result.css"
+    ]
+  },
+  {
+    "name": "CEF Fonts CJK Mono",
+    "family": "CEF Fonts CJK Mono",
+    "package": "@chinese-fonts/cef",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/cef@3.0.0/dist/CEFFontsCJKMono-Regular/result.css"
+    ]
+  },
+  {
+    "name": "仓耳周珂正大榜书",
+    "family": "TsangerZhoukeZhengdabangshu",
+    "package": "@chinese-fonts/cezkzdbs",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/cezkzdbs@3.0.0/dist/仓耳周珂正大榜书/result.css"
+    ]
+  },
+  {
+    "name": "YunFengchongqingbangbangti",
+    "family": "YunFengchongqingbangbangti",
+    "package": "@chinese-fonts/cqscbbt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/cqscbbt@2.0.0/dist/YunFengZiKuZhongQingShanChengBangBangTi-2/result.css"
+    ]
+  },
+  {
+    "name": "chengrongguangke",
+    "family": "chengrongguangke",
+    "package": "@chinese-fonts/crgkk",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/crgkk@2.0.0/dist/程荣光刻楷/result.css"
+    ]
+  },
+  {
+    "name": "Cubic",
+    "family": "Cubic 11",
+    "package": "@chinese-fonts/cubic",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/cubic@3.0.0/dist/Cubic/result.css"
+    ]
+  },
+  {
+    "name": "得意黑",
+    "family": "Smiley Sans Oblique",
+    "package": "@chinese-fonts/dyh",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/dyh@3.0.0/dist/SmileySans-Oblique/result.css"
+    ]
+  },
+  {
+    "name": "抖音美好体",
+    "family": "Douyin Sans",
+    "package": "@chinese-fonts/dymh",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/dymh@3.0.0/dist/DouyinSansBold/result.css"
+    ]
+  },
+  {
+    "name": "斗鱼追光体",
+    "family": "DOUYU Font",
+    "package": "@chinese-fonts/dyzgt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/dyzgt@3.0.0/dist/斗鱼追光体/result.css"
+    ]
+  },
+  {
+    "name": "飞波正点体",
+    "family": "Feibo Zheng Dots",
+    "package": "@chinese-fonts/fbdzt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/fbdzt@3.0.0/dist/飞波正点体V2_1/result.css"
+    ]
+  },
+  {
+    "name": "飞花宋体",
+    "family": "FlyFlowerSong",
+    "package": "@chinese-fonts/fhst",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/fhst@3.0.0/dist/飞花宋体/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai",
+    "family": "GuanKiapTsingKhai",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai-90",
+    "family": "GuanKiapTsingKhai-90",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai-90/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai-S",
+    "family": "GuanKiapTsingKhai-S",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai-S/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai-S-90",
+    "family": "GuanKiapTsingKhai-S-90",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai-S-90/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai-T",
+    "family": "GuanKiapTsingKhai-T",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai-T/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai-T-90",
+    "family": "GuanKiapTsingKhai-T-90",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai-T-90/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai-TW",
+    "family": "GuanKiapTsingKhai-TW",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai-TW/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai-TW-90",
+    "family": "GuanKiapTsingKhai-TW-90",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai-TW-90/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai-W",
+    "family": "GuanKiapTsingKhai-W",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai-W/result.css"
+    ]
+  },
+  {
+    "name": "GuanKiapTsingKhai-W-90",
+    "family": "GuanKiapTsingKhai-W-90",
+    "package": "@chinese-fonts/guan-kiap-tsing-khai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/guan-kiap-tsing-khai@2.0.0/dist/GuanKiapTsingKhai-W-90/result.css"
+    ]
+  },
+  {
+    "name": "寒蝉全圆体 Bold",
+    "family": "寒蝉全圆体 Bold",
+    "package": "@chinese-fonts/hcqyt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/hcqyt@2.0.0/dist/ChillRoundFBold/result.css"
+    ]
+  },
+  {
+    "name": "寒蝉全圆体",
+    "family": "寒蝉全圆体",
+    "package": "@chinese-fonts/hcqyt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/hcqyt@2.0.0/dist/ChillRoundFRegular/result.css"
+    ]
+  },
+  {
+    "name": "黄令东齐伋体",
+    "family": "QIJIFALLBACK",
+    "package": "@chinese-fonts/hldqjt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/hldqjt@3.0.0/dist/qiji-fallback/result.css"
+    ]
+  },
+  {
+    "name": "鸿雷行书简体",
+    "family": "hongleixingshu",
+    "package": "@chinese-fonts/hlxsjt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/hlxsjt@3.0.0/dist/鸿雷行书简体/result.css"
+    ]
+  },
+  {
+    "name": "韩契在民体",
+    "family": "Hangeuljaemin4.0",
+    "package": "@chinese-fonts/hqzmt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/hqzmt@3.0.0/dist/Hangeuljaemin4-Regular/result.css"
+    ]
+  },
+  {
+    "name": "汇文明朝体",
+    "family": "Huiwen-mincho",
+    "package": "@chinese-fonts/hwmct",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/hwmct@3.0.0/dist/汇文明朝体/result.css"
+    ]
+  },
+  {
+    "name": "黄引齐招牌体",
+    "family": "huangyinqi zhaopai",
+    "package": "@chinese-fonts/hyqzp",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/hyqzp@3.0.0/dist/黄引齐招牌体/result.css"
+    ]
+  },
+  {
+    "name": "京華老宋体",
+    "family": "KingHwa_OldSong",
+    "package": "@chinese-fonts/jhlst",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/jhlst@3.0.0/dist/京華老宋体v2_002/result.css"
+    ]
+  },
+  {
+    "name": "荆南俊俊体",
+    "family": "荆南俊俊体",
+    "package": "@chinese-fonts/jnjj",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/jnjj@3.0.0/dist/JUNJUN/result.css"
+    ]
+  },
+  {
+    "name": "BoutiqueBitmap7x7 1.6",
+    "family": "BoutiqueBitmap7x7 1.6",
+    "package": "@chinese-fonts/jpdzt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/jpdzt@3.0.0/dist/BoutiqueBitmap7x7_1_6/result.css"
+    ]
+  },
+  {
+    "name": "BoutiqueBitmap9x9 1.6 R",
+    "family": "BoutiqueBitmap9x9 1.6 R",
+    "package": "@chinese-fonts/jpdzt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/jpdzt@3.0.0/dist/BoutiqueBitmap9x9_1_6/result.css"
+    ]
+  },
+  {
+    "name": "江西拙楷",
+    "family": "jiangxizhuokai",
+    "package": "@chinese-fonts/jxzk",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/jxzk@3.0.0/dist/江西拙楷/result.css"
+    ]
+  },
+  {
+    "name": "极影毁片文宋 Medium",
+    "family": "极影毁片文宋 Medium",
+    "package": "@chinese-fonts/jyhpws",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/jyhpws@2.0.0/dist/极影毁片文宋/result.css"
+    ]
+  },
+  {
+    "name": "快看世界体",
+    "family": "快看世界体",
+    "package": "@chinese-fonts/kksjt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/kksjt@3.0.0/dist/kuaikanshijieti20231213/result.css"
+    ]
+  },
+  {
+    "name": "LXGW Neo ZhiSong",
+    "family": "LXGW Neo ZhiSong",
+    "package": "@chinese-fonts/lxgw-neo-zhi-song",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgw-neo-zhi-song@2.0.0/dist/LXGWNeoZhiSong/result.css"
+    ]
+  },
+  {
+    "name": "霞鹜漫黑",
+    "family": "LXGW Marker Gothic",
+    "package": "@chinese-fonts/lxgwmanhei",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwmanhei@3.0.0/dist/LXGWMarkerGothic/result.css"
+    ]
+  },
+  {
+    "name": "LXGW WenKai Light",
+    "family": "LXGW WenKai Light",
+    "package": "@chinese-fonts/lxgwwenkai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkai@3.0.0/dist/LXGWWenKai-Light/result.css"
+    ]
+  },
+  {
+    "name": "LXGW WenKai Medium",
+    "family": "LXGW WenKai Medium",
+    "package": "@chinese-fonts/lxgwwenkai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkai@3.0.0/dist/LXGWWenKai-Medium/result.css"
+    ]
+  },
+  {
+    "name": "LXGW WenKai",
+    "family": "LXGW WenKai",
+    "package": "@chinese-fonts/lxgwwenkai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkai@3.0.0/dist/LXGWWenKai-Regular/result.css"
+    ]
+  },
+  {
+    "name": "LXGW WenKai Mono Light",
+    "family": "LXGW WenKai Mono Light",
+    "package": "@chinese-fonts/lxgwwenkai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkai@3.0.0/dist/LXGWWenKaiMono-Light/result.css"
+    ]
+  },
+  {
+    "name": "LXGW WenKai Mono Medium",
+    "family": "LXGW WenKai Mono Medium",
+    "package": "@chinese-fonts/lxgwwenkai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkai@3.0.0/dist/LXGWWenKaiMono-Medium/result.css"
+    ]
+  },
+  {
+    "name": "LXGW WenKai Mono",
+    "family": "LXGW WenKai Mono",
+    "package": "@chinese-fonts/lxgwwenkai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkai@3.0.0/dist/LXGWWenKaiMono-Regular/result.css"
+    ]
+  },
+  {
+    "name": "LXGW Bright",
+    "family": "LXGW Bright",
+    "package": "@chinese-fonts/lxgwwenkaibright",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkaibright@2.0.0/dist/LXGWBright-Italic/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkaibright@2.0.0/dist/LXGWBright-Regular/result.css"
+    ]
+  },
+  {
+    "name": "LXGW Bright Light",
+    "family": "LXGW Bright Light",
+    "package": "@chinese-fonts/lxgwwenkaibright",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkaibright@2.0.0/dist/LXGWBright-Light/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkaibright@2.0.0/dist/LXGWBright-LightItalic/result.css"
+    ]
+  },
+  {
+    "name": "LXGW Bright Medium",
+    "family": "LXGW Bright Medium",
+    "package": "@chinese-fonts/lxgwwenkaibright",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkaibright@2.0.0/dist/LXGWBright-Medium/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lxgwwenkaibright@2.0.0/dist/LXGWBright-MediumItalic/result.css"
+    ]
+  },
+  {
+    "name": "LXGW WenKai Mono Screen",
+    "family": "LXGW WenKai Mono Screen",
+    "package": "@chinese-fonts/lywkpmydb",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lywkpmydb@2.0.0/dist/LXGWWenKaiMonoScreen/result.css"
+    ]
+  },
+  {
+    "name": "LXGW WenKai Screen",
+    "family": "LXGW WenKai Screen",
+    "package": "@chinese-fonts/lywkpmydb",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/lywkpmydb@2.0.0/dist/LXGWWenKaiScreen/result.css"
+    ]
+  },
+  {
+    "name": "Maple Mono CN",
+    "family": "Maple Mono CN",
+    "package": "@chinese-fonts/maple-mono-cn",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-Italic/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-Regular/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-Bold/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-BoldItalic/result.css"
+    ]
+  },
+  {
+    "name": "Maple Mono CN ExtraBold",
+    "family": "Maple Mono CN ExtraBold",
+    "package": "@chinese-fonts/maple-mono-cn",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-ExtraBold/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-ExtraBoldItalic/result.css"
+    ]
+  },
+  {
+    "name": "Maple Mono CN ExtraLight",
+    "family": "Maple Mono CN ExtraLight",
+    "package": "@chinese-fonts/maple-mono-cn",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-ExtraLight/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-ExtraLightItalic/result.css"
+    ]
+  },
+  {
+    "name": "Maple Mono CN Light",
+    "family": "Maple Mono CN Light",
+    "package": "@chinese-fonts/maple-mono-cn",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-Light/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-LightItalic/result.css"
+    ]
+  },
+  {
+    "name": "Maple Mono CN Medium",
+    "family": "Maple Mono CN Medium",
+    "package": "@chinese-fonts/maple-mono-cn",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-Medium/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-MediumItalic/result.css"
+    ]
+  },
+  {
+    "name": "Maple Mono CN SemiBold",
+    "family": "Maple Mono CN SemiBold",
+    "package": "@chinese-fonts/maple-mono-cn",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-SemiBold/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-SemiBoldItalic/result.css"
+    ]
+  },
+  {
+    "name": "Maple Mono CN Thin",
+    "family": "Maple Mono CN Thin",
+    "package": "@chinese-fonts/maple-mono-cn",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-Thin/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/maple-mono-cn@2.0.0/dist/MapleMono-CN-ThinItalic/result.css"
+    ]
+  },
+  {
+    "name": "猫啃什锦黑",
+    "family": "MaokenAssortedSans",
+    "package": "@chinese-fonts/mksjh",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/mksjh@3.0.0/dist/MaokenAssortedSans/result.css"
+    ]
+  },
+  {
+    "name": "猫啃网糖圆体",
+    "family": "MaoKenTangYuan (beta)",
+    "package": "@chinese-fonts/mkwtyt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/mkwtyt@3.0.0/dist/MaoKenTangYuan/result.css"
+    ]
+  },
+  {
+    "name": "猫啃珠圆体",
+    "family": "MaokenZhuyuanTi",
+    "package": "@chinese-fonts/mkzyt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/mkzyt@3.0.0/dist/猫啃珠圆体/result.css"
+    ]
+  },
+  {
+    "name": "Moon Stars Kai",
+    "family": "Moon Stars Kai",
+    "package": "@chinese-fonts/moon-stars-kai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKai-Regular/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKai-Bold/result.css"
+    ]
+  },
+  {
+    "name": "Moon Stars Kai Light",
+    "family": "Moon Stars Kai Light",
+    "package": "@chinese-fonts/moon-stars-kai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKai-Light/result.css"
+    ]
+  },
+  {
+    "name": "Moon Stars Kai HW",
+    "family": "Moon Stars Kai HW",
+    "package": "@chinese-fonts/moon-stars-kai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKaiHW-Regular/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKaiHW-Bold/result.css"
+    ]
+  },
+  {
+    "name": "Moon Stars Kai HW Light",
+    "family": "Moon Stars Kai HW Light",
+    "package": "@chinese-fonts/moon-stars-kai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKaiHW-Light/result.css"
+    ]
+  },
+  {
+    "name": "Moon Stars Kai T",
+    "family": "Moon Stars Kai T",
+    "package": "@chinese-fonts/moon-stars-kai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKaiT-Regular/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKaiT-Bold/result.css"
+    ]
+  },
+  {
+    "name": "Moon Stars Kai T Light",
+    "family": "Moon Stars Kai T Light",
+    "package": "@chinese-fonts/moon-stars-kai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKaiT-Light/result.css"
+    ]
+  },
+  {
+    "name": "Moon Stars Kai T HW",
+    "family": "Moon Stars Kai T HW",
+    "package": "@chinese-fonts/moon-stars-kai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKaiTHW-Regular/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKaiTHW-Bold/result.css"
+    ]
+  },
+  {
+    "name": "Moon Stars Kai T HW Light",
+    "family": "Moon Stars Kai T HW Light",
+    "package": "@chinese-fonts/moon-stars-kai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/moon-stars-kai@2.0.0/dist/MoonStarsKaiTHW-Light/result.css"
+    ]
+  },
+  {
+    "name": "目哉像素体",
+    "family": "MuzaiPixel",
+    "package": "@chinese-fonts/mzxst",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/mzxst@3.0.0/dist/MZPXorig/result.css"
+    ]
+  },
+  {
+    "name": "平方公子体",
+    "family": "PING FANG GONG ZI TI",
+    "package": "@chinese-fonts/pfgzt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/pfgzt@3.0.0/dist/平方公子体/result.css"
+    ]
+  },
+  {
+    "name": "平方赖江湖飞扬体",
+    "family": "平方赖江湖飞扬体",
+    "package": "@chinese-fonts/pfljhfyt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/pfljhfyt@3.0.0/dist/PingFangLaiJiangHuFeiYangTi-2/result.css"
+    ]
+  },
+  {
+    "name": "平方赖江湖琅琊体",
+    "family": "平方赖江湖琅琊体",
+    "package": "@chinese-fonts/pfljhlyt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/pfljhlyt@3.0.0/dist/平方赖江湖琅琊体/result.css"
+    ]
+  },
+  {
+    "name": "平方萌萌哒",
+    "family": "PING FANG MENG MNEG DA",
+    "package": "@chinese-fonts/pfmmd",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/pfmmd@3.0.0/dist/平方萌萌哒/result.css"
+    ]
+  },
+  {
+    "name": "旁门正道细线条",
+    "family": "PangMenZhengDao-XiXian",
+    "package": "@chinese-fonts/pmzdxxt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/pmzdxxt@3.0.0/dist/庞门正道细线体/result.css"
+    ]
+  },
+  {
+    "name": "千图笔锋手写体",
+    "family": "qiantubifengshouxieti",
+    "package": "@chinese-fonts/qtbfsxt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/qtbfsxt@3.0.0/dist/千图笔锋手写体/result.css"
+    ]
+  },
+  {
+    "name": "全小素",
+    "family": "QuanPixel 8px",
+    "package": "@chinese-fonts/qxs",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/qxs@3.0.0/dist/quan/result.css"
+    ]
+  },
+  {
+    "name": "瑞美加张清平硬笔行书",
+    "family": "瑞美加张清平硬笔行书",
+    "package": "@chinese-fonts/rmjzqpybxs",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/rmjzqpybxs@3.0.0/dist/瑞美加张清平硬笔行书/result.css"
+    ]
+  },
+  {
+    "name": "润植家康熙字典美化体",
+    "family": "nzgrKangxi",
+    "package": "@chinese-fonts/rzjkxzdmh",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/rzjkxzdmh@3.0.0/dist/nzgrKangxi/result.css"
+    ]
+  },
+  {
+    "name": "润植家如印奏章楷",
+    "family": "nzgrRuYinZouZhangKai",
+    "package": "@chinese-fonts/rzjryzzk",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/rzjryzzk@3.0.0/dist/nzgrRuYinZouZhangKai/result.css"
+    ]
+  },
+  {
+    "name": "素材集市社会体",
+    "family": "SuCaiJiShi-SheHuiTi",
+    "package": "@chinese-fonts/scjssh",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/scjssh@3.0.0/dist/素材集市社会体/result.css"
+    ]
+  },
+  {
+    "name": "随峰体",
+    "family": "The Peak Font 隨峰體 Beta",
+    "package": "@chinese-fonts/sft",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/sft@3.0.0/dist/随峰体/result.css"
+    ]
+  },
+  {
+    "name": "STDongGuanTi",
+    "family": "STDongGuanTi",
+    "package": "@chinese-fonts/stdgt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/stdgt@2.0.0/dist/上图东观体-常规/result.css"
+    ]
+  },
+  {
+    "name": "STDongGuanTi Bld",
+    "family": "STDongGuanTi Bld",
+    "package": "@chinese-fonts/stdgt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/stdgt@2.0.0/dist/上图东观体-粗体/result.css"
+    ]
+  },
+  {
+    "name": "STDongGuanTi Light",
+    "family": "STDongGuanTi Light",
+    "package": "@chinese-fonts/stdgt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/stdgt@2.0.0/dist/上图东观体-细体/result.css"
+    ]
+  },
+  {
+    "name": "摄图摩登小方体",
+    "family": "shetumodengxiaofangti",
+    "package": "@chinese-fonts/stmdxf",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/stmdxf@3.0.0/dist/摄图摩登小方体/result.css"
+    ]
+  },
+  {
+    "name": "鲨鱼菲特健康体",
+    "family": "YouSheShaYuFeiTeJianKangTi",
+    "package": "@chinese-fonts/syftjkt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/syftjkt@3.0.0/dist/优设鲨鱼菲特健康体/result.css"
+    ]
+  },
+  {
+    "name": "思源屏显臻宋",
+    "family": "Source Han Serif CN for Display",
+    "package": "@chinese-fonts/sypxzs",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/sypxzs@3.0.0/dist/思源屏显臻宋/result.css"
+    ]
+  },
+  {
+    "name": "思源宋体",
+    "family": "Source Han Serif CN VF",
+    "package": "@chinese-fonts/syst",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/syst@3.0.0/dist/SourceHanSerifCN/result.css"
+    ]
+  },
+  {
+    "name": "The Write Right Font",
+    "family": "The Write Right Font",
+    "package": "@chinese-fonts/the-write-right-font",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/the-write-right-font@2.0.0/dist/the-write-right-font-2023_0401/result.css"
+    ]
+  },
+  {
+    "name": "铁蒺藜体",
+    "family": "Tiejili",
+    "package": "@chinese-fonts/tjl",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/tjl@3.0.0/dist/Tiejili_Regular/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-Pinyin-Kai-Simplified",
+    "family": "ToneOZ-Pinyin-Kai-Simplified",
+    "package": "@chinese-fonts/toneoz-pinyin-kai-simplified",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-pinyin-kai-simplified@2.0.0/dist/ToneOZ-Pinyin-Kai-Simplified/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-PinyinW-Kai-Simplified",
+    "family": "ToneOZ-PinyinW-Kai-Simplified",
+    "package": "@chinese-fonts/toneoz-pinyin-kai-simplified",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-pinyin-kai-simplified@2.0.0/dist/ToneOZ-PinyinW-Kai-Simplified/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-Pinyin-WenKai-Medium",
+    "family": "ToneOZ-Pinyin-WenKai-Medium",
+    "package": "@chinese-fonts/toneoz-pinyin-wenkai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-pinyin-wenkai@2.0.0/dist/ToneOZ-Pinyin-WenKai-Bold/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-Pinyin-WenKai-Light",
+    "family": "ToneOZ-Pinyin-WenKai-Light",
+    "package": "@chinese-fonts/toneoz-pinyin-wenkai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-pinyin-wenkai@2.0.0/dist/ToneOZ-Pinyin-WenKai-Light/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-Pinyin-WenKai-Regular",
+    "family": "ToneOZ-Pinyin-WenKai-Regular",
+    "package": "@chinese-fonts/toneoz-pinyin-wenkai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-pinyin-wenkai@2.0.0/dist/ToneOZ-Pinyin-WenKai-Regular/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-RadicalZ-KaiTraditional",
+    "family": "ToneOZ-RadicalZ-KaiTraditional",
+    "package": "@chinese-fonts/toneoz-radicalz-kai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-radicalz-kai@2.0.0/dist/ToneOZ-RadicalZ-KaiTraditional/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-Pinyin-Tsuipita-TC",
+    "family": "ToneOZ-Pinyin-Tsuipita-TC",
+    "package": "@chinese-fonts/toneoz-tsuipita",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-tsuipita@2.0.0/dist/ToneOZ-Pinyin-Tsuipita-TC/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-Tsuipita-TC",
+    "family": "ToneOZ-Tsuipita-TC",
+    "package": "@chinese-fonts/toneoz-tsuipita",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-tsuipita@2.0.0/dist/ToneOZ-Tsuipita-TC/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-YinPZ-Tsuipita-TC",
+    "family": "ToneOZ-YinPZ-Tsuipita-TC",
+    "package": "@chinese-fonts/toneoz-tsuipita",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-tsuipita@2.0.0/dist/ToneOZ-YinPZ-Tsuipita-TC/result.css"
+    ]
+  },
+  {
+    "name": "ToneOZ-Zhuyin-Tsuipita-TC",
+    "family": "ToneOZ-Zhuyin-Tsuipita-TC",
+    "package": "@chinese-fonts/toneoz-tsuipita",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/toneoz-tsuipita@2.0.0/dist/ToneOZ-Zhuyin-Tsuipita-TC/result.css"
+    ]
+  },
+  {
+    "name": "Xiaohe Simplify Sans VF",
+    "family": "Xiaohe Simplify Sans VF",
+    "package": "@chinese-fonts/xiaohe-simplify",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/xiaohe-simplify@2.0.0/dist/XiaoheSimplifySans-VF/result.css"
+    ]
+  },
+  {
+    "name": "Xiaohe Simplify Serif VF",
+    "family": "Xiaohe Simplify Serif VF",
+    "package": "@chinese-fonts/xiaohe-simplify",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/xiaohe-simplify@2.0.0/dist/XiaoheSimplifySerif-VF/result.css"
+    ]
+  },
+  {
+    "name": "小赖体",
+    "family": "Xiaolai SC",
+    "package": "@chinese-fonts/xiaolai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/xiaolai@3.0.0/dist/Xiaolai/result.css"
+    ]
+  },
+  {
+    "name": "玄冬楷书",
+    "family": "XuandongKaishu",
+    "package": "@chinese-fonts/xuandongkaishu",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/xuandongkaishu@3.0.0/dist/XuandongKaishu/result.css"
+    ]
+  },
+  {
+    "name": "YuFanXinYu",
+    "family": "YuFanXinYu",
+    "package": "@chinese-fonts/yfxy",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yfxy@3.0.0/dist/YuFanXinYu-Regular/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yfxy@3.0.0/dist/YuFanXinYu-Bold/result.css"
+    ]
+  },
+  {
+    "name": "YuFanXinYu-Light",
+    "family": "YuFanXinYu-Light",
+    "package": "@chinese-fonts/yfxy",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yfxy@3.0.0/dist/YuFanXinYu-Light/result.css"
+    ]
+  },
+  {
+    "name": "YuFanXinYu-Medium",
+    "family": "YuFanXinYu-Medium",
+    "package": "@chinese-fonts/yfxy",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yfxy@3.0.0/dist/YuFanXinYu-Medium/result.css"
+    ]
+  },
+  {
+    "name": "一点颜",
+    "family": "I.Ngaan",
+    "package": "@chinese-fonts/yidianyan",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yidianyan@3.0.0/dist/yidianyan/result.css"
+    ]
+  },
+  {
+    "name": "Yozai",
+    "family": "Yozai",
+    "package": "@chinese-fonts/yozai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yozai@3.0.0/dist/Yozai-Regular/result.css",
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yozai@3.0.0/dist/Yozai-Bold/result.css"
+    ]
+  },
+  {
+    "name": "Yozai Light",
+    "family": "Yozai Light",
+    "package": "@chinese-fonts/yozai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yozai@3.0.0/dist/Yozai-Light/result.css"
+    ]
+  },
+  {
+    "name": "Yozai Medium",
+    "family": "Yozai Medium",
+    "package": "@chinese-fonts/yozai",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yozai@3.0.0/dist/Yozai-Medium/result.css"
+    ]
+  },
+  {
+    "name": "Child Fun Sans Demo",
+    "family": "Child Fun Sans Demo",
+    "package": "@chinese-fonts/yqt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yqt@2.0.0/dist/ChildFunSans-Demo/result.css"
+    ]
+  },
+  {
+    "name": "优设标题黑",
+    "family": "YouSheBiaoTiHei",
+    "package": "@chinese-fonts/ysbth",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/ysbth@3.0.0/dist/优设标题黑/result.css"
+    ]
+  },
+  {
+    "name": "峄山碑篆体",
+    "family": "峄山碑篆体",
+    "package": "@chinese-fonts/ysbzt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/ysbzt@3.0.0/dist/峄山碑篆体/result.css"
+    ]
+  },
+  {
+    "name": "演示佛系体",
+    "family": "Slidefu",
+    "package": "@chinese-fonts/ysfxt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/ysfxt@3.0.0/dist/Slidefu-Regular/result.css"
+    ]
+  },
+  {
+    "name": "演示悠然小楷",
+    "family": "slideyouran",
+    "package": "@chinese-fonts/ysyrxk",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/ysyrxk@3.0.0/dist/slideyouran-Regular2_0/result.css"
+    ]
+  },
+  {
+    "name": "也字工厂小石头",
+    "family": "YEFONTXiaoShiTou",
+    "package": "@chinese-fonts/yzgcxst",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yzgcxst@3.0.0/dist/也字工厂小石头/result.css"
+    ]
+  },
+  {
+    "name": "有字库龙藏体",
+    "family": "Long Cang",
+    "package": "@chinese-fonts/yzklct",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/yzklct@3.0.0/dist/有字库龙藏体/result.css"
+    ]
+  },
+  {
+    "name": "字魂扁桃体",
+    "family": "zihunbiantaoti",
+    "package": "@chinese-fonts/zhbtt",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/zhbtt@3.0.0/dist/字魂扁桃体/result.css"
+    ]
+  },
+  {
+    "name": "装甲明朝体",
+    "family": "SoukouMincho",
+    "package": "@chinese-fonts/zjmc",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/zjmc@3.0.0/dist/装甲明朝体/result.css"
+    ]
+  },
+  {
+    "name": "站酷小薇",
+    "family": "xiaowei",
+    "package": "@chinese-fonts/zkxw",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/zkxw@3.0.0/dist/站酷小薇LOGO体_猫啃网/result.css"
+    ]
+  },
+  {
+    "name": "逐浪萌芽字",
+    "family": "ZoomlaMengyas-A080",
+    "package": "@chinese-fonts/zlmyz",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/zlmyz@3.0.0/dist/逐浪萌芽字/result.css"
+    ]
+  },
+  {
+    "name": "朱雀仿宋",
+    "family": "Zhuque Fangsong (technical preview)",
+    "package": "@chinese-fonts/zqfs",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/zqfs@3.0.0/dist/ZhuqueFangsong-Regular/result.css"
+    ]
+  },
+  {
+    "name": "钟齐志莽行书",
+    "family": "Zhi Mang Xing",
+    "package": "@chinese-fonts/zqzmxs",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/zqzmxs@3.0.0/dist/钟齐志莽行书/result.css"
+    ]
+  },
+  {
+    "name": "字制区喜脉喜欢体",
+    "family": "FontQu Smile 常规",
+    "package": "@chinese-fonts/zzqxmxht",
+    "css": [
+      "https://cdn.jsdelivr.net/npm/@chinese-fonts/zzqxmxht@3.0.0/dist/字制区喜脉喜欢体/result.css"
+    ]
+  }
+]

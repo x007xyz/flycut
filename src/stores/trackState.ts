@@ -1,10 +1,11 @@
-import { ref, reactive, computed, shallowRef } from 'vue';
+import { ref, reactive, computed, shallowRef, watch } from 'vue';
 import { uniqueId } from 'lodash-es';
 import { defineStore } from 'pinia';
 import { checkTrackListOverlap } from '@/utils/storeUtil';
 import type { Track, TrackLineItem } from '@/class/Track';
 import { cloneTimeline, useTimelineHistory } from './timelineHistory';
 import { usePlayerState } from './playerState';
+import { loadTrackFonts } from '@/utils/fonts';
 
 export const useTrackState = defineStore('trackState', () => {
   const moveTrackData = reactive({ // 行内移动
@@ -32,6 +33,9 @@ export const useTrackState = defineStore('trackState', () => {
       player.playTargetTrackMap.forEach(track => track.pause?.());
       player.playTargetTrackMap.clear();
     });
+  // 新增、恢复或修改文字后加载用到的字体分包
+  watch(() => trackList.flatMap(({ list }) => list.flatMap(track => (track.type === 'text' ? [track.fontFamily, track.bold, track.italic, track.content] : []))).join('\n'),
+    () => loadTrackFonts(trackList.flatMap(({ list }) => list)).catch(console.warn), { immediate: true });
   // 选中元素
   const selectResource = computed(() => {
     if (selectTrackItem.line === -1) {

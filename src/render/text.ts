@@ -8,7 +8,9 @@ const radius = 4;
 const strokeWidth = 4;
 
 export function fontOf({ fontSize, fontFamily, bold, italic }: Pick<TextStyle, 'fontSize' | 'fontFamily' | 'bold' | 'italic'>) {
-  return `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${fontSize}px ${fontFamily}`;
+  // 名称含空格、数字或括号的字体要加引号，否则 ctx.font 会忽略整条设置
+  const family = /["',]/.test(fontFamily) ? fontFamily : `"${fontFamily}"`;
+  return `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${fontSize}px ${family}`;
 }
 
 const alignShift = { left: 0, center: 0.5, right: 1 } as const;

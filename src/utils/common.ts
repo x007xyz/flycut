@@ -1,4 +1,5 @@
 import { fontOf } from '@/render/text';
+import { fontVersion } from '@/utils/fonts';
 
 export function formatPlayerTime(frameCount: number) {
     let f = Math.round(frameCount % 30);
@@ -11,10 +12,21 @@ export function formatPlayerTime(frameCount: number) {
     return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}:${f < 10 ? '0' : ''}${f}`;
 }
 
+const textRects = new Map<string, { width: number, height: number, lineHeight: number, lines: string[] }>();
+let measuredVersion = -1;
+
+// 结果按参数缓存，字体加载后（fontVersion 变化）重新测量；读取 fontVersion 让依赖尺寸的计算随之更新
 export function getTextRect({ text = 'Hello World', fontSize = 40, fontFamily = 'Arial', bold = false, italic = false }: { text?: string, fontSize?: number, fontFamily?: string, bold?: boolean, italic?: boolean }) {
+    if (fontVersion.value !== measuredVersion || textRects.size > 1000) {
+        textRects.clear();
+        measuredVersion = fontVersion.value;
+    }
+    const key = JSON.stringify([text, fontSize, fontFamily, bold, italic]);
+    const cached = textRects.get(key);
+    if (cached) return cached;
+
     const padding = 4;
-    const canvas = new OffscreenCanvas(1000, 1000);
-    const ctx = canvas.getContext('2d');
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d');
 
     if (!ctx) {
         throw new Error('Canvas 2D context is not supported');
@@ -30,12 +42,14 @@ export function getTextRect({ text = 'Hello World', fontSize = 40, fontFamily = 
     // Calculate total height
     const totalHeight = lines.length * lineHeight;
 
-    return {
+    const rect = {
         width: textWidth + padding * 2,
         height: totalHeight + padding * 2,
         lineHeight,
         lines
     };
+    textRects.set(key, rect);
+    return rect;
 }
 
 /**
