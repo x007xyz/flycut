@@ -124,9 +124,13 @@ const rendered = new Map<string, { image: OffscreenCanvas, bleed: number, scale:
 let renderedFonts = 0;
 const maxBitmapSide = 8192;
 const maxBitmapArea = 4096 * 4096;
+// 缓存按像素总量限制，放大动画中每帧尺寸不同的大标题不会占满内存
+const maxCachedArea = maxBitmapArea * 4;
+let cachedArea = 0;
 export function clearTextCache() {
   renderedFonts++;
   rendered.clear();
+  cachedArea = 0;
 }
 
 function renderText(style: TextStyle, pixels: number) {
@@ -148,7 +152,12 @@ function renderText(style: TextStyle, pixels: number) {
     ctx.setTransform(scale, 0, 0, scale, bleed * scale, bleed * scale);
     paintText(ctx, style, scale);
     entry = { image, bleed, scale };
-    if (rendered.size >= 64) rendered.delete(rendered.keys().next().value as string);
+    cachedArea += image.width * image.height;
+    for (const [oldKey, { image: old }] of rendered) {
+      if (rendered.size < 64 && cachedArea <= maxCachedArea) break;
+      rendered.delete(oldKey);
+      cachedArea -= old.width * old.height;
+    }
   }
   rendered.set(key, entry);
   return entry;
