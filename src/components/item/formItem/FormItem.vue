@@ -88,7 +88,17 @@
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem v-for="option in componentData.options" :key="option.value" :value="option.value || emptyOption">{{ t(option.label) }}</SelectItem>
+          <SelectItem
+            v-for="option in componentData.options"
+            :key="option.value"
+            :value="option.value || emptyOption"
+            :class="option.preview && 'flex-col items-start gap-1'"
+          >
+            {{ t(option.label) }}
+            <template v-if="option.preview" #extra>
+              <img :src="option.preview" :alt="option.label" loading="lazy" class="h-7 w-auto max-w-full dark:invert">
+            </template>
+          </SelectItem>
         </SelectContent>
       </Select>
     </div>
