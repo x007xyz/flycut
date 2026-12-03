@@ -81,6 +81,10 @@ const BaseOptionConfig: Record<string, any> = {
     Flex: {
         component: FormItem,
         dataType: 'Flex'
+    },
+    TextEffect: {
+        component: FormItem,
+        dataType: 'TextEffect'
     }
 };
 

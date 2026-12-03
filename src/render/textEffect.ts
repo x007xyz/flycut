@@ -45,7 +45,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isColor = (value: unknown) => typeof value === 'string' && value.length < 64;
 const isNumber = (value: unknown, min = -Infinity, max = Infinity) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 // 纹理只接受内嵌图片和站内路径，导入的草稿不能让编辑器去请求任意地址
-export const isTextureUrl = (value: unknown) => typeof value === 'string' && (/^data:image\/[\w.+-]+;base64,/.test(value) || /^\/?textures\/[\w.-]+$/.test(value));
+export const isTextureUrl = (value: unknown) => typeof value === 'string' && (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(value) || /^\/?textures\/[\w.-]+$/.test(value));
 
 function isPaint(value: unknown): value is Paint {
   if (!isRecord(value)) return false;
