@@ -14,6 +14,7 @@ import { jianyingTransitions, keyframeList, maskConfig } from './effects';
 import contentTemplate from './draftContent.json';
 import metaTemplate from './draftMeta.json';
 import { t } from '@/lib/i18n';
+import { fontOptions } from '@/utils/fonts';
 
 // 剪映草稿结构参考 pyJianYingDraft（Apache-2.0）的模板，剪映 5.9 及新版均可读取明文草稿
 
@@ -319,8 +320,9 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     return segment;
   }
 
-  /** 文字的不透明度和关键帧；剪映的文字没有蒙版、滤镜和转场 */
+  /** 文字的不透明度和关键帧；剪映的文字没有蒙版、滤镜和转场，字体用剪映默认字体 */
   function textEffects(segment: Json, track: TextTrack) {
+    if (track.fontFamily !== 'Arial') skipped.add(`文字字体「${fontOptions.find(option => option.value === track.fontFamily)?.label ?? track.fontFamily}」`);
     if (track.mask.shape !== 'none') skipped.add('文字「蒙版」');
     const { brightness, contrast, saturation, hue } = track.adjust;
     if (brightness !== 100 || contrast !== 100 || saturation !== 100 || hue) skipped.add('文字「滤镜」');
