@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@ckpack/vue-color": "^1.4.1",
-    "@flycut/timeline-kit": "0.2.1",
+    "@flycut/timeline-kit": "0.3.0",
     "@huggingface/transformers": "3.7.1",
     "@lucide/vue": "^1.83.0",
     "@vueuse/core": "^13.9.0",
