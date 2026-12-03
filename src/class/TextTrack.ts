@@ -5,6 +5,7 @@ import type { Keyframe } from '@/render/keyframes';
 import type { BaseTractItem, TrackType } from './Base';
 import { getTextRect } from '@/utils/common';
 import { drawText } from '@/render/text';
+import { effectFrom, legacyLength, paintColor, type TextEffect } from '@/render/textEffect';
 
 export interface TextSource {
   content: string,
@@ -16,25 +17,43 @@ export interface TextSource {
   bold?: boolean,
   italic?: boolean,
   align?: TextAlign,
+  // 分层花字样式；旧草稿只有 fill、stroke、textBackgroundColor，读取时转换
+  effect?: TextEffect,
   name: string
 }
 
 export class TextTrack implements BaseTractItem {
   source: TextSource;
   animations: ClipAnimations = defaultAnimations();
-  // 文本内容
-  fill: string;
-  stroke?: string;
-  textBackgroundColor?: string;
-  // 影响文本绘制的属性都使用getter/setter，在设置时，需要重新计算文本宽高
+  effect: TextEffect;
+  // 单色填充、第一层描边和背景色的简便读写，供属性面板和命令使用
+  get fill() {
+    return paintColor(this.effect.fill);
+  }
+  set fill(color: string) {
+    this.effect.fill = { type: 'solid', color };
+  }
+  get stroke() {
+    return this.effect.strokes[0]?.color;
+  }
+  set stroke(color: string | undefined) {
+    const [first, ...rest] = this.effect.strokes;
+    this.effect.strokes = color ? [first ? { ...first, color } : { color, width: legacyLength(this._fontSize) }, ...rest] : rest;
+  }
+  get textBackgroundColor() {
+    return this.effect.background?.color;
+  }
+  set textBackgroundColor(color: string | undefined) {
+    const length = legacyLength(this._fontSize);
+    if (color) this.effect.background = { opacity: 100, radius: length, padding: length, ...this.effect.background, color };
+    else delete this.effect.background;
+  }
   _fontSize = 24;
   get fontSize() {
     return this._fontSize;
   }
   set fontSize(value: number) {
     this._fontSize = value;
-    // 绘制文本时，需要重新计算文本宽高
-    this.calcSize();
   }
   _fontFamily = 'Arial';
   get fontFamily() {
@@ -42,8 +61,6 @@ export class TextTrack implements BaseTractItem {
   }
   set fontFamily(value: string) {
     this._fontFamily = value;
-    // 绘制文本时，需要重新计算文本宽高
-    this.calcSize();
   }
   _content = '';
   get content() {
@@ -51,8 +68,6 @@ export class TextTrack implements BaseTractItem {
   }
   set content(value: string) {
     this._content = value;
-    // 绘制文本时，需要重新计算文本宽高
-    this.calcSize();
   }
   _bold = false;
   get bold() {
@@ -60,7 +75,6 @@ export class TextTrack implements BaseTractItem {
   }
   set bold(value: boolean) {
     this._bold = value;
-    this.calcSize();
   }
   _italic = false;
   get italic() {
@@ -68,7 +82,6 @@ export class TextTrack implements BaseTractItem {
   }
   set italic(value: boolean) {
     this._italic = value;
-    this.calcSize();
   }
   align: TextAlign = 'left';
   adjust: Adjust = noAdjust();
@@ -84,9 +97,7 @@ export class TextTrack implements BaseTractItem {
     this.source = source;
     // 设置文字信息
     this._content = source.content;
-    this.fill = source.fill;
-    this.stroke = source.stroke;
-    this.textBackgroundColor = source.textBackgroundColor;
+    this.effect = source.effect ? cloneDeep(source.effect) : effectFrom(source);
     this._fontSize = source.fontSize;
     this._fontFamily = source.fontFamily;
     this._bold = source.bold ?? false;
@@ -103,14 +114,17 @@ export class TextTrack implements BaseTractItem {
     this.centerX = 0;
     this.centerY = 0;
     this.scale = 100;
-
-    this.calcSize();
   }
-  calcSize() {
-    const { width, height } = getTextRect({ text: this._content, fontSize: this._fontSize, fontFamily: this._fontFamily, bold: this._bold, italic: this._italic });
-    // 计算文本宽高
-    this.height = height;
-    this.width = width;
+  // 宽高由文字排版得出，字体加载后自动更新
+  get rect() {
+    const { _content: text, _fontSize: fontSize, _fontFamily: fontFamily, _bold: bold, _italic: italic, effect: { letterSpacing, lineHeight }} = this;
+    return getTextRect({ text, fontSize, fontFamily, bold, italic, letterSpacing: letterSpacing * fontSize / 100, lineHeight });
+  }
+  get width() {
+    return this.rect.width;
+  }
+  get height() {
+    return this.rect.height;
   }
   get drawWidth() {
     return this.width * this.scale / 100;
@@ -122,8 +136,6 @@ export class TextTrack implements BaseTractItem {
   centerX = 0;
   centerY = 0;
   scale = 100;
-  width = 0;
-  height = 0;
   getDrawX(width: number) {
     return width / 2 - this.drawWidth / 2 + this.centerX;
   }
@@ -136,9 +148,7 @@ export class TextTrack implements BaseTractItem {
       content: this.content,
       fontSize: this.fontSize * this.scale / 100,
       fontFamily: this.fontFamily,
-      fill: this.fill,
-      stroke: this.stroke,
-      background: this.textBackgroundColor,
+      effect: this.effect,
       bold: this.bold,
       italic: this.italic,
       align: this.align
@@ -153,11 +163,10 @@ export class TextTrack implements BaseTractItem {
     const shift = cutFrame - this.start;
     Object.assign(copy, {
       _content: this._content, _fontSize: this._fontSize, _fontFamily: this._fontFamily, _bold: this._bold, _italic: this._italic, align: this.align,
-      fill: this.fill, stroke: this.stroke, textBackgroundColor: this.textBackgroundColor, name: this.name,
+      effect: cloneDeep(this.effect), name: this.name,
       centerX: this.centerX, centerY: this.centerY, scale: this.scale, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity,
       keyframes: this.keyframes.map(keyframe => ({ ...keyframe, frame: keyframe.frame - shift }))
     });
-    copy.calcSize();
     // 入场动画留在前半段，出场动画移到后半段
     copy.animations = { ...cloneDeep(this.animations), in: defaultAnimations().in };
     this.animations.out = defaultAnimations().out;

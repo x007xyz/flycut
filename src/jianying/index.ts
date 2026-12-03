@@ -8,12 +8,14 @@ import { baseFps } from '@/data/trackConfig';
 import { active, animationPresets, type AnimationKind } from '@/render/animation';
 import { previousClips, transitionFrames, type Crop, type Size, type Track } from '@/render/scene';
 import { poseAt, timelineFrame, type Pose } from '@/render/keyframes';
+import { defaultLineHeight } from '@/render/textEffect';
 import { assetStore } from '@/storage/assets';
 import { jianyingAnimations } from './animations';
 import { jianyingTransitions, keyframeList, maskConfig } from './effects';
 import contentTemplate from './draftContent.json';
 import metaTemplate from './draftMeta.json';
 import { t } from '@/lib/i18n';
+import { fontOptions } from '@/utils/fonts';
 
 // 剪映草稿结构参考 pyJianYingDraft（Apache-2.0）的模板，剪映 5.9 及新版均可读取明文草稿
 
@@ -219,6 +221,8 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
 
   function textMaterial(track: TextTrack) {
     const id = uuid();
+    // 宽度为 0 的描边层画面上看不到，不导出
+    const stroke = track.effect.strokes.find(({ width }) => width > 0)?.color;
     const style: Json = {
       fill: { alpha: 1, content: { render_type: 'solid', solid: { alpha: 1, color: color(track.fill, [1, 1, 1]) }}},
       range: [0, track.content.length],
@@ -226,19 +230,19 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
       bold: track.bold,
       italic: track.italic,
       underline: false,
-      strokes: track.stroke ? [{ content: { solid: { alpha: 1, color: color(track.stroke, [0, 0, 0]) }}, width: 0.08 }] : []
+      strokes: stroke ? [{ content: { solid: { alpha: 1, color: color(stroke, [0, 0, 0]) }}, width: 0.08 }] : []
     };
     const background = track.textBackgroundColor ? {
       background_style: 1, background_color: `#${color(track.textBackgroundColor, [0, 0, 0]).map(c => Math.round(c * 255).toString(16)
 .padStart(2, '0'))
 .join('')}`,
-      background_alpha: 1, background_round_radius: 0, background_height: 0.14, background_width: 0.14,
+      background_alpha: (track.effect.background?.opacity ?? 100) / 100, background_round_radius: 0, background_height: 0.14, background_width: 0.14,
       background_horizontal_offset: 0, background_vertical_offset: 0
     } : {};
     materials.texts.push({
       id, content: JSON.stringify({ styles: [style], text: track.content }),
       typesetting: 0, alignment: ['left', 'center', 'right'].indexOf(track.align), letter_spacing: 0, line_spacing: 0.02, line_feed: 1, line_max_width: 0.82,
-      force_apply_line_max_width: false, check_flag: 7 | (track.stroke ? 8 : 0) | (track.textBackgroundColor ? 16 : 0),
+      force_apply_line_max_width: false, check_flag: 7 | (stroke ? 8 : 0) | (track.textBackgroundColor ? 16 : 0),
       type: 'text', global_alpha: 1, ...background
     });
     return id;
@@ -319,9 +323,17 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
     return segment;
   }
 
-  /** 文字的不透明度和关键帧；剪映的文字没有蒙版、滤镜和转场 */
+  /** 文字的不透明度和关键帧；剪映的文字没有蒙版、滤镜和转场，字体用剪映默认字体 */
   function textEffects(segment: Json, track: TextTrack) {
+    if (track.fontFamily !== 'Arial') skipped.add(`文字字体「${fontOptions.find(option => option.value === track.fontFamily)?.label ?? track.fontFamily}」`);
     if (track.mask.shape !== 'none') skipped.add('文字「蒙版」');
+    const { fill, strokes, shadows, letterSpacing, lineHeight } = track.effect;
+    if (fill.type === 'linear') skipped.add('文字「渐变填充」');
+    if (fill.type === 'image') skipped.add('文字「纹理填充」');
+    if (strokes.filter(({ width }) => width > 0).length > 1) skipped.add('文字「多层描边」');
+    if (shadows.length) skipped.add('文字「阴影/发光」');
+    if (letterSpacing) skipped.add('文字「字间距」');
+    if (lineHeight !== defaultLineHeight) skipped.add('文字「行距」');
     const { brightness, contrast, saturation, hue } = track.adjust;
     if (brightness !== 100 || contrast !== 100 || saturation !== 100 || hue) skipped.add('文字「滤镜」');
     if (track.transition.kind !== 'none') skipped.add('文字「转场」');

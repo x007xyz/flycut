@@ -1,10 +1,12 @@
-import { ref, reactive, computed, shallowRef } from 'vue';
+import { ref, reactive, computed, shallowRef, watch } from 'vue';
 import { uniqueId } from 'lodash-es';
 import { defineStore } from 'pinia';
 import { checkTrackListOverlap } from '@/utils/storeUtil';
 import type { Track, TrackLineItem } from '@/class/Track';
 import { cloneTimeline, useTimelineHistory } from './timelineHistory';
 import { usePlayerState } from './playerState';
+import { loadTextAssets } from '@/utils/fonts';
+import { effectTextures } from '@/render/textures';
 
 export const useTrackState = defineStore('trackState', () => {
   const moveTrackData = reactive({ // 行内移动
@@ -32,6 +34,9 @@ export const useTrackState = defineStore('trackState', () => {
       player.playTargetTrackMap.forEach(track => track.pause?.());
       player.playTargetTrackMap.clear();
     });
+  // 新增、恢复或修改文字后加载用到的字体分包和纹理
+  watch(() => trackList.flatMap(({ list }) => list.flatMap(track => (track.type === 'text' ? [track.fontFamily, track.bold, track.italic, track.content, ...effectTextures(track.effect)] : []))).join('\n'),
+    () => loadTextAssets(trackList.flatMap(({ list }) => list)).catch(console.warn), { immediate: true });
   // 选中元素
   const selectResource = computed(() => {
     if (selectTrackItem.line === -1) {
@@ -146,7 +151,7 @@ export const useTrackState = defineStore('trackState', () => {
       const { hasOverlap, insertIndex } = checkTrackListOverlap(line.list, newItem);
       if (!hasOverlap) {
         line.list.splice(insertIndex, 0, newItem);
-        selectTrackItem.line = index;
+        selectTrackItem.line = trackList.indexOf(line);
         selectTrackItem.index = insertIndex;
         return;
       }
@@ -157,14 +162,14 @@ export const useTrackState = defineStore('trackState', () => {
         type: newItem.type,
         list: [newItem]
       });
-      selectTrackItem.line = 0;
+      selectTrackItem.line = trackList.length - 1;
       selectTrackItem.index = 0;
     } else {
       trackList.unshift({
         type: newItem.type,
         list: [newItem]
       });
-      selectTrackItem.line = trackList.length - 1;
+      selectTrackItem.line = 0;
       selectTrackItem.index = 0;
     }
   }
