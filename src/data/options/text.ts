@@ -37,13 +37,14 @@ export const Options = {
                                                 },
                                                 placeholder: '请输入内容'
                                             }, name: '内容', mappingKey: 'content', defaultValue: '默认文本' }),
-                                        mappingFormItem('Color', { name: '颜色', mappingKey: 'fill', defaultValue: '#ffffff' }),
-                                        mappingFormItem('Color', { name: '描边', mappingKey: 'stroke' }),
-                                        mappingFormItem('Color', { name: '背景', mappingKey: 'textBackgroundColor' }),
                                         mappingFormItem('Boolean', { name: '粗体', mappingKey: 'bold', defaultValue: false }),
                                         mappingFormItem('Boolean', { name: '斜体', mappingKey: 'italic', defaultValue: false }),
                                         mappingFormItem('Select', { name: '对齐', mappingKey: 'align', defaultValue: 'left', options: alignOptions })
                                     ]
+                                }),
+                                mappingFormItem('CollapsePane', {
+                                    name: '样式',
+                                    children: [mappingFormItem('TextEffect', {})]
                                 }),
                                 mappingFormItem('CollapsePane', {
                                     name: '蒙版',
