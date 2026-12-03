@@ -12,8 +12,8 @@ importers:
         specifier: ^1.4.1
         version: 1.4.1(vue@3.5.46(typescript@5.6.3))
       '@flycut/timeline-kit':
-        specifier: 0.2.1
-        version: 0.2.1(vue@3.5.46(typescript@5.6.3))
+        specifier: 0.3.0
+        version: 0.3.0(vue@3.5.46(typescript@5.6.3))
       '@huggingface/transformers':
         specifier: 3.7.1
         version: 3.7.1
@@ -790,8 +790,8 @@ packages:
     peerDependencies:
       vue: '>=3.3.0'
 
-  '@flycut/timeline-kit@0.2.1':
-    resolution: {integrity: sha512-qilLy0IMw5J2WafohUUpIvRY7RZSZOhEEoOfy9Shrdy9uqmNwiq0vszJathx3vOWa3+81ZwmQu6mo+pCLnf80Q==}
+  '@flycut/timeline-kit@0.3.0':
+    resolution: {integrity: sha512-t2peLrHSXvUbTqW2aEP7KuSJ9tm+crjYYGYdi2m10VO4Bu6/4VpKnzAKgsIyp1NdBgPqWawenprgjhbIfLu4yg==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -5047,7 +5047,7 @@ snapshots:
       '@floating-ui/utils': 0.2.12
       vue: 3.5.46(typescript@5.6.3)
 
-  '@flycut/timeline-kit@0.2.1(vue@3.5.46(typescript@5.6.3))':
+  '@flycut/timeline-kit@0.3.0(vue@3.5.46(typescript@5.6.3))':
     optionalDependencies:
       vue: 3.5.46(typescript@5.6.3)
 
