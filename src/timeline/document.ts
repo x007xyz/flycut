@@ -1,7 +1,7 @@
 import type { TimelineClip, TimelineDocument } from '@flycut/timeline-kit/core';
 import type { Track, TrackLineItem } from '@/class/Track';
 import { baseFps } from '@/data/trackConfig';
-import { type Keyed, timelineFrame } from '@/render/keyframes';
+import { type Keyed, keyframeFrame, timelineFrame } from '@/render/keyframes';
 
 const frameMs = (frame: number) => Math.round(frame * 1000 / baseFps);
 const msFrame = (ms: number) => Math.round(ms * baseFps / 1000);
@@ -24,8 +24,10 @@ function clipOf(track: Track): TimelineClip {
   if ('source' in track && 'id' in track.source) clip.resource = track.source.id;
   // 关键帧换算成时间轴位置后显示在片段上，被裁掉的不显示
   if ('keyframes' in track && track.keyframes.length) {
-    const offsets = track.keyframes.map(({ frame }) => Math.round(timelineFrame(track as Keyed, frame)) - track.start).filter(offset => offset >= 0 && offset < track.end - track.start);
-    if (offsets.length) clip.markers = offsets.map(offset => ({ offsetMs: frameMs(offset) }));
+    // 标记 id 是关键帧序号，拖动标记时据此找回关键帧
+    const markers = track.keyframes.map(({ frame }, index) => ({ offset: Math.round(timelineFrame(track as Keyed, frame)) - track.start, id: String(index) }))
+      .filter(({ offset }) => offset >= 0 && offset < track.end - track.start);
+    if (markers.length) clip.markers = markers.map(({ offset, id }) => ({ offsetMs: frameMs(offset), id }));
   }
   return clip;
 }
@@ -72,4 +74,19 @@ export function applyDocument(lines: TrackLineItem[], document: TimelineDocument
     })
   })).filter(line => line.list.length || line.main);
   lines.splice(0, lines.length, ...next);
+}
+
+/** 时间轴上拖动关键帧标记后，把关键帧移到新位置；落在别的关键帧上时替换它 */
+export function moveKeyframe(lines: TrackLineItem[], clipId: string, markerId: string | undefined, offsetMs: number) {
+  const track = lines.flatMap(line => line.list).find(item => item.id === clipId) as (Track & Keyed) | undefined;
+  const keyframe = track && 'keyframes' in track ? track.keyframes[Number(markerId)] : undefined;
+  if (!track || !keyframe) return false;
+  const at = Math.min(Math.max(track.start + msFrame(offsetMs), track.start), track.end - 1);
+  const frame = keyframeFrame(track, at);
+  const speed = track.speed ?? 1;
+  track.keyframes = track.keyframes
+    .filter(other => other === keyframe || Math.abs(other.frame - frame) > speed / 2 + 1e-6)
+    .map(other => (other === keyframe ? { ...other, frame } : other))
+    .sort((a, b) => a.frame - b.frame);
+  return true;
 }

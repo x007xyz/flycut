@@ -53,7 +53,7 @@
   const resources = useResourceState();
   import { computed, shallowRef, watch } from 'vue';
   import type { TrackLineItem } from '@/class/Track';
-  import { applyDocument, toDocument } from './document';
+  import { applyDocument, moveKeyframe, toDocument } from './document';
   import { mediaProvider } from './mediaProvider';
 
   const store = useTrackState();
@@ -118,6 +118,12 @@
       return next === command ? undefined : next;
     }
     if (command.type === 'clip:move' && moveGroup(command as TimelineCommand<ClipMovePayload>)) return false;
+    if (command.type === 'clip:marker-move') {
+      const { clipId, markerId, offsetMs } = command.payload as { clipId: string, markerId?: string, offsetMs: number };
+      store.flushHistory();
+      moveKeyframe(store.trackList as TrackLineItem[], clipId, markerId, offsetMs);
+      return false;
+    }
     const run = delegated[command.type];
     if (!run) return undefined;
     run(command as TimelineCommand<{ clipIds?: string[] }>);
