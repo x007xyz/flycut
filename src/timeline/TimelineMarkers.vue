@@ -53,7 +53,8 @@
   function forwardWheel(event: WheelEvent) {
     if (event.ctrlKey || event.metaKey) return;
     if (event.shiftKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) return;
-    props.scroller.scrollBy({ left: event.deltaX, top: event.deltaY });
+    // 按住 Shift 只横向滚动
+    props.scroller.scrollBy({ left: event.deltaX, top: event.shiftKey ? 0 : event.deltaY });
   }
 
   const dragging = ref<{ id: string, frame: number }>();
