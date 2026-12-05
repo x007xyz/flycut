@@ -33,6 +33,26 @@ function starts(store: ReturnType<typeof useTrackState>) {
 }
 
 describe('multi-select', () => {
+  it('ripple deletes selected clips and pulls later clips on the same row left', () => {
+    const { store, ids } = threeClips();
+    const other = new VideoTrack(source, 0);
+    store.addTrack(other);
+    store.setSelection([ids[0], ids[1]]);
+    store.rippleRemoveSelected();
+    expect(starts(store)).toEqual([[0], [80]]);
+    expect(store.selectedTracks).toEqual([]);
+  });
+  it('removes the gaps on the selected row', () => {
+    const { store, ids } = threeClips();
+    store.setSelection([ids[2]]);
+    expect(store.selectedLineHasGaps).toBe(true);
+    store.removeGaps();
+    expect(starts(store)).toEqual([[0, 60, 120]]);
+    expect(store.selectedLineHasGaps).toBe(false);
+    store.trackList[0].list[0].start = 10;
+    store.trackList[0].locked = true;
+    expect(store.selectedLineHasGaps).toBe(false);
+  });
   it('does not select clips on a locked track or add new clips to it', () => {
     const { store, ids } = threeClips();
     store.setSelection([ids[1]]);

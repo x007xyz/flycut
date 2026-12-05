@@ -190,6 +190,47 @@ export const useTrackState = defineStore('trackState', () => {
   function removeSelected() {
     if (selectedTracks.value.length) removeTracks(selectedTracks.value.map(({ id }) => id));
   }
+  /** 波纹删除：删除选中片段，同一行后面的片段左移补上被删片段的时长 */
+  function rippleRemoveSelected() {
+    const ids = new Set(selectedTracks.value.map(({ id }) => id));
+    if (!ids.size) return;
+    history.flushHistory();
+    trackList.forEach(({ list }) => {
+      const removed = list.filter(track => ids.has(track.id));
+      list.forEach(track => {
+        const shift = removed.filter(gone => gone.end <= track.start).reduce((sum, gone) => sum + gone.end - gone.start, 0);
+        track.start -= shift;
+        track.end -= shift;
+      });
+    });
+    ids.forEach(id => {
+      const line = trackList.findIndex(({ list }) => list.some(track => track.id === id));
+      if (line !== -1) removeTrack(line, trackList[line].list.findIndex(track => track.id === id));
+    });
+    clearSelection();
+  }
+  /** 选中片段所在行的片段从 0 开始首尾相接 */
+  function gapless(list: Track[]) {
+    let frame = 0;
+    return [...list].sort((a, b) => a.start - b.start).map(track => {
+      const start = frame;
+      frame += track.end - track.start;
+      return { track, start };
+    });
+  }
+  const selectedLineHasGaps = computed(() => {
+    const line = trackList[selectTrackItem.line];
+    return Boolean(line) && !line.locked && gapless(line.list).some(({ track, start }) => track.start !== start);
+  });
+  /** 删除选中片段所在行的所有空隙 */
+  function removeGaps() {
+    if (!selectedLineHasGaps.value) return;
+    history.flushHistory();
+    gapless(trackList[selectTrackItem.line].list).forEach(({ track, start }) => {
+      track.end += start - track.start;
+      track.start = start;
+    });
+  }
   /** 选中的片段一起左右平移；会和其他片段重叠时不移动，返回是否移动了 */
   function moveSelected(frames: number) {
     const moving = selectedTracks.value;
@@ -331,6 +372,9 @@ export const useTrackState = defineStore('trackState', () => {
     selectTrackById,
     removeTrack,
     removeSelected,
+    rippleRemoveSelected,
+    selectedLineHasGaps,
+    removeGaps,
     removeTracks,
     splitSelected,
     setSpeed,

@@ -1,7 +1,7 @@
 <template>
   <div class="pl-4 pb-1 pr-10 w-full h-10 border-b dark:border-darker border-gray-300">
     <div
-      class="float-left h-9 w-32 flex flex-row flex-nowrap items-center justify-around"
+      class="float-left h-9 w-44 flex flex-row flex-nowrap items-center justify-around"
     >
       <TooltipProvider :delay-duration="300">
         <Tooltip v-for="item of icons" :key="item.label" :disabled="item.disable">
@@ -103,6 +103,18 @@
       title: `${t('删除')} (Delete)`,
       disable: trackStore.selectTrackItem.line === -1 && trackStore.selectTrackItem.index === -1,
       icon: 'DeleteIcon'
+    },
+    {
+      label: '波纹删除',
+      title: `${t('波纹删除')} (Shift+Delete)`,
+      disable: trackStore.selectTrackItem.line === -1 && trackStore.selectTrackItem.index === -1,
+      icon: 'RippleDeleteIcon'
+    },
+    {
+      label: '删除空隙',
+      title: t('删除空隙'),
+      disable: !trackStore.selectedLineHasGaps,
+      icon: 'RemoveGapsIcon'
     }
   ]);
 
@@ -113,6 +125,10 @@
     }
     if (type === 'DeleteIcon') {
       trackStore.removeSelected();
+    } else if (type === 'RippleDeleteIcon') {
+      trackStore.rippleRemoveSelected();
+    } else if (type === 'RemoveGapsIcon') {
+      trackStore.removeGaps();
     } else if (type === 'UndoIcon') {
       trackStore.undo();
     } else if (type === 'RedoIcon') {

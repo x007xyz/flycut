@@ -65,7 +65,8 @@ export const initHotKey = () => {
       case 'backspace':
       case 'delete':
         event.preventDefault();
-        store.removeSelected();
+        if (shiftKey) store.rippleRemoveSelected();
+        else store.removeSelected();
         break;
       case 'arrowleft':
       case 'arrowright':
