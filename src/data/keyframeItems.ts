@@ -31,6 +31,12 @@ export function poseItems() {
     mappingFormItem('Slider', { attr: { min: 1, max: 200, step: 1 }, name: '缩放', defaultValue: 100, label: '%', ...poseField('scale') }),
     mappingFormItem('Slider', { attr: { min: -360, max: 360, step: 1 }, name: '旋转', defaultValue: 0, label: '°', ...poseField('rotation') }),
     mappingFormItem('Slider', { attr: { min: 0, max: 100, step: 1 }, name: '不透明度', defaultValue: 100, label: '%', ...poseField('opacity') }),
+    mappingFormItem('Flex', {
+      attr: { col: 2 }, name: '翻转', children: [
+        mappingFormItem('Boolean', { name: '水平', mappingKey: 'flipX', defaultValue: false }),
+        mappingFormItem('Boolean', { name: '垂直', mappingKey: 'flipY', defaultValue: false })
+      ]
+    }),
     mappingFormItem('Keyframe', { name: '关键帧' })
   ];
 }

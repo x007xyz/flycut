@@ -104,17 +104,20 @@ describe('split placement', () => {
     expect(() => validateDraft(json)).not.toThrow();
   });
 
-  it('keeps rotation and rotation keyframes through the project format', async() => {
+  it('keeps rotation, flip and rotation keyframes through the project format', async() => {
     const { captureTimeline, encodeDraft, parseDraft } = await import('@/utils/editorDraft');
     const track = new ImageTrack({ ...imageSource, id: 'a'.repeat(64) }, 0);
     track.rotation = 45;
+    track.flipY = true;
     track.keyframes = [{ frame: 0, centerX: 0, centerY: 0, scale: 100, opacity: 100 }, { frame: 30, centerX: 0, centerY: 0, scale: 100, opacity: 100, rotation: -90 }];
     const json = encodeDraft(captureTimeline([{ type: 'image', list: [track] }]), 60, 0);
     const [clip] = JSON.parse(json).lines[0].c;
     expect(clip.ro).toBe(45);
+    expect(clip.fl).toBe(2);
     expect(clip.kf).toEqual([[0, 0, 0, 100, 100], [30, 0, 0, 100, 100, -90]]);
-    const { placement } = parseDraft(json).lines[0].tracks[0] as unknown as { placement: { rotation?: number, keyframes: { rotation: number }[] }};
-    expect(placement.rotation).toBe(45);
+    const { placement } = parseDraft(json).lines[0].tracks[0] as unknown as { placement: { rotation?: number, flipY?: boolean, keyframes: { rotation: number }[] }};
+    expect(placement).toMatchObject({ rotation: 45, flipY: true });
+    expect(placement).not.toHaveProperty('flipX');
     expect(placement.keyframes.map(({ rotation }) => rotation)).toEqual([0, -90]);
   });
 });

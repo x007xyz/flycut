@@ -109,7 +109,7 @@ function describeClip(track: Track, line: number) {
     Object.assign(clip, { trimStart: seconds(track.offsetL), trimEnd: seconds(track.offsetR), muted: Boolean(track.silent), volume: track.volume, fadeIn: track.fadeIn, fadeOut: track.fadeOut, speed: track.speed });
   }
   if (track.type !== 'audio') {
-    Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale, rotation: track.rotation });
+    Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale, rotation: track.rotation, flipX: track.flipX, flipY: track.flipY });
     if (track.type !== 'text') clip.crop = { ...track.crop };
     Object.assign(clip, { adjust: { ...track.adjust }, transition: { ...track.transition }, mask: { ...track.mask }, opacity: track.opacity });
     if (track.keyframes.length) {
@@ -214,7 +214,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().addTrack(track);
     return describeById(track.id);
   },
-  update_clip({ clipId, start, duration, x, y, scale, rotation, opacity, keyframes, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke, bold, italic, align }) {
+  update_clip({ clipId, start, duration, x, y, scale, rotation, flipX, flipY, opacity, keyframes, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke, bold, italic, align }) {
     const { track, line } = findClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
@@ -222,7 +222,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if ((content ?? fontSize ?? fill ?? stroke ?? bold ?? italic ?? align) !== undefined && !isText) throw new Error('content, fontSize, fill, stroke, bold, italic and align apply to text clips');
     if ((muted ?? volume ?? fadeIn ?? fadeOut ?? speed) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn, fadeOut and speed apply to video and audio clips');
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
-    if ((x ?? y ?? scale ?? rotation) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
+    if ((x ?? y ?? scale ?? rotation ?? flipX ?? flipY) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
     if (crop !== undefined && track.type !== 'video' && track.type !== 'image') throw new Error('crop applies to video and image clips');
     if ((adjust ?? transition ?? mask ?? opacity ?? keyframes) !== undefined && track.type === 'audio') {
       throw new Error('adjust, transition, mask, opacity and keyframes apply to video, image and text clips');
@@ -252,6 +252,8 @@ const handlers: Record<string, (args: Args) => unknown> = {
       if (typeof y === 'number') track.centerY = y;
       if (typeof scale === 'number') track.scale = scale;
       if (typeof rotation === 'number') track.rotation = rotation;
+      if (typeof flipX === 'boolean') track.flipX = flipX;
+      if (typeof flipY === 'boolean') track.flipY = flipY;
     }
     if ((track.type === 'video' || track.type === 'image') && crop && typeof crop === 'object') {
       track.crop = { ...track.crop, ...crop as Partial<Crop> };
