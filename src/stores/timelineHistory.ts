@@ -24,6 +24,7 @@ export function shareUnchanged(next: TrackLineItem[], prev: TrackLineItem[]): Tr
     });
     const old = prev[index];
     const same = old && old.type === line.type && old.main === line.main
+      && old.locked === line.locked && old.visible === line.visible && old.muted === line.muted
       && old.list.length === list.length && list.every((track, i) => track === old.list[i]);
     return same ? old : { ...line, list };
   });
