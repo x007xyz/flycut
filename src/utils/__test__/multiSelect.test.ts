@@ -68,6 +68,26 @@ describe('multi-select', () => {
     expect(store.trackList[0].list.map(({ id }) => id)).toEqual([clip.id]);
     expect(store.trackList[1].list).toHaveLength(3);
   });
+  it('drops clips from the selection when their track is locked', () => {
+    const { store, ids } = threeClips();
+    store.setSelection(ids, ids[0]);
+    const lockedLine = store.trackList.findIndex(({ list }) => list.some(({ id }) => id === ids[0]));
+    store.trackList[lockedLine].locked = true;
+    const locked = new Set(store.trackList[lockedLine].list.map(({ id }) => id));
+    expect(store.selectedTracks.map(({ id }) => id)).toEqual(ids.filter(id => !locked.has(id)));
+  });
+  it('ripple deletes using the positions before removal when clips are out of order', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const clips = [60, 0, 30, 90].map(start => Object.assign(new VideoTrack(source, start), { end: start + 30 }));
+    store.trackList.push({ type: 'video', main: true, list: clips });
+    store.setSelection([clips[0].id, clips[1].id], clips[0].id);
+    store.rippleRemoveSelected();
+    expect(store.trackList[0].list.map(({ start, end }) => [start, end])).toEqual([[0, 30], [30, 60]]);
+    store.flushHistory();
+    store.undo();
+    expect(store.trackList[0].list.map(({ start }) => start)).toEqual([60, 0, 30, 90]);
+  });
   it('selects the newly added clip when it opens a new row', () => {
     setActivePinia(createPinia());
     const store = useTrackState();

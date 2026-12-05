@@ -40,6 +40,8 @@ export function useTimelineHistory(
   type Snapshot = { lines: TrackLineItem[], selection: { line: number, index: number }};
   // 侦听器每次变化都会克隆一次时间轴，提交时直接复用这份克隆
   let latest: TrackLineItem[] | undefined;
+  // 批量修改期间不逐次复制时间轴，结束后只记录一次
+  const batching = ref(false);
   const capture = (base?: Snapshot): Snapshot => {
     const next = latest ?? cloneTimeline(lines);
     latest = undefined;
@@ -64,8 +66,8 @@ export function useTimelineHistory(
     }
     pending.value = false;
   }
-  watch(() => (latest = cloneTimeline(lines)), () => {
-    if (applying) return;
+  watch(() => (batching.value ? undefined : (latest = cloneTimeline(lines))), () => {
+    if (applying || batching.value) return;
     pending.value = true;
     cancel();
     if (!isDragging()) timer = setTimeout(flush, 300);
@@ -116,9 +118,17 @@ export function useTimelineHistory(
   function historyLines() {
     return [...undoStack, ...redoStack].map(snapshot => snapshot.lines);
   }
+  function batch(change: () => void) {
+    batching.value = true;
+    try {
+      change();
+    } finally {
+      batching.value = false;
+    }
+  }
   onScopeDispose(cancel);
   return {
-    undo, redo, flushHistory: flush, resetHistory, historyLines,
+    undo, redo, flushHistory: flush, resetHistory, historyLines, batch,
     canUndo: computed(() => pending.value || undoStack.length > 0),
     canRedo: computed(() => !pending.value && redoStack.length > 0)
   };

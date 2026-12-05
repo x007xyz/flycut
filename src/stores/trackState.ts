@@ -146,6 +146,11 @@ export const useTrackState = defineStore('trackState', () => {
     selectedIds.value = [...ids];
     selectTrackById(primary);
   }
+  // 锁定轨道后，已选中的该轨道片段取消选中
+  watch(() => trackList.map(line => Boolean(line.locked)).join(), () => {
+    const selected = selectedTracks.value.map(({ id }) => id);
+    if (selected.length) setSelection(selected, selectResource.value?.id);
+  }, { flush: 'sync' });
   /**
    * 添加片段逻辑：
    * 输入：新增片段
@@ -200,17 +205,20 @@ export const useTrackState = defineStore('trackState', () => {
     const ids = new Set(selectedTracks.value.map(({ id }) => id));
     if (!ids.size) return;
     history.flushHistory();
-    trackList.forEach(({ list }) => {
-      const removed = list.filter(track => ids.has(track.id));
-      list.forEach(track => {
-        const shift = removed.filter(gone => gone.end <= track.start).reduce((sum, gone) => sum + gone.end - gone.start, 0);
-        track.start -= shift;
-        track.end -= shift;
+    history.batch(() => {
+      trackList.forEach(({ list }) => {
+        const removed = list.filter(track => ids.has(track.id)).map(({ start, end }) => ({ start, end }));
+        const kept = list.filter(track => !ids.has(track.id));
+        // 先按删除前的位置算好位移再移动
+        const shifts = kept.map(track => removed.filter(gone => gone.end <= track.start).reduce((sum, gone) => sum + gone.end - gone.start, 0));
+        kept.forEach((track, index) => {
+          track.start -= shifts[index];
+          track.end -= shifts[index];
+        });
+        list.splice(0, list.length, ...kept);
       });
-    });
-    ids.forEach(id => {
-      const line = trackList.findIndex(({ list }) => list.some(track => track.id === id));
-      if (line !== -1) removeTrack(line, trackList[line].list.findIndex(track => track.id === id));
+      const lines = trackList.filter(({ list, main }) => list.length || main);
+      trackList.splice(0, trackList.length, ...(lines.length === 1 && !lines[0].list.length ? [] : lines));
     });
     clearSelection();
   }
@@ -231,10 +239,11 @@ export const useTrackState = defineStore('trackState', () => {
   function removeGaps() {
     if (!selectedLineHasGaps.value) return;
     history.flushHistory();
-    gapless(trackList[selectTrackItem.line].list).forEach(({ track, start }) => {
+    const moves = gapless(trackList[selectTrackItem.line].list);
+    history.batch(() => moves.forEach(({ track, start }) => {
       track.end += start - track.start;
       track.start = start;
-    });
+    }));
   }
   /** 选中的片段一起左右平移；会和其他片段重叠时不移动，返回是否移动了 */
   function moveSelected(frames: number) {
