@@ -194,7 +194,7 @@ function drawAnimated(ctx: Context, layer: Layer, image: Drawable | null, scale:
       return;
     }
   }
-  const box = boxOf(ctx, layer);
+  const box = boxOf(ctx, layer.kind === 'text' && layer.full !== undefined ? { ...layer, style: { ...layer.style, content: layer.full }} : layer);
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   ctx.save();
