@@ -39,8 +39,10 @@ describe('multi-select', () => {
     store.trackList[0].locked = true;
     store.setSelection([ids[0], ids[2]], ids[0]);
     expect(store.selectedTracks).toEqual([]);
+    store.setSelection([ids[1]]);
     store.selectTrackById(ids[0]);
     expect(store.selectResource).toBeNull();
+    expect(store.selectedTracks).toEqual([]);
     const clip = new VideoTrack(source, 400);
     store.addTrack(clip);
     expect(store.trackList[0].list.map(({ id }) => id)).toEqual([clip.id]);

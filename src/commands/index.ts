@@ -136,6 +136,13 @@ function findClip(id: unknown) {
   throw new Error(`Clip ${String(id)} not found`);
 }
 
+/** 要修改的片段：锁定轨道上的片段不能改 */
+function editableClip(id: unknown) {
+  const found = findClip(id);
+  if (useTrackState().trackList[found.line].locked) throw new Error(`Clip ${String(id)} is on a locked track`);
+  return found;
+}
+
 function describeById(id: string) {
   const { track, line } = findClip(id);
   return describeClip(track, line);
@@ -215,7 +222,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     return describeById(track.id);
   },
   update_clip({ clipId, start, duration, x, y, scale, rotation, flipX, flipY, opacity, keyframes, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke, bold, italic, align }) {
-    const { track, line } = findClip(clipId);
+    const { track, line } = editableClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
     const isText = track instanceof TextTrack;
@@ -301,7 +308,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     return describeById(track.id);
   },
   set_animation({ clipId, kind, preset, duration, ease }) {
-    const { track } = findClip(clipId);
+    const { track } = editableClip(clipId);
     if (track.type === 'audio') throw new Error('Audio clips have no animations');
     const type = kind as AnimationKind;
     if (!isPreset(type, preset)) throw new Error(`${String(preset)} is not a ${type} animation preset`);
@@ -314,7 +321,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     return describeById(track.id);
   },
   trim_clip({ clipId, trimStart, trimEnd }) {
-    const { track } = findClip(clipId);
+    const { track } = editableClip(clipId);
     if (track.type !== 'video' && track.type !== 'audio') throw new Error('Only video and audio clips can be trimmed');
     const left = typeof trimStart === 'number' ? frames(trimStart) : track.offsetL;
     const right = typeof trimEnd === 'number' ? frames(trimEnd) : track.offsetR;
@@ -332,7 +339,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
   },
   split_clip({ clipId, time }) {
     const timeline = useTrackState();
-    const { track } = findClip(clipId);
+    const { track } = editableClip(clipId);
     const frame = frames(Number(time));
     if (frame <= track.start || frame >= track.end) throw new Error('time must be inside the clip');
     timeline.selectTrackById(track.id);
@@ -344,7 +351,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
   },
   delete_clips({ clipIds }) {
     const ids = clipIds as string[];
-    ids.forEach(id => findClip(id));
+    ids.forEach(id => editableClip(id));
     useTrackState().removeTracks(ids);
     return { deleted: ids };
   },
