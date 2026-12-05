@@ -284,7 +284,7 @@
     const { target, dist, transform } = params;
     const { lineindex, itemindex } = target.dataset;
     // 不折回 ±180°，关键帧之间按拖动的方向转
-    const rotation = Math.min(360, Math.max(-360, rotateFrom + dist));
+    const rotation = rotateFrom + dist;
     setPose(visualTrack(lineindex, itemindex), store.playStartFrame, { rotation: Math.round(rotation * 10) / 10 });
     target.style.transform = transform;
   }
