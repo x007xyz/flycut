@@ -185,6 +185,9 @@
   // 切回纯色时沿用上次选的颜色
   // 切到模糊背景后仍记住上次的颜色，取色器也从这个颜色开始
   const lastColor = ref(backgroundColor(playerState.canvasBackground));
+  watch(() => playerState.canvasBackground, background => {
+    if (background.kind === 'color') lastColor.value = background.color;
+  });
   function onBackgroundKind(kind: AcceptableValue) {
     if (kind === 'blur') playerState.canvasBackground = { kind: 'blur' };
     if (kind === 'color') playerState.canvasBackground = { kind: 'color', color: lastColor.value };
