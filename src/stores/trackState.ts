@@ -159,7 +159,8 @@ export const useTrackState = defineStore('trackState', () => {
    */
   function addTrack(newItem: Track, flushPrevious = true) {
     if (flushPrevious) history.flushHistory();
-    const lines = trackList.filter(line => line.type === newItem.type && !line.locked);
+    // 新的音频不放进已静音的轨道
+    const lines = trackList.filter(line => line.type === newItem.type && !line.locked && !(line.muted && newItem.type === 'audio'));
 
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];

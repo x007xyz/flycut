@@ -31,6 +31,7 @@
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
   import { canDetachAudio, detachAudio } from '@/utils/detachAudio';
+  import { message } from '@/lib/feedback';
   import { usePlayerState } from '@/stores/playerState';
   import { ref, reactive, computed } from 'vue';
   import { Slider } from '@/components/ui/slider';
@@ -137,7 +138,7 @@
     } else if (type === 'RemoveGapsIcon') {
       trackStore.removeGaps();
     } else if (type === 'DetachAudioIcon' && canDetachAudio(trackStore.selectResource)) {
-      detachAudio(trackStore.selectResource);
+      detachAudio(trackStore.selectResource).catch((error: Error) => message.error(error.message));
     } else if (type === 'UndoIcon') {
       trackStore.undo();
     } else if (type === 'RedoIcon') {
