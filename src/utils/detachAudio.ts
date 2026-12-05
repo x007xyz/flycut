@@ -12,9 +12,9 @@ export function canDetachAudio(track: unknown): track is VideoTrack {
 export async function detachAudio(video: VideoTrack) {
   const store = useTrackState();
   const { id, url, name, format, duration } = video.source;
-  // 文件没有音轨就不能分离；音轨 WebCodecs 解不了时检查 Web Audio 能否解码
-  const asset = await videoDecoder.decode({ id, type: format });
-  const decoded = asset.audioSink || !asset.hasAudio ? asset : await audioDecoder.decode({ id, type: format }).catch(() => null);
+  // 文件没有音轨就不能分离；音轨或画面 WebCodecs 解不了时检查 audioDecoder（含 Web Audio 解码）能否打开
+  const asset = await videoDecoder.decode({ id, type: format }).catch(() => null);
+  const decoded = asset && (asset.audioSink || !asset.hasAudio) ? asset : await audioDecoder.decode({ id, type: format }).catch(() => null);
   if (!decoded?.audioSink) throw new Error(t('该视频没有声音'));
   // 所在轨道已静音时，分离出的音频也不出声
   const lineMuted = Boolean(store.trackList.find(({ list }) => list.includes(video))?.muted);

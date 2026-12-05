@@ -20,11 +20,14 @@ function thumbnailsOf(id: string) {
   return thumbnails;
 }
 
-// 视频的音轨 WebCodecs 解不了时改用 audioDecoder（Web Audio 整段解码）；没有音轨时不解码，只取时长
+// 视频的音轨（或画面）WebCodecs 解不了时改用 audioDecoder（Web Audio 整段解码）；没有音轨时不解码，只取时长
 async function videoAudio(id: string) {
-  const video = await videoDecoder.decode({ id });
-  if (video.audioSink || !video.hasAudio) return video;
-  return audioDecoder.decode({ id }).catch(() => video);
+  const video = await videoDecoder.decode({ id }).catch(() => null);
+  if (video && (video.audioSink || !video.hasAudio)) return video;
+  return audioDecoder.decode({ id }).catch(error => {
+    if (video) return video;
+    throw error;
+  });
 }
 
 async function decodePeaks(id: string, type: string) {
