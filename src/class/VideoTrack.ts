@@ -36,6 +36,8 @@ export class VideoTrack implements BaseTractItem {
   // 不透明度百分比；有关键帧时位置、缩放和不透明度按关键帧变化
   opacity = 100;
   rotation = 0;
+  flipX = false;
+  flipY = false;
   keyframes: Keyframe[] = [];
   height: number;
   width: number;
@@ -130,7 +132,7 @@ export class VideoTrack implements BaseTractItem {
     copy.fadeOut = this.fadeOut;
     this.fadeOut = 0;
     // 后半段沿用前半段的位置和尺寸，画布比例改过时也不会在分割处跳变
-    Object.assign(copy, { width: this.width, height: this.height, centerX: this.centerX, centerY: this.centerY, scale: this.scale, rotation: this.rotation, crop: { ...this.crop }, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity, keyframes: this.keyframes.map(keyframe => ({ ...keyframe })) });
+    Object.assign(copy, { width: this.width, height: this.height, centerX: this.centerX, centerY: this.centerY, scale: this.scale, rotation: this.rotation, flipX: this.flipX, flipY: this.flipY, crop: { ...this.crop }, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity, keyframes: this.keyframes.map(keyframe => ({ ...keyframe })) });
     // 入场动画留在前半段，出场动画移到后半段
     copy.animations = { ...cloneDeep(this.animations), in: defaultAnimations().in };
     this.animations.out = defaultAnimations().out;

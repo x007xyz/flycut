@@ -172,8 +172,8 @@ export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
 
 // 动画变换围绕图层中心：先平移，再旋转、缩放
 function drawAnimated(ctx: Context, layer: Layer, image: Drawable | null, scale: number) {
-  const { rotate = 0 } = layer;
-  if (!layer.motion && !rotate) {
+  const { rotate = 0, flipX, flipY } = layer;
+  if (!layer.motion && !rotate && !flipX && !flipY) {
     drawLayer(ctx, layer, image);
     return;
   }
@@ -202,7 +202,7 @@ function drawAnimated(ctx: Context, layer: Layer, image: Drawable | null, scale:
   if (motion.blur > 0) ctx.filter = `blur(${motion.blur * scale}px)`;
   ctx.translate(cx + motion.x, cy + motion.y);
   ctx.rotate((rotate + motion.rotate) * Math.PI / 180);
-  ctx.scale(motion.scale, motion.scale);
+  ctx.scale(motion.scale * (flipX ? -1 : 1), motion.scale * (flipY ? -1 : 1));
   ctx.translate(-cx, -cy);
   drawLayer(ctx, layer, image);
   ctx.restore();

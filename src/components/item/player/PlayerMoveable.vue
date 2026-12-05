@@ -101,6 +101,7 @@
     pad: number;
     scale: number;
     rotate: number;
+    flip: string;
     left: number;
     top: number;
     motion?: Layer['motion'];
@@ -108,23 +109,25 @@
     mask?: Mask;
     ghost?: boolean;
   }
-  function hitArea({ crop, mask, w, h }: TargetItem) {
+  function hitArea({ crop, mask, flip, w, h }: TargetItem) {
     const full = { x: 0, y: 0, width: w, height: h };
     const { x, y, width, height } = crop ? croppedRect(full, crop) : full;
     const clipPath = mask ? maskClipPath({ x: -x, y: -y, width: w, height: h }, mask) : undefined;
-    return { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, clipPath };
+    const flipped = flip ? { transformOrigin: `${w / 2 - x}px ${h / 2 - y}px`, transform: flip } : {};
+    return { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, clipPath, ...flipped };
   }
   // 动画只作用在画面上，Moveable 拖拽的元素保持片段的基础位置；与导出的 drawFrame 变换一致
   // 元素已带片段的旋转，动画位移先转回画布方向，和导出一样不随片段旋转
-  function motionStyle({ motion, scale, rotate, pad, w, h }: TargetItem) {
-    if (!motion) return {};
+  function motionStyle({ motion, scale, rotate, flip, pad, w, h }: TargetItem) {
+    const transformOrigin = `${pad + w / 2}px ${pad + h / 2}px`;
+    if (!motion) return flip ? { transformOrigin, transform: flip } : {};
     const unrotate = rotate ? `rotate(${-rotate}deg) ` : '';
     const rerotate = rotate ? ` rotate(${rotate}deg)` : '';
     return {
       opacity: motion.opacity,
       filter: motion.blur > 0 ? `blur(${motion.blur / scale}px)` : undefined,
-      transformOrigin: `${pad + w / 2}px ${pad + h / 2}px`,
-      transform: `${unrotate}translate(${motion.x / scale}px, ${motion.y / scale}px)${rerotate} rotate(${motion.rotate}deg) scale(${motion.scale})`
+      transformOrigin,
+      transform: `${unrotate}translate(${motion.x / scale}px, ${motion.y / scale}px)${rerotate} rotate(${motion.rotate}deg) scale(${motion.scale})${flip}`
     };
   }
   // 预览即 DOM：每个可见图层是一个元素，画面绘制在元素内的 canvas 上，Moveable 直接拖拽该元素
@@ -160,6 +163,7 @@
         kind: layer.kind,
         scale,
         rotate: pose.rotation,
+        flip: track.flipX || track.flipY ? ` scale(${track.flipX ? -1 : 1}, ${track.flipY ? -1 : 1})` : '',
         x: pose.centerX,
         y: pose.centerY,
         w: track.width,
@@ -185,7 +189,7 @@
     const current = toRaw(scene.value);
     const ratio = (window.devicePixelRatio || 1) * props.zoom;
     // 动画变换由 CSS 完成，不需要重绘画面
-    const key = `${ratio}:${fontVersion.value}:${textureVersion.value}:${frameKey({ ...current, layers: current.layers.map(({ motion, rotate, ...layer }) => layer as Layer) })}`;
+    const key = `${ratio}:${fontVersion.value}:${textureVersion.value}:${frameKey({ ...current, layers: current.layers.map(({ motion, rotate, flipX, flipY, ...layer }) => layer as Layer) })}`;
     if (key === painted.key) return;
     const sources = await loadFrameSources(current);
     try {

@@ -142,4 +142,12 @@ describe('transitions', () => {
     ];
     expect(buildScene([track], 15, size).layers[0]).toMatchObject({ rotate: 30 });
   });
+
+  it('flips the clip only on the chosen axes', () => {
+    const track = video();
+    expect(buildScene([track], 0, size).layers[0].flipX).toBeUndefined();
+    track.flipX = true;
+    expect(buildScene([track], 0, size).layers[0]).toMatchObject({ flipX: true });
+    expect(buildScene([track], 0, size).layers[0].flipY).toBeUndefined();
+  });
 });
