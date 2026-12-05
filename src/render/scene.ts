@@ -75,7 +75,8 @@ export interface TextStyle {
 export type Layer = (
   | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect, crop?: Crop, filter?: string, mask?: Mask }
   | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect, crop?: Crop, filter?: string, mask?: Mask }
-  | { kind: 'text', clipId: string, x: number, y: number, style: TextStyle, crop?: Crop, filter?: string, mask?: Mask }
+  // full 为打字机动画只显示部分文字时的完整文字，旋转、翻转仍以整段文字的框为中心
+  | { kind: 'text', clipId: string, x: number, y: number, style: TextStyle, full?: string, crop?: Crop, filter?: string, mask?: Mask }
 ) & { rotate?: number, flipX?: true, flipY?: true, motion?: Omit<Motion, 'reveal'>, ghost?: true };
 
 // 一帧画面的纯数据描述：坐标为播放器尺寸下的逻辑像素，图层自下而上排列
@@ -125,6 +126,7 @@ function withMotion(layer: Layer, track: Exclude<Track, AudioTrack>, frame: numb
   rest.opacity *= opacity;
   if (layer.kind === 'text' && reveal < 1) {
     const chars = Array.from(layer.style.content);
+    layer.full = layer.style.content;
     layer.style.content = chars.slice(0, Math.round(chars.length * reveal)).join('');
   }
   layer.motion = { ...rest, x: rest.x * size.width, y: rest.y * size.height };
@@ -173,6 +175,8 @@ function transitionLayer(track: Exclude<Track, AudioTrack>, previous: Track, fra
   const layer = layerOf(previous, frame, size);
   const pose = poseAt(previous, frame);
   if (pose.rotation) layer.rotate = pose.rotation;
+  if (previous.flipX) layer.flipX = true;
+  if (previous.flipY) layer.flipY = true;
   const motion = { x: 0, y: 0, scale: 1, rotate: 0, opacity: pose.opacity / 100, blur: 0 };
   const { kind } = track.transition;
   if (kind === 'fade' || kind === 'zoom') motion.opacity *= 1 - progress;

@@ -91,7 +91,8 @@ describe('transitions', () => {
   it('keeps the rotation of the previous clip while it transitions out', () => {
     const tracks = pair('fade');
     tracks[0].rotation = 45;
-    expect(row(tracks, 45).layers[1]).toMatchObject({ ghost: true, rotate: 45 });
+    tracks[0].flipX = true;
+    expect(row(tracks, 45).layers[1]).toMatchObject({ ghost: true, rotate: 45, flipX: true });
   });
 
   it('ends after the transition duration', () => {
