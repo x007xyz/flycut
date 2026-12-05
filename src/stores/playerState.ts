@@ -1,6 +1,6 @@
 import { ref, toRefs, reactive } from 'vue';
 import { defineStore } from 'pinia';
-import { canvasRatios, defaultCanvasRatio, outputScale, type CanvasRatio } from '@/data/canvas';
+import { canvasRatios, defaultBackground, defaultCanvasRatio, outputScale, type CanvasBackground, type CanvasRatio } from '@/data/canvas';
 
 export const usePlayerState = defineStore('playerState', () => {
   const ingLoadingCount = ref(0);
@@ -21,6 +21,7 @@ export const usePlayerState = defineStore('playerState', () => {
     playerConfig.playerWidth = canvasRatios[ratio].width / outputScale;
     playerConfig.playerHeight = canvasRatios[ratio].height / outputScale;
   }
+  const canvasBackground = ref<CanvasBackground>(defaultBackground());
   const existVideo = ref(false);
   const playStartFrame = ref(0); // 当前播放帧
   const playTargetTrackMap = ref(new Map()); // 当前播放的元素集合
@@ -34,6 +35,7 @@ export const usePlayerState = defineStore('playerState', () => {
     existVideo,
     canvasRatio,
     setCanvasRatio,
+    canvasBackground,
     ...toRefs(playerConfig),
     canvasOptions
   };

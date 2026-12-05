@@ -13,6 +13,19 @@ export const defaultCanvasRatio: CanvasRatio = '9:16';
 
 export const outputScale = 6;
 
+/** 画布背景：纯色，或用最底层的视频、图片放大模糊后铺满画布 */
+export type CanvasBackground = { kind: 'color', color: string } | { kind: 'blur' };
+export const defaultBackground = (): CanvasBackground => ({ kind: 'color', color: '#000000' });
+const hexColor = /^#[0-9a-f]{6}$/i;
+
+export function isCanvasBackground(value: unknown): value is CanvasBackground {
+  if (typeof value !== 'object' || value === null) return false;
+  const { kind, color } = value as Record<string, unknown>;
+  return kind === 'blur' || (kind === 'color' && typeof color === 'string' && hexColor.test(color));
+}
+
+export const backgroundColor = (background: CanvasBackground) => (background.kind === 'color' ? background.color : '#000000');
+
 export function isCanvasRatio(value: unknown): value is CanvasRatio {
   return typeof value === 'string' && Object.hasOwn(canvasRatios, value);
 }

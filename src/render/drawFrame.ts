@@ -208,11 +208,24 @@ function drawAnimated(ctx: Context, layer: Layer, image: Drawable | null, scale:
   ctx.restore();
 }
 
+/** 模糊背景，用 scene.backdrop 对应片段图层已取到的素材帧；scale 为逻辑像素到画布像素的倍数 */
+export function drawBackdrop(ctx: Context, scene: Scene, images: (Drawable | null)[], scale: number) {
+  const { backdrop } = scene;
+  if (!backdrop) return;
+  const image = images[scene.layers.findIndex(layer => layer.clipId === backdrop.clipId && !layer.ghost)];
+  if (!image) return;
+  ctx.save();
+  ctx.filter = `${backdrop.filter ?? ''} blur(${backdrop.blur * scale}px)`.trim();
+  drawMedia(ctx, image, backdrop.rect);
+  ctx.restore();
+}
+
 export function drawFrame(ctx: Context, scene: Scene, { images }: Pick<FrameSources, 'images'>, { scale = 1 } = {}) {
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = scene.background;
   ctx.fillRect(0, 0, scene.width, scene.height);
+  drawBackdrop(ctx, scene, images, scale);
   scene.layers.forEach((layer, index) => drawAnimated(ctx, layer, images[index], scale));
   ctx.restore();
 }
