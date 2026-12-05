@@ -33,6 +33,26 @@ function starts(store: ReturnType<typeof useTrackState>) {
 }
 
 describe('multi-select', () => {
+  it('ripple deletes selected clips and pulls later clips on the same row left', () => {
+    const { store, ids } = threeClips();
+    const other = new VideoTrack(source, 0);
+    store.addTrack(other);
+    store.setSelection([ids[0], ids[1]]);
+    store.rippleRemoveSelected();
+    expect(starts(store)).toEqual([[0], [80]]);
+    expect(store.selectedTracks).toEqual([]);
+  });
+  it('removes the gaps on the selected row', () => {
+    const { store, ids } = threeClips();
+    store.setSelection([ids[2]]);
+    expect(store.selectedLineHasGaps).toBe(true);
+    store.removeGaps();
+    expect(starts(store)).toEqual([[0, 60, 120]]);
+    expect(store.selectedLineHasGaps).toBe(false);
+    store.trackList[0].list[0].start = 10;
+    store.trackList[0].locked = true;
+    expect(store.selectedLineHasGaps).toBe(false);
+  });
   it('does not select clips on a locked track or add new clips to it', () => {
     const { store, ids } = threeClips();
     store.setSelection([ids[1]]);
@@ -55,6 +75,19 @@ describe('multi-select', () => {
     store.trackList[lockedLine].locked = true;
     const locked = new Set(store.trackList[lockedLine].list.map(({ id }) => id));
     expect(store.selectedTracks.map(({ id }) => id)).toEqual(ids.filter(id => !locked.has(id)));
+  });
+  it('ripple deletes using the positions before removal when clips are out of order', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const clips = [60, 0, 30, 90].map(start => Object.assign(new VideoTrack(source, start), { end: start + 30 }));
+    store.trackList.push({ type: 'video', main: true, list: [...clips] });
+    store.setSelection([clips[0].id, clips[1].id], clips[0].id);
+    store.rippleRemoveSelected();
+    expect(store.trackList[0].list.map(({ start, end }) => [start, end])).toEqual([[0, 30], [30, 60]]);
+    store.flushHistory();
+    store.undo();
+    expect(store.trackList[0].list.map(({ start }) => start)).toEqual([60, 0, 30, 90]);
+    expect(store.selectResource?.id).toBe(clips[0].id);
   });
   it('selects the newly added clip when it opens a new row', () => {
     setActivePinia(createPinia());
