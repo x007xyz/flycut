@@ -566,8 +566,11 @@ export function runCommand(name: string, args: Args = {}) {
   if (!tool) return Promise.reject(new Error(`Unknown command: ${name}`));
   const error = check(tool.inputSchema, args, 'arguments');
   if (error) return Promise.reject(new Error(error));
-  if (switchingProject) return Promise.reject(new Error('The editor is switching projects; retry after it reconnects'));
-  const run = queue.then(() => ready).then(() => handlers[name](args));
+  // 在轮到执行时检查，排在切换工程后面的命令不会改到即将关闭的工程
+  const run = queue.then(() => ready).then(() => {
+    if (switchingProject) throw new Error('The editor is switching projects; retry after it reconnects');
+    return handlers[name](args);
+  });
   queue = run.catch(() => {});
   return run;
 }
