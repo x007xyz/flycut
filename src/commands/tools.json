@@ -484,6 +484,58 @@
     }
   },
   {
+    "name": "move_clip",
+    "description": "Move a clip to another track (line index from get_timeline) or to a new track, optionally to a new start time (seconds). The target track must hold the same clip type, be unlocked and have room. Pass exactly one of line or newLine.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clipId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "type": "number",
+          "minimum": 0
+        },
+        "newLine": {
+          "type": "boolean"
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "clipId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "copy_clips",
+    "description": "Copy clips, keeping their relative timing and layering. Copies start at start (seconds) or right after the last source clip, on the source track when it has room, otherwise on a free or new track. Returns the copies.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clipIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "clipIds"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "set_playhead",
     "description": "Move the playhead to a time in seconds.",
     "inputSchema": {
@@ -497,6 +549,73 @@
       "required": [
         "time"
       ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_projects",
+    "description": "List the projects saved in this browser and the id of the open one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "save_project",
+    "description": "Save the open project now, optionally renaming it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_project",
+    "description": "Save the open project, create an empty project and open it. The editor reloads and reconnects within a few seconds; commands fail until then, so call get_timeline again before editing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "open_project",
+    "description": "Save the open project and switch to another one (id from list_projects). The editor reloads and reconnects within a few seconds; commands fail until then, so call get_timeline again before editing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "export_jianying",
+    "description": "Export the timeline as a JianYing (剪映) draft zip and download it in the browser. draftRoot is JianYing's draft folder (全局设置 → 草稿位置); unzipping there links media automatically. Defaults to the folder last used in the editor. Returns skipped effects that JianYing cannot represent.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "draftRoot": {
+          "type": "string"
+        }
+      },
       "additionalProperties": false
     }
   },
