@@ -29,7 +29,7 @@ export function poseItems() {
       ]
     }),
     mappingFormItem('Slider', { attr: { min: 1, max: 200, step: 1 }, name: '缩放', defaultValue: 100, label: '%', ...poseField('scale') }),
-    mappingFormItem('Slider', { attr: { min: -180, max: 180, step: 1 }, name: '旋转', defaultValue: 0, label: '°', ...poseField('rotation') }),
+    mappingFormItem('Slider', { attr: { min: -360, max: 360, step: 1 }, name: '旋转', defaultValue: 0, label: '°', ...poseField('rotation') }),
     mappingFormItem('Slider', { attr: { min: 0, max: 100, step: 1 }, name: '不透明度', defaultValue: 100, label: '%', ...poseField('opacity') }),
     mappingFormItem('Keyframe', { name: '关键帧' })
   ];
