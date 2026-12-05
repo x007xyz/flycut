@@ -54,9 +54,10 @@
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
           <DropdownMenuRadioGroup :model-value="playerState.canvasBackground.kind" @update:model-value="onBackgroundKind">
-            <DropdownMenuRadioItem value="color" class="canvas-background-color">
+            <DropdownMenuRadioItem value="color" class="canvas-background-color" @select="openColorPicker">
               {{ t('背景颜色') }}
               <input
+                  ref="colorInput"
                   type="color"
                   class="ml-auto h-5 w-7 cursor-pointer border-0 bg-transparent p-0"
                   :aria-label="t('背景颜色')"
@@ -186,6 +187,18 @@
   function onBackgroundKind(kind: AcceptableValue) {
     if (kind === 'blur') playerState.canvasBackground = { kind: 'blur' };
     if (kind === 'color') playerState.canvasBackground = { kind: 'color', color: lastColor };
+  }
+  // 键盘选中「背景颜色」时菜单不关闭，直接打开取色器
+  const colorInput = ref<HTMLInputElement>();
+  function openColorPicker(event: Event) {
+    event.preventDefault();
+    const input = colorInput.value;
+    if (!input) return;
+    try {
+      input.showPicker();
+    } catch {
+      input.click();
+    }
   }
   function onBackgroundColor(event: Event) {
     lastColor = (event.target as HTMLInputElement).value;
