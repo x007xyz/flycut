@@ -119,6 +119,8 @@ export function useTimelineHistory(
     return [...undoStack, ...redoStack].map(snapshot => snapshot.lines);
   }
   function batch(change: () => void) {
+    // 先标记为有改动，批量期间改了选中也不会覆盖修改前的撤销记录
+    pending.value = true;
     batching.value = true;
     try {
       change();
