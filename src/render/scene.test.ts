@@ -102,6 +102,9 @@ describe('transitions', () => {
   it('wipes the previous clip with a growing crop', () => {
     const [, ghost] = row(pair('wipe'), 45).layers;
     expect(ghost).toMatchObject({ ghost: true, crop: { left: 0, right: 50 }});
+    const flipped = pair('wipe');
+    flipped[0].flipX = true;
+    expect(row(flipped, 45).layers[1]).toMatchObject({ crop: { left: 50, right: 0 }});
   });
 
   it('keeps playing the previous clip past its end and pushes it out', () => {

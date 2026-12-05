@@ -184,7 +184,9 @@ function transitionLayer(track: Exclude<Track, AudioTrack>, previous: Track, fra
   if (kind === 'slide') motion.x = -progress * size.width;
   if (kind === 'wipe') {
     const { left = 0, top = 0, right = 0, bottom = 0 } = layer.crop ?? {};
-    layer.crop = { left, top, bottom, right: right + Math.max(0, 100 - left - right) * progress };
+    const wiped = Math.max(0, 100 - left - right) * progress;
+    // 左右翻转的片段画面镜像，裁掉左边才是从画面右侧擦除
+    layer.crop = previous.flipX ? { left: left + wiped, top, bottom, right } : { left, top, bottom, right: right + wiped };
   }
   return { ...layer, ...(kind === 'wipe' && motion.opacity === 1 ? {} : { motion }), ghost: true };
 }
