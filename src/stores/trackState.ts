@@ -156,10 +156,9 @@ export const useTrackState = defineStore('trackState', () => {
    * 查询是否存在同类型轨道，且无重叠部分，存在则插入，不存在则新建轨道
    * 没有轨道时，新增轨道插入
    */
-  function addTrack(newItem: Track, flushPrevious = true) {
+  function addTrack(newItem: Track, flushPrevious = true, { skipMuted = false } = {}) {
     if (flushPrevious) history.flushHistory();
-    // 新的音频不放进已静音的轨道
-    const lines = trackList.filter(line => line.type === newItem.type && !line.locked && !(line.muted && newItem.type === 'audio'));
+    const lines = trackList.filter(line => line.type === newItem.type && !line.locked && !(skipMuted && line.muted));
 
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];

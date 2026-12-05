@@ -2,7 +2,7 @@ import { AudioTrack } from '@/class/AudioTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { t } from '@/lib/i18n';
 import { useTrackState } from '@/stores/trackState';
-import { videoDecoder } from '@/utils/webcodecs';
+import { audioDecoder } from '@/utils/webcodecs';
 
 export function canDetachAudio(track: unknown): track is VideoTrack {
   return track instanceof VideoTrack && !track.silent;
@@ -12,7 +12,9 @@ export function canDetachAudio(track: unknown): track is VideoTrack {
 export async function detachAudio(video: VideoTrack) {
   const store = useTrackState();
   const { id, url, name, format, duration } = video.source;
-  if (!(await videoDecoder.decode({ id, type: format })).audioSink) throw new Error(t('该视频没有声音'));
+  // 和导出一样用 audioDecoder 检查，WebCodecs 解不了的音频也能走 Web Audio 解码
+  const decoded = await audioDecoder.decode({ id, type: format }).catch(() => null);
+  if (!decoded?.audioSink) throw new Error(t('该视频没有声音'));
   // 所在轨道已静音时，分离出的音频也不出声
   const lineMuted = Boolean(store.trackList.find(({ list }) => list.includes(video))?.muted);
   const audio = new AudioTrack({ id, url, name, format, duration }, video.start);
@@ -22,7 +24,7 @@ export async function detachAudio(video: VideoTrack) {
   });
   store.flushHistory();
   video.silent = true;
-  store.addTrack(audio, false);
+  store.addTrack(audio, false, { skipMuted: true });
   store.setSelection([audio.id]);
   return audio;
 }
