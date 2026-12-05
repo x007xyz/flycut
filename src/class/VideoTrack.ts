@@ -4,7 +4,7 @@ import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { Keyframe } from '@/render/keyframes';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
-import { gainAt, gainEnvelope, playAtSpeed, releaseElementGain, setElementGain } from '@/utils/audioGain';
+import { clipGainAt, playAtSpeed, releaseElementGain, setElementGain } from '@/utils/audioGain';
 
 export interface VideoSource {
   id: string,
@@ -112,7 +112,7 @@ export class VideoTrack implements BaseTractItem {
       this.audio.currentTime = this.sourceTime(currentFrame);
       playAtSpeed(this.audio, this.speed);
     }
-    setElementGain(this.audio, gainAt(gainEnvelope(this), currentFrame / baseFps));
+    setElementGain(this.audio, clipGainAt(this, currentFrame / baseFps));
   }
   pause() {
     if (this.audio && !this.audio.paused) {
