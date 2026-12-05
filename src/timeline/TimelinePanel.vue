@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="panel"
     class="trackList flex flex-1 w-full overflow-hidden relative"
     @dragover="onFileDragOver"
     @drop="onFileDrop"
@@ -32,8 +33,9 @@
       @documentchange="onDocumentChange"
       @update:currentFrame="onFrameChange"
       @update:trackScale="(scale: number) => store.trackScale = scale"
-      @ready="(instance: NativeTimelineEditor) => editor = instance"
+      @ready="onReady"
     />
+    <TimelineMarkers v-if="hosts && store.trackList.length" :layer="hosts.layer" :scroller="hosts.scroller" />
   </div>
 </template>
 
@@ -41,7 +43,7 @@
   import { t } from '@/lib/i18n';
   import { TimelineEditor } from '@flycut/timeline-kit/vue';
   import { createMarqueeSelectPlugin } from '@flycut/timeline-kit/plugins';
-  import type { BeforeCommandHook, NativeTimelineEditor, TimelineCommand, TimelineEditorSnapshot } from '@flycut/timeline-kit';
+  import type { BeforeCommandHook, NativeTimelineEditor, TimelineCommand, TimelineEditorSnapshot, TimelinePlugin } from '@flycut/timeline-kit';
   import VideoIcon from '@/components/icons/VideoIcon.vue';
   import { useTrackState } from '@/stores/trackState';
   import { usePlayerState } from '@/stores/playerState';
@@ -51,7 +53,9 @@
   import { assetDragType, insertAsset } from '@/utils/importMedia';
   import { useResourceState } from '@/stores/resourceStore';
   const resources = useResourceState();
-  import { computed, shallowRef, watch } from 'vue';
+  import { computed, nextTick, ref, shallowRef, watch } from 'vue';
+  import { useMarkerState } from '@/stores/markerState';
+  import TimelineMarkers from './TimelineMarkers.vue';
   import type { TrackLineItem } from '@/class/Track';
   import { applyDocument, moveKeyframe, toDocument } from './document';
   import { mediaProvider } from './mediaProvider';
@@ -62,10 +66,33 @@
   const ui = { toolbar: false, ruler: true, sidebar: { showTrackActions: true }};
   const trackConfigs = { text: { type: 'text', height: 24 }};
   const policies = { allowCrossTrackType: false, removeEmptyTracks: true, orderAudioToBottom: true };
-  // 在空白处拖动框选片段；Ctrl/⌘ 点击加选由 timeline-kit 默认处理
-  const plugins = [createMarqueeSelectPlugin()];
   const document = computed(() => toDocument(store.trackList as TrackLineItem[]));
   const editor = shallowRef<NativeTimelineEditor>();
+  const markerStore = useMarkerState();
+  // 拖动、裁剪片段时吸附到时间轴标记
+  const markerSnap: TimelinePlugin = {
+    name: 'flycut:markers',
+    snapProviders: [{
+      id: 'flycut:markers',
+      getSnapPoints: ({ layout }) => markerStore.markers.map(({ frame }) => {
+        const timeMs = frame * 1000 / baseFps;
+        return { timeMs, x: timeMs / 1000 * layout.pixelsPerSecond, source: 'marker', kind: 'custom' as const };
+      })
+    }]
+  };
+  // 在空白处拖动框选片段；Ctrl/⌘ 点击加选由 timeline-kit 默认处理
+  const plugins = [createMarqueeSelectPlugin(), markerSnap];
+  const panel = ref<HTMLElement>();
+  // 时间轴标记画在 timeline-kit 滚动区外层，与标尺对齐
+  const hosts = shallowRef<{ layer: HTMLElement, scroller: HTMLElement }>();
+  async function onReady(instance: NativeTimelineEditor) {
+    editor.value = instance;
+    await nextTick();
+    const scroller = panel.value?.querySelector<HTMLElement>('.tk-timeline-main-scroller');
+    const layer = scroller?.parentElement;
+    hosts.value = layer && scroller ? { layer, scroller } : undefined;
+  }
+  watch(() => store.trackList.length === 0, empty => { if (empty) hosts.value = undefined; });
 
   const selectedIds = computed(() => store.selectedTracks.map(({ id }) => id));
   watch([editor, () => store.selectResource?.id, selectedIds], ([instance, id, ids]) => {

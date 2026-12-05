@@ -225,3 +225,14 @@ describe('volume keyframe drafts', () => {
     expect(() => validateDraft(json.replace('"inQuad"', '"bounce"'))).toThrow();
   });
 });
+
+describe('timeline marker drafts', () => {
+  it('stores markers compactly and validates them', async() => {
+    const { encodeDraft, parseDraft } = await import('@/utils/editorDraft');
+    const json = encodeDraft([], 60, 0, '16:9', undefined, [{ frame: 90, label: 'beat' }, { frame: 30 }]);
+    expect(JSON.parse(json).mk).toEqual([[90, 'beat'], [30]]);
+    expect(parseDraft(json).markers).toEqual([{ frame: 90, label: 'beat' }, { frame: 30 }]);
+    expect(JSON.parse(encodeDraft([], 60, 0)).mk).toBeUndefined();
+    expect(() => parseDraft(json.replace('[30]', '[-1]'))).toThrow();
+  });
+});

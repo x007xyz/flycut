@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { usePlayerState } from '@/stores/playerState';
 import { useTrackState } from '@/stores/trackState';
+import { useMarkerState } from '@/stores/markerState';
 import { journalKey, useProjectState } from '@/stores/projectState';
 import { useResourceState } from '@/stores/resourceStore';
 import { projectStore } from '@/storage/projects';
@@ -17,6 +18,7 @@ export function useEditorDraft() {
   const player = usePlayerState();
   const project = useProjectState();
   const resources = useResourceState();
+  const markers = useMarkerState();
   const restoring = ref(true);
   const restoreWarning = ref('');
   const saveWarning = ref('');
@@ -28,10 +30,10 @@ export function useEditorDraft() {
   let writing: Promise<void> = Promise.resolve();
 
   // 恢复时丢了素材的工程，时间轴或画布比例改动前不覆盖原工程
-  const recoveryKey = () => JSON.stringify([lines.value, player.canvasRatio, player.canvasBackground]);
+  const recoveryKey = () => JSON.stringify([lines.value, player.canvasRatio, player.canvasBackground, markers.list]);
 
   function snapshot() {
-    return encodeDraft(lines.value, timeline.trackScale, player.playStartFrame, player.canvasRatio, player.canvasBackground);
+    return encodeDraft(lines.value, timeline.trackScale, player.playStartFrame, player.canvasRatio, player.canvasBackground, markers.list);
   }
 
   function persist(json: string, assets: string[]) {
@@ -74,7 +76,7 @@ export function useEditorDraft() {
     timer = window.setTimeout(flush, 300);
   }
 
-  watch([lines, () => timeline.trackScale, () => player.canvasRatio, () => JSON.stringify(player.canvasBackground)], queueSave);
+  watch([lines, () => timeline.trackScale, () => player.canvasRatio, () => JSON.stringify(player.canvasBackground), () => JSON.stringify(markers.list)], queueSave);
   watch([() => player.playStartFrame, () => player.isPause], () => {
     if (player.isPause) queueSave();
   });
@@ -102,6 +104,7 @@ export function useEditorDraft() {
         if (disposed) return;
         player.setCanvasRatio(draft.canvas);
         player.canvasBackground = draft.background;
+        markers.reset(draft.markers);
         timeline.trackList.splice(0, timeline.trackList.length, ...draft.lines);
         timeline.resetHistory();
         timeline.trackScale = Math.max(0, Math.min(100, draft.trackScale));

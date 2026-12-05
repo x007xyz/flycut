@@ -72,6 +72,21 @@ test('the local MCP server edits the project open in the browser', async({ page 
     expect(await call('set_canvas', { background: { kind: 'blur' }})).toMatchObject({ background: { kind: 'blur' }});
     await expect(page.getByTestId('canvas-backdrop')).toBeVisible();
     expect((await call('get_timeline')).canvas.background).toEqual({ kind: 'blur' });
+    const marker = await call('add_marker', { time: 1, label: 'Beat' });
+    expect(marker).toMatchObject({ time: 1, label: 'Beat' });
+    await expect(page.locator('.tk-timeline-main .flycut-marker')).toHaveCount(1);
+    expect(await call('update_marker', { markerId: marker.id, time: 0.5 })).toMatchObject({ id: marker.id, time: 0.5, label: 'Beat' });
+    expect((await call('get_timeline')).markers).toEqual([{ id: marker.id, time: 0.5, label: 'Beat' }]);
+    // 单击跳到标记后播放头停在旗子上，双击仍能打开重命名
+    await page.locator('.flycut-marker').click();
+    await page.locator('.flycut-marker').dblclick();
+    await page.locator('[data-slot="dialog-content"] input').fill('Drop');
+    await page.locator('[data-slot="dialog-content"]').getByRole('button', { name: '确定' })
+.click();
+    await expect(page.locator('.flycut-marker-label')).toHaveText('Drop');
+    await page.locator('.flycut-marker').click({ button: 'right' });
+    await expect(page.locator('.flycut-marker')).toHaveCount(0);
+    await expect(call('remove_marker', { markerId: marker.id })).rejects.toThrow('No marker');
     expect(await call('update_clip', { clipId: video.id, mask: { shape: 'heart', invert: true }})).toMatchObject({ mask: { shape: 'heart', size: 60, invert: true }});
     expect(await call('update_clip', { clipId: text.id, mask: { shape: 'rect' }})).toMatchObject({ mask: { shape: 'rect', size: 60, invert: false }});
     await expect(call('update_clip', { clipId: video.id, bold: true })).rejects.toThrow('apply to text clips');
