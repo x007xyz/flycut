@@ -335,7 +335,7 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
         id, is_overlap: isOverlap, name: transitionName, platform: 'all', resource_id: resourceId, type: 'transition'
       });
       (target.extra_material_refs as string[]).push(id);
-    } else if (!transition && target && transitionFrames(track) > 0) {
+    } else if (track.transition.kind !== 'none' && target && transitionFrames(track) > 0) {
       skipped.add(`转场「${transitionOptions.find(option => option.value === track.transition.kind)?.label ?? track.transition.kind}」`);
     }
     return segment;
