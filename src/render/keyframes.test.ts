@@ -91,4 +91,15 @@ describe('keyframe easing and volume', () => {
     setPose(audio, 15, { volume: 20 });
     expect(audio.keyframes[1]).toEqual({ frame: 30, volume: 20 });
   });
+
+  it('leaves volume out of video keyframes until volume itself is keyed', () => {
+    const video = clip({ volume: 80 });
+    toggleKeyframe(video, 0);
+    expect(video.keyframes[0]).not.toHaveProperty('volume');
+    video.volume = 50;
+    expect(valueAt(video, 0, 'volume')).toBe(50);
+    setPose(video, 20, { volume: 10 });
+    toggleKeyframe(video, 40);
+    expect(video.keyframes.map(keyframe => keyframe.volume)).toEqual([undefined, 10, 10]);
+  });
 });
