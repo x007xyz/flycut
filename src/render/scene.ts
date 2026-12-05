@@ -171,7 +171,9 @@ function transitionLayer(track: Exclude<Track, AudioTrack>, previous: Track, fra
   const progress = (frame - track.start) / length;
   if (!(length > 0 && progress >= 0 && progress < 1)) return undefined;
   const layer = layerOf(previous, frame, size);
-  const motion = { x: 0, y: 0, scale: 1, rotate: 0, opacity: poseAt(previous, frame).opacity / 100, blur: 0 };
+  const pose = poseAt(previous, frame);
+  if (pose.rotation) layer.rotate = pose.rotation;
+  const motion = { x: 0, y: 0, scale: 1, rotate: 0, opacity: pose.opacity / 100, blur: 0 };
   const { kind } = track.transition;
   if (kind === 'fade' || kind === 'zoom') motion.opacity *= 1 - progress;
   if (kind === 'zoom') motion.scale = 1 + progress / 2;

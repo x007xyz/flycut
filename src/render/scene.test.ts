@@ -88,6 +88,12 @@ describe('transitions', () => {
     expect(layers[1]).toMatchObject({ ghost: true, time: 1.5, motion: { opacity: 0.5 }});
   });
 
+  it('keeps the rotation of the previous clip while it transitions out', () => {
+    const tracks = pair('fade');
+    tracks[0].rotation = 45;
+    expect(row(tracks, 45).layers[1]).toMatchObject({ ghost: true, rotate: 45 });
+  });
+
   it('ends after the transition duration', () => {
     expect(row(pair('fade'), 60).layers.map(layer => layer.clipId)).toEqual(['b']);
   });

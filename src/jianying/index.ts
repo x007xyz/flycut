@@ -310,7 +310,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
         keyframeList('KFTypeScaleX', points.map(point => [point.time, point.scale])),
         keyframeList('KFTypeAlpha', points.map(point => [point.time, point.alpha]))
       );
-      if (points.some(point => point.rotation)) (segment.common_keyframes as Json[]).push(keyframeList('KFTypeRotation', points.map(point => [point.time, point.rotation])));
+      if (track.rotation || points.some(point => point.rotation)) (segment.common_keyframes as Json[]).push(keyframeList('KFTypeRotation', points.map(point => [point.time, point.rotation])));
     }
     const before = previous.get(track.id);
     const transition = jianyingTransitions[track.transition.kind];
@@ -359,7 +359,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
         keyframeList('KFTypeScaleX', points.map(point => [point.time, point.scale])),
         keyframeList('KFTypeAlpha', points.map(point => [point.time, point.alpha]))
       );
-      if (points.some(point => point.rotation)) (segment.common_keyframes as Json[]).push(keyframeList('KFTypeRotation', points.map(point => [point.time, point.rotation])));
+      if (track.rotation || points.some(point => point.rotation)) (segment.common_keyframes as Json[]).push(keyframeList('KFTypeRotation', points.map(point => [point.time, point.rotation])));
     }
     return segment;
   }
