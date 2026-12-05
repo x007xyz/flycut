@@ -71,12 +71,12 @@ export interface TextStyle {
   align?: TextAlign
 }
 
-// motion 为动画叠加在基础位置上的变换：x、y 为像素偏移，围绕图层中心缩放和旋转
+// rotate 为片段自身的顺时针旋转角度；motion 为动画叠加在基础位置上的变换：x、y 为像素偏移，围绕图层中心缩放和旋转
 export type Layer = (
   | { kind: 'video', clipId: string, sourceId: string, time: number, rect: Rect, crop?: Crop, filter?: string, mask?: Mask }
   | { kind: 'image', clipId: string, sourceId: string, format: string, time: number, rect: Rect, crop?: Crop, filter?: string, mask?: Mask }
   | { kind: 'text', clipId: string, x: number, y: number, style: TextStyle, crop?: Crop, filter?: string, mask?: Mask }
-) & { motion?: Omit<Motion, 'reveal'>, ghost?: true };
+) & { rotate?: number, motion?: Omit<Motion, 'reveal'>, ghost?: true };
 
 // 一帧画面的纯数据描述：坐标为播放器尺寸下的逻辑像素，图层自下而上排列
 export interface Scene {
@@ -113,7 +113,9 @@ export function croppedRect({ x, y, width, height }: Rect, { left, top, right, b
 }
 
 function withMotion(layer: Layer, track: Exclude<Track, AudioTrack>, frame: number, size: Size): Layer {
-  const opacity = poseAt(track, frame).opacity / 100;
+  const pose = poseAt(track, frame);
+  const opacity = pose.opacity / 100;
+  if (pose.rotation) layer.rotate = pose.rotation;
   const motion = motionAt(track.animations, (frame - track.start) / baseFps, (track.end - track.start) / baseFps)
     ?? (opacity < 1 ? { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blur: 0, reveal: 1 } : null);
   if (!motion) return layer;

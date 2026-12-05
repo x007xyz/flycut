@@ -35,7 +35,7 @@ export const defaultMoveOptions = {
   throttleScale: 0.01,
   keepRatio: true, // 保持宽高比
   renderDirections: ['nw', 'ne', 'se', 'sw'], // 手柄锚点
-  rotatable: false, // 是否可旋转
+  rotatable: true, // 是否可旋转
   throttleRotate: 0.2,
   elementGuidelines: [],
   pinchable: false // 捏合开关

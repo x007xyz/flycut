@@ -172,11 +172,12 @@ export function drawLayer(ctx: Context, layer: Layer, image: Drawable | null) {
 
 // 动画变换围绕图层中心：先平移，再旋转、缩放
 function drawAnimated(ctx: Context, layer: Layer, image: Drawable | null, scale: number) {
-  const { motion } = layer;
-  if (!motion) {
+  const { rotate = 0 } = layer;
+  if (!layer.motion && !rotate) {
     drawLayer(ctx, layer, image);
     return;
   }
+  const motion = layer.motion ?? { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blur: 0 };
   if (motion.opacity <= 0 || motion.scale <= 0) return;
   // 文字的背景、描边和文字先合成再整体淡化，与预览中整块画布的 opacity 一致
   if (layer.kind === 'text' && motion.opacity < 1 && typeof OffscreenCanvas !== 'undefined') {
@@ -200,7 +201,7 @@ function drawAnimated(ctx: Context, layer: Layer, image: Drawable | null, scale:
   ctx.globalAlpha *= motion.opacity;
   if (motion.blur > 0) ctx.filter = `blur(${motion.blur * scale}px)`;
   ctx.translate(cx + motion.x, cy + motion.y);
-  ctx.rotate(motion.rotate * Math.PI / 180);
+  ctx.rotate((rotate + motion.rotate) * Math.PI / 180);
   ctx.scale(motion.scale, motion.scale);
   ctx.translate(-cx, -cy);
   drawLayer(ctx, layer, image);

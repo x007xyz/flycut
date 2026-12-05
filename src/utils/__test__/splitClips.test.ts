@@ -103,4 +103,18 @@ describe('split placement', () => {
     expect(JSON.parse(json).lines[0].c.map((clip: { po?: number }) => clip.po)).toEqual([undefined, 45]);
     expect(() => validateDraft(json)).not.toThrow();
   });
+
+  it('keeps rotation and rotation keyframes through the project format', async() => {
+    const { captureTimeline, encodeDraft, parseDraft } = await import('@/utils/editorDraft');
+    const track = new ImageTrack({ ...imageSource, id: 'a'.repeat(64) }, 0);
+    track.rotation = 45;
+    track.keyframes = [{ frame: 0, centerX: 0, centerY: 0, scale: 100, opacity: 100 }, { frame: 30, centerX: 0, centerY: 0, scale: 100, opacity: 100, rotation: -90 }];
+    const json = encodeDraft(captureTimeline([{ type: 'image', list: [track] }]), 60, 0);
+    const [clip] = JSON.parse(json).lines[0].c;
+    expect(clip.ro).toBe(45);
+    expect(clip.kf).toEqual([[0, 0, 0, 100, 100], [30, 0, 0, 100, 100, -90]]);
+    const placement = parseDraft(json).lines[0].tracks[0].placement as { rotation?: number, keyframes: { rotation: number }[] };
+    expect(placement.rotation).toBe(45);
+    expect(placement.keyframes.map(({ rotation }) => rotation)).toEqual([0, -90]);
+  });
 });

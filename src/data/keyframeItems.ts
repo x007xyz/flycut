@@ -6,7 +6,7 @@ import { useTrackState } from '@/stores/trackState';
 // 和数字输入框（FormItem 的 format-options）相同的取整方式
 const displayed = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 3 });
 
-// 位置、缩放和不透明度显示播放头处的值，修改时写到播放头处的关键帧（片段有关键帧时）
+// 位置、缩放、旋转和不透明度显示播放头处的值，修改时写到播放头处的关键帧（片段有关键帧时）
 function poseField(key: keyof Pose) {
   return {
     mappingKey: key,
@@ -29,6 +29,7 @@ export function poseItems() {
       ]
     }),
     mappingFormItem('Slider', { attr: { min: 1, max: 200, step: 1 }, name: '缩放', defaultValue: 100, label: '%', ...poseField('scale') }),
+    mappingFormItem('Slider', { attr: { min: -180, max: 180, step: 1 }, name: '旋转', defaultValue: 0, label: '°', ...poseField('rotation') }),
     mappingFormItem('Slider', { attr: { min: 0, max: 100, step: 1 }, name: '不透明度', defaultValue: 100, label: '%', ...poseField('opacity') }),
     mappingFormItem('Keyframe', { name: '关键帧' })
   ];

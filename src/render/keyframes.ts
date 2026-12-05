@@ -1,9 +1,11 @@
-export type Pose = { centerX: number, centerY: number, scale: number, opacity: number };
+// rotation 为顺时针角度，旧工程的片段和关键帧没有这一项，按 0 处理
+export type Pose = { centerX: number, centerY: number, scale: number, opacity: number, rotation: number };
 // 视频按素材帧记录，裁剪、变速后关键帧仍对应同一画面；图片按片段内的帧记录
-export type Keyframe = Pose & { frame: number };
-export const poseKeys = ['centerX', 'centerY', 'scale', 'opacity'] as const;
+type Stored = Omit<Pose, 'rotation'> & { rotation?: number };
+export type Keyframe = Stored & { frame: number };
+export const poseKeys = ['centerX', 'centerY', 'scale', 'opacity', 'rotation'] as const;
 
-export interface Keyed extends Pose {
+export interface Keyed extends Stored {
   keyframes: Keyframe[],
   start: number,
   end: number,
@@ -24,7 +26,7 @@ export function timelineFrame(track: Keyed, keyframe: number) {
 }
 
 const clamped = (track: Keyed, frame: number) => keyframeFrame(track, Math.min(Math.max(frame, track.start), Math.max(track.end - 1, track.start)));
-const basePose = ({ centerX, centerY, scale, opacity }: Pose): Pose => ({ centerX, centerY, scale, opacity });
+const basePose = ({ centerX, centerY, scale, opacity, rotation }: Stored): Pose => ({ centerX, centerY, scale, opacity, rotation: rotation ?? 0 });
 
 /** 某一帧的位置、缩放和不透明度：关键帧之间线性过渡，第一个之前和最后一个之后保持不变 */
 export function poseAt(track: Keyed, frame: number): Pose {
@@ -37,7 +39,7 @@ export function poseAt(track: Keyed, frame: number): Pose {
   const a = keyframes[next - 1];
   const b = keyframes[next];
   const t = (at - a.frame) / (b.frame - a.frame);
-  return Object.fromEntries(poseKeys.map(key => [key, a[key] + (b[key] - a[key]) * t])) as Pose;
+  return Object.fromEntries(poseKeys.map(key => [key, (a[key] ?? 0) + ((b[key] ?? 0) - (a[key] ?? 0)) * t])) as Pose;
 }
 
 /** 播放头所在帧上的关键帧序号，同一时间轴帧内的都算 */
