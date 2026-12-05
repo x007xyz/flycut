@@ -49,10 +49,11 @@
   }, { immediate: true });
   onBeforeUnmount(() => props.scroller.removeEventListener('scroll', onScroll));
 
-  // 标记层不在滚动区里，滚轮滚动转交给滚动区；Ctrl/⌘ 缩放仍由 timeline-kit 处理
+  // 标记层不在滚动区里，原生滚动到不了滚动区，这里转交；Ctrl/⌘ 缩放和 Shift 横向滚动 timeline-kit 自己处理
   function forwardWheel(event: WheelEvent) {
     if (event.ctrlKey || event.metaKey) return;
-    props.scroller.scrollBy({ left: event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX, top: event.shiftKey ? 0 : event.deltaY });
+    if (event.shiftKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) return;
+    props.scroller.scrollBy({ left: event.deltaX, top: event.deltaY });
   }
 
   const dragging = ref<{ id: string, frame: number }>();
