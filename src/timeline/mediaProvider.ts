@@ -21,7 +21,8 @@ function thumbnailsOf(id: string) {
 }
 
 async function decodePeaks(id: string, type: string) {
-  const asset = type === 'video' ? await videoDecoder.decode({ id }) : await audioDecoder.decode({ id });
+  // 视频的声音也走 audioDecoder，WebCodecs 解不了的音频用 Web Audio 解码，和播放、导出一致；没有声音时只取时长
+  const asset = type === 'video' ? await audioDecoder.decode({ id }).catch(() => videoDecoder.decode({ id })) : await audioDecoder.decode({ id });
   const peaks = new Float32Array(Math.max(1, Math.ceil(asset.meta.duration * peakRate)));
   if (!asset.audioSink) return peaks;
   for await (const { buffer, timestamp } of asset.audioSink.buffers(0, asset.meta.duration)) {
