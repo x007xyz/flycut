@@ -287,6 +287,8 @@ const handlers: Record<string, (args: Args) => unknown> = {
     }
     if (track.type !== 'audio' && typeof opacity === 'number') track.opacity = opacity;
     if (keyframeArgs) {
+      // 只给画面设关键帧时不记录音量，之后改片段音量仍然生效
+      const volumeKeyed = audible && (track.type === 'audio' || keyframeArgs.some(keyframe => keyframe.volume !== undefined));
       track.keyframes = keyframeArgs
         .map((keyframe): Keyframe => ({
           // 和工程保存一样精确到 0.01 帧，重复的只留一个，重新打开后不会变
@@ -298,7 +300,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
             opacity: keyframe.opacity ?? track.opacity,
             rotation: keyframe.rotation ?? track.rotation
           } : {}),
-          ...(audible ? { volume: keyframe.volume ?? (typeof volume === 'number' ? volume : track.volume) } : {}),
+          ...(volumeKeyed ? { volume: keyframe.volume ?? (typeof volume === 'number' ? volume : track.volume) } : {}),
           ...(keyframe.ease && keyframe.ease !== 'linear' ? { ease: keyframe.ease } : {})
         }))
         .sort((a, b) => a.frame - b.frame)

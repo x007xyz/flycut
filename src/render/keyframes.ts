@@ -70,8 +70,15 @@ export function poseAt(track: Keyed, frame: number): Pose {
   return Object.fromEntries(poseKeys.map(key => [key, valueAt(track, frame, key)])) as Pose;
 }
 
-function valuesAt(track: Keyed, frame: number): Values {
-  return Object.fromEntries(keyframeKeys(track).map(key => [key, valueAt(track, frame, key)]));
+function valuesAt(track: Keyed, frame: number, keys = keyframeKeys(track)): Values {
+  return Object.fromEntries(keys.map(key => [key, valueAt(track, frame, key)]));
+}
+
+// 新关键帧记录的属性：画面片段还没有音量关键帧时不记录音量，改片段音量仍然生效
+function recordedKeys(track: Keyed) {
+  const keys = keyframeKeys(track);
+  if (!('centerX' in track) || track.keyframes.some(keyframe => keyframe.volume !== undefined)) return keys;
+  return keys.filter(key => key !== 'volume');
 }
 
 /** [from, to) 内需要单独取值的时间轴帧：关键帧所在帧，以及缓动段内的若干点（剪映、音量包络只能按直线连接） */
@@ -106,14 +113,14 @@ export function setPose(clip: object, frame: number, patch: Values) {
   }
   const index = keyframeIndexAt(track, frame);
   if (index !== -1) Object.assign(track.keyframes[index], patch);
-  else insert(track, { frame: clamped(track, frame), ...valuesAt(track, frame), ...patch });
+  else insert(track, { frame: clamped(track, frame), ...valuesAt(track, frame, recordedKeys(track)), ...patch });
 }
 
 /** 在播放头处添加关键帧，已有时删除；删掉最后一个时片段停在当前画面 */
 export function toggleKeyframe(track: Keyed, frame: number) {
   const index = keyframeIndexAt(track, frame);
   if (index === -1) {
-    insert(track, { frame: clamped(track, frame), ...valuesAt(track, frame) });
+    insert(track, { frame: clamped(track, frame), ...valuesAt(track, frame, recordedKeys(track)) });
     return;
   }
   if (track.keyframes.length === 1) Object.assign(track, valuesAt(track, frame));

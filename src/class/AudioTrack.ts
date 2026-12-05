@@ -2,7 +2,7 @@ import { uniqueId } from 'lodash-es';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
 import type { Keyframe } from '@/render/keyframes';
-import { gainAt, gainEnvelope, playAtSpeed, releaseElementGain, setElementGain } from '@/utils/audioGain';
+import { clipGainAt, playAtSpeed, releaseElementGain, setElementGain } from '@/utils/audioGain';
 
 export interface AudioSource {
   id: string,
@@ -60,7 +60,7 @@ export class AudioTrack implements BaseTractItem {
       this.audio.currentTime = Math.max(this.offsetL + (currentFrame - this.start) * this.speed, 0) / baseFps;
       playAtSpeed(this.audio, this.speed);
     }
-    setElementGain(this.audio, gainAt(gainEnvelope(this), currentFrame / baseFps));
+    setElementGain(this.audio, clipGainAt(this, currentFrame / baseFps));
   }
   pause() {
     if (this.audio && !this.audio.paused) {
