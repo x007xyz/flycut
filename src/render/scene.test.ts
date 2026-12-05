@@ -88,6 +88,14 @@ describe('transitions', () => {
     expect(layers[1]).toMatchObject({ ghost: true, time: 1.5, motion: { opacity: 0.5 }});
   });
 
+  it('moves, spins and blurs the previous clip out', () => {
+    expect(row(pair('slideRight'), 45).layers[1]).toMatchObject({ motion: { x: size.width / 2 }});
+    expect(row(pair('slideUp'), 45).layers[1]).toMatchObject({ motion: { y: -size.height / 2 }});
+    expect(row(pair('slideDown'), 45).layers[1]).toMatchObject({ motion: { y: size.height / 2 }});
+    expect(row(pair('spin'), 45).layers[1]).toMatchObject({ motion: { rotate: 90, scale: 0.5, opacity: 0.5 }});
+    expect(row(pair('blur'), 45).layers[1]).toMatchObject({ motion: { blur: 10, opacity: 0.5 }});
+  });
+
   it('skips clips on hidden tracks', () => {
     const tracks = pair('fade');
     const lines = [{ list: tracks, visible: false }];
