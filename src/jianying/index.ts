@@ -413,10 +413,10 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
           hdr_settings: { intensity: 1, mode: 1, nits: 1000 }
         }, track);
         visualEffects(track instanceof VideoTrack ? volumeKeyframes(fade(segment, track), track) : segment, track);
-        // 剪映的画布背景挂在每个画面片段上
+        // 剪映的画布背景挂在每个画面片段上，颜色格式为 #RRGGBBAA
         const canvasId = uuid();
         materials.canvases.push({
-          id: canvasId, type: canvasBackground.kind === 'blur' ? 'canvas_blur' : 'canvas_color', color: canvasBackground.kind === 'color' ? canvasBackground.color.toUpperCase() : '',
+          id: canvasId, type: canvasBackground.kind === 'blur' ? 'canvas_blur' : 'canvas_color', color: canvasBackground.kind === 'color' ? `${canvasBackground.color.toUpperCase()}FF` : '',
           blur: canvasBackground.kind === 'blur' ? 0.375 : 0, album_image: '', image: '', image_id: '', image_name: '', source_platform: 0, team_id: ''
         });
         (segment.extra_material_refs as string[]).push(canvasId);
