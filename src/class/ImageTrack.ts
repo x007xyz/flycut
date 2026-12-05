@@ -38,6 +38,7 @@ export class ImageTrack implements BaseTractItem {
   mask: Mask = noMask();
   // 不透明度百分比；有关键帧时位置、缩放和不透明度按关键帧变化
   opacity = 100;
+  rotation = 0;
   keyframes: Keyframe[] = [];
   // 动图从第几帧开始播放，分割后的后半段接着前半段播放
   playOffset = 0;
@@ -95,7 +96,7 @@ export class ImageTrack implements BaseTractItem {
     copy.playOffset = this.playOffset + cutFrame - this.start;
     // 图片关键帧按片段内的帧记录，后半段要减去前半段的长度
     const shift = cutFrame - this.start;
-    Object.assign(copy, { width: this.width, height: this.height, centerX: this.centerX, centerY: this.centerY, scale: this.scale, crop: { ...this.crop }, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity, keyframes: this.keyframes.map(keyframe => ({ ...keyframe, frame: keyframe.frame - shift })) });
+    Object.assign(copy, { width: this.width, height: this.height, centerX: this.centerX, centerY: this.centerY, scale: this.scale, rotation: this.rotation, crop: { ...this.crop }, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity, keyframes: this.keyframes.map(keyframe => ({ ...keyframe, frame: keyframe.frame - shift })) });
     // 入场动画留在前半段，出场动画移到后半段
     copy.animations = { ...cloneDeep(this.animations), in: defaultAnimations().in };
     this.animations.out = defaultAnimations().out;

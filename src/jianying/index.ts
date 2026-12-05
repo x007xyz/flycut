@@ -103,7 +103,7 @@ function clip(track: VideoTrack | ImageTrack | TextTrack, scale: number, player:
   return {
     alpha: 1,
     flip: { horizontal: false, vertical: false },
-    rotation: 0,
+    rotation: round(track.rotation),
     scale: { x: round(scale), y: round(scale) },
     transform: { x: round(track.centerX / (player.width / 2)), y: round(-track.centerY / (player.height / 2)) }
   };
@@ -116,7 +116,7 @@ const fullyCropped = ({ left, top, right, bottom }: Crop) => left + right >= 100
  * 画面片段在某个姿态下的剪映位置和缩放。剪映缩放 1 表示（裁剪后的）素材完整放进画布，并把裁剪后的画面放在 transform 处；
  * flycut 裁剪后留下的画面不移动，所以把位置挪到留下部分的中心
  */
-function placement(track: VideoTrack | ImageTrack, { centerX, centerY, scale }: Pose, player: Size) {
+function placement(track: VideoTrack | ImageTrack, { centerX, centerY, scale, rotation }: Pose, player: Size) {
   const { left, top, right, bottom } = fullyCropped(track.crop) ? { left: 0, top: 0, right: 0, bottom: 0 } : track.crop;
   const keepX = 1 - (left + right) / 100;
   const keepY = 1 - (top + bottom) / 100;
@@ -125,8 +125,12 @@ function placement(track: VideoTrack | ImageTrack, { centerX, centerY, scale }: 
   const sourceWidth = track.source.width * keepX;
   const sourceHeight = track.source.height * keepY;
   const fit = Math.min(player.width / sourceWidth, player.height / sourceHeight) * sourceWidth;
-  const x = centerX + (left - right) / 200 * width;
-  const y = centerY + (top - bottom) / 200 * height;
+  // 剪映以裁剪后画面的中心定位，flycut 绕整个片段的中心旋转，偏移要跟着转
+  const dx = (left - right) / 200 * width;
+  const dy = (top - bottom) / 200 * height;
+  const angle = rotation * Math.PI / 180;
+  const x = centerX + dx * Math.cos(angle) - dy * Math.sin(angle);
+  const y = centerY + dx * Math.sin(angle) + dy * Math.cos(angle);
   return { x: x / (player.width / 2), y: -y / (player.height / 2), scale: width * keepX / fit };
 }
 
@@ -298,7 +302,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
       const inside = track.keyframes.map(keyframe => timelineFrame(track, keyframe.frame)).filter(frame => frame > track.start && frame < end);
       const points = [track.start, ...inside, end].map(frame => {
         const pose = poseAt(track, frame);
-        return { time: us(frame - track.start), ...placement(track, pose, player), alpha: pose.opacity / 100 };
+        return { time: us(frame - track.start), ...placement(track, pose, player), alpha: pose.opacity / 100, rotation: pose.rotation };
       });
       lists.push(
         keyframeList('KFTypePositionX', points.map(point => [point.time, point.x])),
@@ -306,6 +310,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
         keyframeList('KFTypeScaleX', points.map(point => [point.time, point.scale])),
         keyframeList('KFTypeAlpha', points.map(point => [point.time, point.alpha]))
       );
+      if (track.rotation || points.some(point => point.rotation)) (segment.common_keyframes as Json[]).push(keyframeList('KFTypeRotation', points.map(point => [point.time, point.rotation])));
     }
     const before = previous.get(track.id);
     const transition = jianyingTransitions[track.transition.kind];
@@ -345,7 +350,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
         const pose = poseAt(track, frame);
         return {
           time: us(frame - track.start), x: pose.centerX / (player.width / 2), y: -pose.centerY / (player.height / 2),
-          scale: pose.scale / (track.scale || 1), alpha: pose.opacity / 100
+          scale: pose.scale / (track.scale || 1), alpha: pose.opacity / 100, rotation: pose.rotation
         };
       });
       (segment.common_keyframes as Json[]).push(
@@ -354,6 +359,7 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
         keyframeList('KFTypeScaleX', points.map(point => [point.time, point.scale])),
         keyframeList('KFTypeAlpha', points.map(point => [point.time, point.alpha]))
       );
+      if (track.rotation || points.some(point => point.rotation)) (segment.common_keyframes as Json[]).push(keyframeList('KFTypeRotation', points.map(point => [point.time, point.rotation])));
     }
     return segment;
   }

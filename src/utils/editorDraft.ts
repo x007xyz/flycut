@@ -17,7 +17,7 @@ import { defaultCanvasRatio, isCanvasRatio, type CanvasRatio } from '@/data/canv
 export const draftKey = 'flycut.editorDraft';
 
 type Timing = { start: number; end: number; frameCount: number };
-type Placement = { centerX: number; centerY: number; scale: number };
+type Placement = { centerX: number; centerY: number; scale: number; rotation?: number };
 type Visual = { adjust?: Adjust; transition?: Transition; mask?: Mask; opacity?: number; keyframes?: Keyframe[] };
 type Size = { width: number; height: number; crop?: Crop } & Visual;
 type Animations = { animations?: Partial<ClipAnimations> };
@@ -43,8 +43,8 @@ function mediaReference<T extends MediaSource>({ url, ...source }: T) {
   return source;
 }
 
-function placementOf({ centerX, centerY, scale }: Placement): Placement {
-  return { centerX, centerY, scale };
+function placementOf({ centerX, centerY, scale, rotation }: Placement): Placement {
+  return { centerX, centerY, scale, ...(rotation ? { rotation } : {}) };
 }
 
 /** 滤镜、转场、蒙版、不透明度和关键帧，默认值不写入 */
@@ -135,9 +135,10 @@ interface PackedClip {
   tr?: [string, number];
   // 蒙版 [形状, 大小, 反转 0/1]
   mk?: [string, number, number];
-  // 不透明度百分比；关键帧 [[帧, x, y, 缩放, 不透明度]]，视频的帧按素材计
+  // 旋转角度；不透明度百分比；关键帧 [[帧, x, y, 缩放, 不透明度, 旋转]]（没有旋转时省略最后一项），视频的帧按素材计
+  ro?: number;
   op?: number;
-  kf?: [number, number, number, number, number][];
+  kf?: ([number, number, number, number, number] | [number, number, number, number, number, number])[];
   // 动画：{ i: 入场, o: 出场, l: 循环 }，见 packAnimations
   an?: ReturnType<typeof packAnimations>;
 }
@@ -210,6 +211,7 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
       if (placement.centerX) clip.x = round(placement.centerX);
       if (placement.centerY) clip.y = round(placement.centerY);
       if (placement.scale !== 100) clip.z = round(placement.scale);
+      if (placement.rotation) clip.ro = round(placement.rotation);
       if (placement.width !== undefined && placement.height !== undefined) {
         clip.w = round(placement.width);
         clip.h = round(placement.height);
@@ -226,7 +228,7 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
       if (placement.mask) clip.mk = [placement.mask.shape, round(placement.mask.size), placement.mask.invert ? 1 : 0];
       if (placement.opacity !== undefined) clip.op = round(placement.opacity);
       if (placement.keyframes) {
-        clip.kf = placement.keyframes.map(({ frame, centerX, centerY, scale, opacity }) => [frame, centerX, centerY, scale, opacity].map(round) as [number, number, number, number, number]);
+        clip.kf = placement.keyframes.map(({ frame, centerX, centerY, scale, opacity, rotation }) => (rotation ? [frame, centerX, centerY, scale, opacity, rotation] : [frame, centerX, centerY, scale, opacity]).map(round) as NonNullable<PackedClip['kf']>[number]);
       }
     }
     const animations = 'animations' in item ? packAnimations(item.animations) : undefined;
@@ -261,7 +263,7 @@ function unpackVisual(clip: Record<string, unknown>, placement: Record<string, u
   if (clip.op !== undefined) placement.opacity = clip.op;
   if (Array.isArray(clip.kf)) {
     placement.keyframes = clip.kf.map(keyframe => (Array.isArray(keyframe)
-      ? { frame: keyframe[0], centerX: keyframe[1], centerY: keyframe[2], scale: keyframe[3], opacity: keyframe[4] }
+      ? { frame: keyframe[0], centerX: keyframe[1], centerY: keyframe[2], scale: keyframe[3], opacity: keyframe[4], rotation: keyframe[5] ?? 0 }
       : keyframe));
   }
   return placement;
@@ -275,7 +277,7 @@ function unpack(packed: Record<string, unknown>): Draft {
   function unpackClip(type: unknown, clip: unknown) {
     if (!record(clip)) throw new Error('Invalid clip');
     const timing = { start: clip.s, end: clip.e };
-    const placement = { centerX: clip.x ?? 0, centerY: clip.y ?? 0, scale: clip.z ?? 100 };
+    const placement = { centerX: clip.x ?? 0, centerY: clip.y ?? 0, scale: clip.z ?? 100, ...(clip.ro ? { rotation: clip.ro } : {}) };
     if (type === 'text') {
       const style = (styles as unknown[])[clip.st as number];
       if (!record(style)) throw new Error('Invalid text style');
@@ -374,7 +376,7 @@ function validTrack(track: unknown, type: string) {
   return type === 'audio' || (numbers(source, 'width', 'height') && numbers(placement, 'centerX', 'centerY', 'scale', 'width', 'height'));
 }
 
-function parseDraft(json: string): Draft {
+export function parseDraft(json: string): Draft {
   const parsed = JSON.parse(json) as unknown;
   const draft = record(parsed) && parsed.v === 2 ? unpack(parsed) : parsed;
   if (!record(draft) || draft.version !== 1 || !numbers(draft, 'trackScale', 'playhead') || !Array.isArray(draft.lines)

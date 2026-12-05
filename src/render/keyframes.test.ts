@@ -9,9 +9,18 @@ describe('keyframes', () => {
       { frame: 10, centerX: 0, centerY: 0, scale: 100, opacity: 100 },
       { frame: 30, centerX: 200, centerY: -100, scale: 50, opacity: 0 }
     ] });
-    expect(poseAt(track, 20)).toEqual({ centerX: 100, centerY: -50, scale: 75, opacity: 50 });
-    expect(poseAt(track, 5)).toEqual({ centerX: 0, centerY: 0, scale: 100, opacity: 100 });
-    expect(poseAt(track, 60)).toEqual({ centerX: 200, centerY: -100, scale: 50, opacity: 0 });
+    expect(poseAt(track, 20)).toEqual({ centerX: 100, centerY: -50, scale: 75, opacity: 50, rotation: 0 });
+    expect(poseAt(track, 5)).toEqual({ centerX: 0, centerY: 0, scale: 100, opacity: 100, rotation: 0 });
+    expect(poseAt(track, 60)).toEqual({ centerX: 200, centerY: -100, scale: 50, opacity: 0, rotation: 0 });
+  });
+
+  it('interpolates rotation and treats keyframes saved without it as 0', () => {
+    const track = clip({ keyframes: [
+      { frame: 0, centerX: 0, centerY: 0, scale: 100, opacity: 100 },
+      { frame: 20, centerX: 0, centerY: 0, scale: 100, opacity: 100, rotation: 90 }
+    ] });
+    expect(poseAt(track, 10).rotation).toBe(45);
+    expect(poseAt(clip(), 0).rotation).toBe(0);
   });
 
   it('maps video keyframes to source frames so trims and speed keep them on the same picture', () => {
@@ -39,8 +48,8 @@ describe('keyframes', () => {
     toggleKeyframe(track, 10);
     setPose(track, 40, { centerX: 90 });
     expect(track.keyframes).toEqual([
-      { frame: 10, centerX: 0, centerY: 0, scale: 150, opacity: 100 },
-      { frame: 40, centerX: 90, centerY: 0, scale: 150, opacity: 100 }
+      { frame: 10, centerX: 0, centerY: 0, scale: 150, opacity: 100, rotation: 0 },
+      { frame: 40, centerX: 90, centerY: 0, scale: 150, opacity: 100, rotation: 0 }
     ]);
     setPose(track, 40, { opacity: 30 });
     expect(track.keyframes[1].opacity).toBe(30);
