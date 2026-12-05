@@ -35,7 +35,7 @@
       @update:trackScale="(scale: number) => store.trackScale = scale"
       @ready="onReady"
     />
-    <TimelineMarkers v-if="hosts && store.trackList.length" :ruler="hosts.ruler" :scroller="hosts.scroller" />
+    <TimelineMarkers v-if="hosts && store.trackList.length" :layer="hosts.layer" :scroller="hosts.scroller" />
   </div>
 </template>
 
@@ -83,14 +83,14 @@
   // 在空白处拖动框选片段；Ctrl/⌘ 点击加选由 timeline-kit 默认处理
   const plugins = [createMarqueeSelectPlugin(), markerSnap];
   const panel = ref<HTMLElement>();
-  // 时间轴标记画在 timeline-kit 的标尺里
-  const hosts = shallowRef<{ ruler: HTMLElement, scroller: HTMLElement }>();
+  // 时间轴标记画在 timeline-kit 滚动区外层，与标尺对齐
+  const hosts = shallowRef<{ layer: HTMLElement, scroller: HTMLElement }>();
   async function onReady(instance: NativeTimelineEditor) {
     editor.value = instance;
     await nextTick();
-    const ruler = panel.value?.querySelector<HTMLElement>('.tk-timeline-ruler');
     const scroller = panel.value?.querySelector<HTMLElement>('.tk-timeline-main-scroller');
-    hosts.value = ruler && scroller ? { ruler, scroller } : undefined;
+    const layer = scroller?.parentElement;
+    hosts.value = layer && scroller ? { layer, scroller } : undefined;
   }
   watch(() => store.trackList.length === 0, empty => { if (empty) hosts.value = undefined; });
 

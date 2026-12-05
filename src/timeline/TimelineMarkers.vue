@@ -1,5 +1,5 @@
 <template>
-  <Teleport :to="ruler">
+  <Teleport :to="layer">
     <div class="flycut-markers">
       <div
         v-for="marker in markerStore.markers"
@@ -30,7 +30,7 @@
   import { usePlayerState } from '@/stores/playerState';
   import { useTrackState } from '@/stores/trackState';
 
-  const props = defineProps<{ ruler: HTMLElement, scroller: HTMLElement }>();
+  const props = defineProps<{ layer: HTMLElement, scroller: HTMLElement }>();
   // 与 timeline-kit 的轨道左内边距一致
   const trackPaddingLeft = 10;
   const markerStore = useMarkerState();
@@ -81,9 +81,14 @@
 </script>
 
 <style>
+  /* 盖在标尺上，并高于 timeline-kit 的播放头（z-index: 30），播放头停在标记上时仍能点到标记 */
   .flycut-markers {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 20px;
+    z-index: 31;
     overflow: hidden;
     pointer-events: none;
   }
