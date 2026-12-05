@@ -114,8 +114,13 @@ export const useTrackState = defineStore('trackState', () => {
   // }
   // 锁定轨道上的片段不能选中，也就不能删除、移动、分割或修改属性
   function selectTrackById(id: string) {
+    if (trackList.some(line => line.locked && line.list.some(track => track.id === id))) {
+      selectTrackItem.line = -1;
+      selectTrackItem.index = -1;
+      selectedIds.value = [];
+      return;
+    }
     trackList.forEach((item, index) => {
-        if (item.locked) return;
         item.list.forEach((trackItem, trackIndex) => {
           if (trackItem.id === id) {
             selectTrackItem.line = index;
