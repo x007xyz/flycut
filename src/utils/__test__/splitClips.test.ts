@@ -113,7 +113,7 @@ describe('split placement', () => {
     const [clip] = JSON.parse(json).lines[0].c;
     expect(clip.ro).toBe(45);
     expect(clip.kf).toEqual([[0, 0, 0, 100, 100], [30, 0, 0, 100, 100, -90]]);
-    const placement = parseDraft(json).lines[0].tracks[0].placement as { rotation?: number, keyframes: { rotation: number }[] };
+    const { placement } = parseDraft(json).lines[0].tracks[0] as unknown as { placement: { rotation?: number, keyframes: { rotation: number }[] }};
     expect(placement.rotation).toBe(45);
     expect(placement.keyframes.map(({ rotation }) => rotation)).toEqual([0, -90]);
   });
