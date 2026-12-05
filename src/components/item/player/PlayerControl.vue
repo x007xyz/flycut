@@ -18,6 +18,7 @@
   import { formatPlayerTime, preciseInterval } from '@/utils/common';
   import { usePlayerState } from '@/stores/playerState';
   import { useTrackState } from '@/stores/trackState';
+  import { mutedClips, type Track } from '@/render/scene';
   import { getCurrentTrackItemList, isOfCanPlayType } from '@/utils/trackUtils';
   import { shouldSkipShortcut } from '@/utils/initHotKey';
   import { useEventListener } from '@vueuse/core';
@@ -42,8 +43,9 @@
   let playingTracks = new Set<AudioTrack | VideoTrack>();
   function syncAudio() {
     const frame = store.playStartFrame;
+    const muted = mutedClips(trackStore.trackList as { list: Track[] }[]);
     const nextTracks = new Set(getCurrentTrackItemList(trackStore.trackList, frame, isOfCanPlayType)
-      .filter(item => frame < item.end && !item.silent));
+      .filter(item => frame < item.end && !item.silent && !muted.has(item.id)));
     playingTracks.forEach(item => {
       if (!nextTracks.has(item)) item.pause();
     });

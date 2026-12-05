@@ -36,7 +36,7 @@ interface Draft {
   trackScale: number;
   playhead: number;
   canvas?: CanvasRatio;
-  lines: { type: DraftTrack['type']; main?: boolean; tracks: DraftTrack[] }[];
+  lines: { type: DraftTrack['type']; main?: boolean; locked?: boolean; visible?: boolean; muted?: boolean; tracks: DraftTrack[] }[];
 }
 
 function mediaReference<T extends MediaSource>({ url, ...source }: T) {
@@ -102,7 +102,9 @@ function captureTrack(track: Track): DraftTrack {
 }
 
 export function captureTimeline(lines: TrackLineItem[]): Draft['lines'] {
-  return lines.map(({ type, main, list }) => ({ type: type as DraftTrack['type'], main, tracks: list.map(captureTrack) }));
+  return lines.map(({ type, main, locked, visible, muted, list }) => ({
+    type: type as DraftTrack['type'], main, ...(locked ? { locked } : {}), ...(visible === false ? { visible } : {}), ...(muted ? { muted } : {}), tracks: list.map(captureTrack)
+  }));
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -156,7 +158,8 @@ interface PackedDraft {
   cr?: CanvasRatio;
   assets: PackedAsset[];
   styles: Style[];
-  lines: { t: DraftTrack['type']; m?: 1; c: PackedClip[] }[];
+  // 轨道 m 主轨、lk 锁定、hd 隐藏、mu 静音，都是 1 表示开
+  lines: { t: DraftTrack['type']; m?: 1; lk?: 1; hd?: 1; mu?: 1; c: PackedClip[] }[];
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -246,7 +249,10 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
     ...(canvas && canvas !== defaultCanvasRatio ? { cr: canvas } : {}),
     assets,
     styles,
-    lines: lines.map(({ type, main, tracks }) => ({ t: type, ...(main ? { m: 1 as const } : {}), c: tracks.map(packTrack) }))
+    lines: lines.map(({ type, main, locked, visible, muted, tracks }) => ({
+      t: type, ...(main ? { m: 1 as const } : {}), ...(locked ? { lk: 1 as const } : {}), ...(visible === false ? { hd: 1 as const } : {}), ...(muted ? { mu: 1 as const } : {}),
+      c: tracks.map(packTrack)
+    }))
   };
 }
 
@@ -314,7 +320,7 @@ function unpack(packed: Record<string, unknown>): Draft {
     canvas: packed.cr,
     lines: lines.map(line => {
       if (!record(line) || !Array.isArray(line.c)) throw new Error('Invalid line');
-      return { type: line.t, main: line.m === 1 ? true : undefined, tracks: line.c.map(clip => unpackClip(line.t, clip)) };
+      return { type: line.t, main: line.m === 1 ? true : undefined, ...(line.lk === 1 ? { locked: true } : {}), ...(line.hd === 1 ? { visible: false } : {}), ...(line.mu === 1 ? { muted: true } : {}), tracks: line.c.map(clip => unpackClip(line.t, clip)) };
     })
   } as Draft;
 }
@@ -454,9 +460,12 @@ export async function restoreDraft(json: string) {
     });
   }
 
-  const lines: TrackLineItem[] = await Promise.all(draft.lines.map(async({ type, main, tracks }) => ({
+  const lines: TrackLineItem[] = await Promise.all(draft.lines.map(async({ type, main, locked, visible, muted, tracks }) => ({
     type,
     main,
+    ...(locked ? { locked } : {}),
+    ...(visible === false ? { visible } : {}),
+    ...(muted ? { muted } : {}),
     list: (await Promise.all(tracks.map(restoreTrack))).filter((track): track is Track => track !== null)
   })));
 

@@ -33,6 +33,19 @@ function starts(store: ReturnType<typeof useTrackState>) {
 }
 
 describe('multi-select', () => {
+  it('does not select clips on a locked track or add new clips to it', () => {
+    const { store, ids } = threeClips();
+    store.setSelection([ids[1]]);
+    store.trackList[0].locked = true;
+    store.setSelection([ids[0], ids[2]], ids[0]);
+    expect(store.selectedTracks).toEqual([]);
+    store.selectTrackById(ids[0]);
+    expect(store.selectResource).toBeNull();
+    const clip = new VideoTrack(source, 400);
+    store.addTrack(clip);
+    expect(store.trackList[0].list.map(({ id }) => id)).toEqual([clip.id]);
+    expect(store.trackList[1].list).toHaveLength(3);
+  });
   it('selects the newly added clip when it opens a new row', () => {
     setActivePinia(createPinia());
     const store = useTrackState();

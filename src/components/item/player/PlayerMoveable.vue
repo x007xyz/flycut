@@ -20,7 +20,7 @@
           width: `${item.w}px`,
           height: `${item.h}px`,
           transform: `translate(${item.x}px, ${item.y}px) rotate(${item.rotate}deg) scale(${item.scale})`,
-          pointerEvents: item.crop || item.mask || item.ghost ? 'none' : undefined
+          pointerEvents: item.crop || item.mask || item.ghost || item.locked ? 'none' : undefined
         }"
         class="move-target absolute"
         @click.stop="selectItem(item.id)"
@@ -39,7 +39,7 @@
           }"
       />
       <!-- 裁剪、蒙版后只有留下的画面响应点击，下面露出的片段可以被选中 -->
-      <div v-if="(item.crop || item.mask) && !item.ghost" class="absolute pointer-events-auto" :style="hitArea(item)" />
+      <div v-if="(item.crop || item.mask) && !item.ghost && !item.locked" class="absolute pointer-events-auto" :style="hitArea(item)" />
     </div>
     </div>
     <Moveable
@@ -64,7 +64,7 @@
   import { ref, nextTick, reactive, computed, watch, onBeforeUnmount, toRaw } from 'vue';
   import { usePlayerState } from '@/stores/playerState';
   import { useTrackState } from '@/stores/trackState';
-  import { buildScene, croppedRect, frameKey, hasTransition, previousClips, type Crop, type Layer, type Mask, type Track } from '@/render/scene';
+  import { buildScene, croppedRect, frameKey, hasTransition, hiddenClips, lockedClips, previousClips, type Crop, type Layer, type Mask, type Track } from '@/render/scene';
   import { drawLayer, loadFrameSources, maskClipPath } from '@/render/drawFrame';
   import { textBleed } from '@/render/text';
   import { textureVersion } from '@/render/textures';
@@ -108,6 +108,7 @@
     crop?: Crop;
     mask?: Mask;
     ghost?: boolean;
+    locked?: boolean;
   }
   function hitArea({ crop, mask, flip, w, h }: TargetItem) {
     const full = { x: 0, y: 0, width: w, height: h };
@@ -136,7 +137,7 @@
     // 同一行的剪切点处只显示后一个片段，与导出一致；后一个片段带转场时前一个片段仍在上方
     const tracks = trackStore.trackList.flatMap(({ list }) => (list as Track[])
       .filter(track => track.end !== frame || !list.some(other => other.start === frame && !hasTransition(other))));
-    return buildScene(tracks, frame, { width: store.playerWidth, height: store.playerHeight }, { includeEnd: true, previous: previousClips(trackStore.trackList as { list: Track[] }[]) });
+    return buildScene(tracks, frame, { width: store.playerWidth, height: store.playerHeight }, { includeEnd: true, previous: previousClips(trackStore.trackList as { list: Track[] }[]), hidden: hiddenClips(trackStore.trackList as { list: Track[] }[]) });
   });
   const trackIndex = computed(() => {
     const index = new Map<string, { lineIndex: number, itemIndex: number, track: VideoTrack | ImageTrack | TextTrack }>();
@@ -145,6 +146,7 @@
     }));
     return index;
   });
+  const locked = computed(() => lockedClips(trackStore.trackList as { list: Track[] }[]));
   const targetList = computed(() => {
     if (store.playerHeight === 0 && store.playerWidth === 0) {
       return [];
@@ -174,7 +176,8 @@
         motion: layer.motion,
         crop: layer.crop,
         mask: layer.mask,
-        ghost: layer.ghost
+        ghost: layer.ghost,
+        locked: locked.value.has(track.id)
       }];
     });
   });

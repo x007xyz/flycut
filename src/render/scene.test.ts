@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TextTrack } from '@/class/TextTrack';
 import { VideoTrack } from '@/class/VideoTrack';
-import { adjustFilter, buildScene, croppedRect, frameKey, noAdjust, previousClips, type TransitionKind } from './scene';
+import { adjustFilter, buildScene, croppedRect, frameKey, hiddenClips, mutedClips, noAdjust, previousClips, type TransitionKind } from './scene';
 
 vi.mock('@/utils/common', () => ({ getTextRect: () => ({ width: 40, height: 20 }) }));
 
@@ -86,6 +86,14 @@ describe('transitions', () => {
     const { layers } = row(pair('fade'), 45);
     expect(layers.map(layer => layer.clipId)).toEqual(['b', 'a']);
     expect(layers[1]).toMatchObject({ ghost: true, time: 1.5, motion: { opacity: 0.5 }});
+  });
+
+  it('skips clips on hidden tracks', () => {
+    const tracks = pair('fade');
+    const lines = [{ list: tracks, visible: false }];
+    expect(hiddenClips(lines)).toEqual(new Set(['a', 'b']));
+    expect(buildScene(tracks, 45, size, { previous: previousClips(lines), hidden: new Set(['a']) }).layers.map(layer => layer.clipId)).toEqual(['b']);
+    expect(mutedClips([{ list: tracks, muted: true }, { list: [] }])).toEqual(new Set(['a', 'b']));
   });
 
   it('keeps the rotation of the previous clip while it transitions out', () => {

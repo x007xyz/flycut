@@ -59,7 +59,7 @@
   const store = useTrackState();
   const playerStore = usePlayerState();
   const page = usePageState();
-  const ui = { toolbar: false, ruler: true, sidebar: { showTrackActions: false }};
+  const ui = { toolbar: false, ruler: true, sidebar: { showTrackActions: true }};
   const trackConfigs = { text: { type: 'text', height: 24 }};
   const policies = { allowCrossTrackType: false, removeEmptyTracks: true, orderAudioToBottom: true };
   // 在空白处拖动框选片段；Ctrl/⌘ 点击加选由 timeline-kit 默认处理

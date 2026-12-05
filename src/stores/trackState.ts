@@ -112,8 +112,10 @@ export const useTrackState = defineStore('trackState', () => {
   //   selectTrackItem.line = targetLineIndex;
   //   selectTrackItem.index = 0;
   // }
+  // 锁定轨道上的片段不能选中，也就不能删除、移动、分割或修改属性
   function selectTrackById(id: string) {
     trackList.forEach((item, index) => {
+        if (item.locked) return;
         item.list.forEach((trackItem, trackIndex) => {
           if (trackItem.id === id) {
             selectTrackItem.line = index;
@@ -128,8 +130,11 @@ export const useTrackState = defineStore('trackState', () => {
     selectedIds.value = [];
   }
   /** 设置多选，primary 是属性面板显示的片段 */
-  function setSelection(ids: readonly string[], primary = ids[ids.length - 1]) {
-    if (!primary || !ids.includes(primary)) {
+  function setSelection(selected: readonly string[], primary?: string) {
+    const locked = new Set(trackList.filter(line => line.locked).flatMap(({ list }) => list.map(({ id }) => id)));
+    const ids = selected.filter(id => !locked.has(id));
+    primary = primary !== undefined && ids.includes(primary) ? primary : ids[ids.length - 1];
+    if (!primary) {
       clearSelection();
       return;
     }
@@ -144,7 +149,7 @@ export const useTrackState = defineStore('trackState', () => {
    */
   function addTrack(newItem: Track, flushPrevious = true) {
     if (flushPrevious) history.flushHistory();
-    const lines = trackList.filter(line => line.type === newItem.type);
+    const lines = trackList.filter(line => line.type === newItem.type && !line.locked);
 
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
@@ -251,7 +256,7 @@ export const useTrackState = defineStore('trackState', () => {
   function placeFrom(copy: Track, from: number, allowMain: boolean) {
     for (let line = from; line < trackList.length; line++) {
       const { type, list, main } = trackList[line];
-      const { hasOverlap, insertIndex } = type === copy.type && (allowMain || !main)
+      const { hasOverlap, insertIndex } = type === copy.type && (allowMain || !main) && !trackList[line].locked
         ? checkTrackListOverlap(list, copy)
         : { hasOverlap: true, insertIndex: 0 };
       if (!hasOverlap) {
