@@ -6,7 +6,10 @@ import { useTrackState } from '@/stores/trackState';
 import { canDetachAudio, detachAudio } from '@/utils/detachAudio';
 
 const decoded = { audioSink: {} as object | null };
-vi.mock('@/utils/webcodecs', () => ({ audioDecoder: { decode: async() => decoded }}));
+vi.mock('@/utils/webcodecs', () => ({
+  audioDecoder: { decode: async() => decoded },
+  videoDecoder: { decode: async() => ({ ...decoded, hasAudio: Boolean(decoded.audioSink) }) }
+}));
 
 const source = { id: 'video', name: 'video.mp4', url: '', format: 'mp4', duration: 4, width: 640, height: 360 };
 

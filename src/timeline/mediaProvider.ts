@@ -20,9 +20,15 @@ function thumbnailsOf(id: string) {
   return thumbnails;
 }
 
+// 视频的音轨 WebCodecs 解不了时改用 audioDecoder（Web Audio 整段解码）；没有音轨时不解码，只取时长
+async function videoAudio(id: string) {
+  const video = await videoDecoder.decode({ id });
+  if (video.audioSink || !video.hasAudio) return video;
+  return audioDecoder.decode({ id }).catch(() => video);
+}
+
 async function decodePeaks(id: string, type: string) {
-  // 视频的声音也走 audioDecoder，WebCodecs 解不了的音频用 Web Audio 解码，和播放、导出一致；没有声音时只取时长
-  const asset = type === 'video' ? await audioDecoder.decode({ id }).catch(() => videoDecoder.decode({ id })) : await audioDecoder.decode({ id });
+  const asset = type === 'video' ? await videoAudio(id) : await audioDecoder.decode({ id });
   const peaks = new Float32Array(Math.max(1, Math.ceil(asset.meta.duration * peakRate)));
   if (!asset.audioSink) return peaks;
   for await (const { buffer, timestamp } of asset.audioSink.buffers(0, asset.meta.duration)) {
