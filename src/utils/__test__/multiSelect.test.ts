@@ -80,13 +80,14 @@ describe('multi-select', () => {
     setActivePinia(createPinia());
     const store = useTrackState();
     const clips = [60, 0, 30, 90].map(start => Object.assign(new VideoTrack(source, start), { end: start + 30 }));
-    store.trackList.push({ type: 'video', main: true, list: clips });
+    store.trackList.push({ type: 'video', main: true, list: [...clips] });
     store.setSelection([clips[0].id, clips[1].id], clips[0].id);
     store.rippleRemoveSelected();
     expect(store.trackList[0].list.map(({ start, end }) => [start, end])).toEqual([[0, 30], [30, 60]]);
     store.flushHistory();
     store.undo();
     expect(store.trackList[0].list.map(({ start }) => start)).toEqual([60, 0, 30, 90]);
+    expect(store.selectResource?.id).toBe(clips[0].id);
   });
   it('selects the newly added clip when it opens a new row', () => {
     setActivePinia(createPinia());

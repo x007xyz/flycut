@@ -147,9 +147,8 @@ export const useTrackState = defineStore('trackState', () => {
     selectTrackById(primary);
   }
   // 锁定轨道后，已选中的该轨道片段取消选中
-  watch(() => trackList.map(line => Boolean(line.locked)).join(), () => {
-    const selected = selectedTracks.value.map(({ id }) => id);
-    if (selected.length) setSelection(selected, selectResource.value?.id);
+  watch(() => selectedTracks.value.some(track => trackList.some(line => line.locked && line.list.includes(track))), selectsLocked => {
+    if (selectsLocked) setSelection(selectedTracks.value.map(({ id }) => id), selectResource.value?.id);
   }, { flush: 'sync' });
   /**
    * 添加片段逻辑：
