@@ -51,7 +51,7 @@
         @scaleStart="startTransform"
         @scale="onScale"
         @scaleEnd="endTransform"
-        @rotateStart="startTransform"
+        @rotateStart="startRotate"
         @rotate="onRotate"
         @rotateEnd="endTransform"
     />
@@ -273,9 +273,17 @@
     setPose(visualTrack(lineindex, itemindex), store.playStartFrame, { scale: newScale });
     target.style.transform = transform;
   }
-  function onRotate(params: Record<string, any>) {
-    const { target, rotation, transform } = params;
+  // Moveable 的旋转从 0 开始累计，需要加上片段拖动前的角度
+  let rotateFrom = 0;
+  function startRotate({ target }: Record<string, any>) {
     const { lineindex, itemindex } = target.dataset;
+    rotateFrom = poseAt(visualTrack(lineindex, itemindex), store.playStartFrame).rotation;
+    startTransform();
+  }
+  function onRotate(params: Record<string, any>) {
+    const { target, dist, transform } = params;
+    const { lineindex, itemindex } = target.dataset;
+    const rotation = ((rotateFrom + dist) % 360 + 540) % 360 - 180;
     setPose(visualTrack(lineindex, itemindex), store.playStartFrame, { rotation: Math.round(rotation * 10) / 10 });
     target.style.transform = transform;
   }
