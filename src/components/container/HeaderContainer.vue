@@ -61,7 +61,7 @@
                   type="color"
                   class="ml-auto h-5 w-7 cursor-pointer border-0 bg-transparent p-0"
                   :aria-label="t('背景颜色')"
-                  :value="backgroundColor(playerState.canvasBackground)"
+                  :value="lastColor"
                   @click.stop
                   @input="onBackgroundColor"
               >
@@ -183,10 +183,11 @@
   }
 
   // 切回纯色时沿用上次选的颜色
-  let lastColor = backgroundColor(playerState.canvasBackground);
+  // 切到模糊背景后仍记住上次的颜色，取色器也从这个颜色开始
+  const lastColor = ref(backgroundColor(playerState.canvasBackground));
   function onBackgroundKind(kind: AcceptableValue) {
     if (kind === 'blur') playerState.canvasBackground = { kind: 'blur' };
-    if (kind === 'color') playerState.canvasBackground = { kind: 'color', color: lastColor };
+    if (kind === 'color') playerState.canvasBackground = { kind: 'color', color: lastColor.value };
   }
   // 键盘选中「背景颜色」时菜单不关闭，直接打开取色器
   const colorInput = ref<HTMLInputElement>();
@@ -201,8 +202,8 @@
     }
   }
   function onBackgroundColor(event: Event) {
-    lastColor = (event.target as HTMLInputElement).value;
-    playerState.canvasBackground = { kind: 'color', color: lastColor };
+    lastColor.value = (event.target as HTMLInputElement).value;
+    playerState.canvasBackground = { kind: 'color', color: lastColor.value };
   }
 
   function download(blob: Blob, name: string) {
