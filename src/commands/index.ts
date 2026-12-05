@@ -447,9 +447,11 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if (overlap) throw new Error(`Clip would overlap clip ${overlap.id} on track ${line}`);
     flushHistory();
     if (!target) {
-      target = { type: track.type, list: [] };
+      const at = track.type === 'audio' ? from + 1 : from;
       // 新轨道放在原轨道上面（音频放在下面），画面层次与原来相邻
-      trackList.splice(track.type === 'audio' ? from + 1 : from, 0, target);
+      trackList.splice(at, 0, { type: track.type, list: [] });
+      // 取回响应式代理，后面的 push 才会被撤销记录看到
+      target = trackList[at];
     }
     Object.assign(track, { start: nextStart, end: nextEnd });
     if (target !== source) {
