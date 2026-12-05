@@ -169,4 +169,11 @@ describe('timeline history', () => {
     expect(next[0].list[1].end).toBe(60);
     expect(next[1]).toBe(prev[1]);
   });
+  it('keeps a new line object when only its lock, hide or mute flag changes', () => {
+    const clip = (id: string, end: number) => Object.assign(new Clip(), { id, end }) as any;
+    const prev = cloneTimeline([{ type: 'text', list: [clip('c', 30)] }]);
+    const next = shareUnchanged(cloneTimeline([{ type: 'text', muted: true, list: [clip('c', 30)] }]), prev);
+    expect(next[0]).not.toBe(prev[0]);
+    expect(next[0].muted).toBe(true);
+  });
 });

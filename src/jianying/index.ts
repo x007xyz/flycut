@@ -135,7 +135,7 @@ function placement(track: VideoTrack | ImageTrack, { centerX, centerY, scale, ro
 }
 
 /** 生成剪映草稿文件夹的 zip：draft_content.json、draft_meta_info.json 和 materials/ 下的素材；skipped 是剪映没有对应效果、未导出的动画，animated 是已导出的动画数 */
-export async function buildJianyingDraft(lines: { list: Track[] }[], { name, draftRoot, player, canvas }: JianyingOptions) {
+export async function buildJianyingDraft(lines: { list: Track[], visible?: boolean, muted?: boolean }[], { name, draftRoot, player, canvas }: JianyingOptions) {
   const folder = safeName(name);
   const root = draftRoot?.trim().replace(/[\\/]+$/, '');
   const files: Zippable = {};
@@ -402,6 +402,8 @@ export async function buildJianyingDraft(lines: { list: Track[] }[], { name, dra
         segments.push(segment);
       }
     }
+    if (line.visible === false && type !== 'audio') segments.forEach(segment => { segment.visible = false; });
+    if (line.muted) segments.forEach(segment => { segment.volume = 0; });
     tracks.push({ attribute: 0, flag: 0, id: uuid(), is_default_name: true, name: '', segments, type });
   }
 

@@ -120,4 +120,14 @@ describe('split placement', () => {
     expect(placement).not.toHaveProperty('flipX');
     expect(placement.keyframes.map(({ rotation }) => rotation)).toEqual([0, -90]);
   });
+
+  it('keeps track lock, hide and mute through the project format', async() => {
+    const { captureTimeline, encodeDraft, parseDraft } = await import('@/utils/editorDraft');
+    const track = new ImageTrack({ ...imageSource, id: 'a'.repeat(64) }, 0);
+    const json = encodeDraft(captureTimeline([{ type: 'image', locked: true, visible: false, muted: true, list: [track] }, { type: 'image', list: [] }]), 60, 0);
+    const lines = JSON.parse(json).lines;
+    expect(lines[0]).toMatchObject({ lk: 1, hd: 1, mu: 1 });
+    expect(Object.keys(lines[1])).toEqual(['t', 'c']);
+    expect(parseDraft(json).lines[0]).toMatchObject({ locked: true, visible: false, muted: true });
+  });
 });

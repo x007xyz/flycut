@@ -54,10 +54,10 @@ export function sourceWindow({ start, end, offsetL, speed = 1 }: { start: number
 type AudioBuffers = { buffers(from: number, to: number): AsyncIterable<{ buffer: AudioBuffer, timestamp: number }> };
 export type AudioClip = ReturnType<typeof sourceWindow> & { sink: AudioBuffers, envelope: GainEnvelope };
 
-export async function audioClips(tracks: Track[]) {
+export async function audioClips(tracks: Track[], muted?: ReadonlySet<string>) {
   const clips: AudioClip[] = [];
   for (const track of tracks) {
-    if (!(track instanceof AudioTrack || track instanceof VideoTrack) || (track as { silent?: boolean }).silent) continue;
+    if (!(track instanceof AudioTrack || track instanceof VideoTrack) || (track as { silent?: boolean }).silent || muted?.has(track.id)) continue;
     const asset = track instanceof AudioTrack
       ? await audioDecoder.decode({ id: track.source.id })
       : await videoDecoder.decode({ id: track.source.id });
@@ -164,9 +164,12 @@ export interface RenderOptions {
   settings?: ExportSettings;
   /** 同一行的前一个片段，见 previousClips */
   previous?: ReadonlyMap<string, Track>;
+  /** 隐藏、静音轨道上的片段，见 hiddenClips、mutedClips */
+  hidden?: ReadonlySet<string>;
+  muted?: ReadonlySet<string>;
 }
 
-export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, settings = loadExportSettings(), previous }: RenderOptions = {}) {
+export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, settings = loadExportSettings(), previous, hidden, muted }: RenderOptions = {}) {
   const { audioBitrate } = exportOptions;
   const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
   const frameCount = Math.ceil(Math.max(0, ...tracks.map(track => track.end)) * fps / baseFps);
@@ -199,7 +202,7 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
   };
   try {
     await loadTextAssets(tracks);
-    const audioSources = await audioClips(tracks);
+    const audioSources = await audioClips(tracks, muted);
     await output.start();
 
     const ratio = width / playerSize.width;
@@ -209,7 +212,7 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
       if (frame % framesPerWindow === 0) {
         await audioSource.add(await mixAudio(audioSources, frame / fps, Math.min(frame + framesPerWindow, frameCount) / fps));
       }
-      const scene = buildScene(tracks, timelineFrame(frame, fps), playerSize, { previous });
+      const scene = buildScene(tracks, timelineFrame(frame, fps), playerSize, { previous, hidden });
       const sources = await loadFrameSources(scene, load);
       try {
         drawFrame(ctx, scene, sources, { scale: ratio });

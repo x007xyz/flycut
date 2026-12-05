@@ -43,6 +43,9 @@ export function toDocument(lines: TrackLineItem[]): TimelineDocument {
       type: line.type,
       name: line.type,
       main: line.main,
+      ...(line.locked ? { locked: true } : {}),
+      ...(line.visible === false ? { visible: false } : {}),
+      ...(line.muted ? { muted: true } : {}),
       clips: line.list.map(clipOf)
     }))
   };
@@ -51,9 +54,12 @@ export function toDocument(lines: TrackLineItem[]): TimelineDocument {
 // 把时间轴上的移动/裁剪/换行结果写回 Track 实例
 export function applyDocument(lines: TrackLineItem[], document: TimelineDocument) {
   const tracks = new Map(lines.flatMap(line => line.list).map(track => [track.id, track]));
-  const next: TrackLineItem[] = document.tracks.map(({ type, main, clips }) => ({
+  const next: TrackLineItem[] = document.tracks.map(({ type, main, locked, visible, muted, clips }) => ({
     type: type as Track['type'],
     ...(main ? { main } : {}),
+    ...(locked ? { locked } : {}),
+    ...(visible === false ? { visible } : {}),
+    ...(muted ? { muted } : {}),
     list: clips.flatMap(clip => {
       const track = tracks.get(clip.id);
       if (!track) return [];
