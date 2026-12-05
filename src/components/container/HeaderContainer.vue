@@ -153,6 +153,7 @@
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
   import { usePlayerState } from '@/stores/playerState';
+  import { useMarkerState } from '@/stores/markerState';
   import { backgroundColor, canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
   import { isExportSupported, renderTimeline, type Track } from '@/utils/renderTimeline';
   import { hiddenClips, mutedClips, previousClips } from '@/render/scene';
@@ -220,7 +221,7 @@
 
   async function exportProject() {
     const lines = captureTimeline(trackState.trackList);
-    const json = encodeDraft(lines, trackState.trackScale, playerState.playStartFrame, playerState.canvasRatio, playerState.canvasBackground);
+    const json = encodeDraft(lines, trackState.trackScale, playerState.playStartFrame, playerState.canvasRatio, playerState.canvasBackground, useMarkerState().list);
     const name = project.current?.name ?? t('工程');
     const { packProject } = await import('@/storage/projectPackage');
     download(await packProject(name, json, assetIdsOf(lines)), `${name}.flycut`);
