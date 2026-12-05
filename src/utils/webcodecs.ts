@@ -64,12 +64,15 @@ export class MediaAsset {
   readonly audioTrack: InputAudioTrack | null;
   readonly meta: MediaMeta;
   readonly firstTimestamp: number;
-  constructor(input: Input, videoTrack: InputVideoTrack | null, audioTrack: InputAudioTrack | null, meta: MediaMeta, firstTimestamp: number) {
+  /** 文件里有音轨（WebCodecs 不一定能解码） */
+  readonly hasAudio: boolean;
+  constructor(input: Input, videoTrack: InputVideoTrack | null, audioTrack: InputAudioTrack | null, meta: MediaMeta, firstTimestamp: number, hasAudio = Boolean(audioTrack)) {
     this.input = input;
     this.videoTrack = videoTrack;
     this.audioTrack = audioTrack;
     this.meta = meta;
     this.firstTimestamp = firstTimestamp;
+    this.hasAudio = hasAudio;
   }
 
   static async open(blob: Blob) {
@@ -83,7 +86,7 @@ export class MediaAsset {
       width: decodableVideo?.displayWidth ?? 0,
       height: decodableVideo?.displayHeight ?? 0,
       duration
-    }, decodableVideo ? await decodableVideo.getFirstTimestamp() : 0);
+    }, decodableVideo ? await decodableVideo.getFirstTimestamp() : 0, Boolean(audioTrack));
   }
 
   get videoSink() {

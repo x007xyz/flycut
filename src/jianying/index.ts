@@ -192,7 +192,9 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
   const tracks: Json[] = [];
 
   async function mediaMaterial(track: VideoTrack | ImageTrack | AudioTrack) {
-    const known = media.get(track.source.id);
+    // 分离出的音频和原视频共用素材文件，但要各自生成音频、视频素材
+    const key = `${track instanceof AudioTrack ? 'audio' : 'visual'}:${track.source.id}`;
+    const known = media.get(key);
     if (known) return known;
     const file = await assetStore.file(track.source.id);
     if (!file) throw new Error(t('素材 {name} 不存在', { name: track.source.name }));
@@ -219,7 +221,7 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
         media_path: '', path, type: track instanceof VideoTrack ? 'video' : 'photo'
       });
     }
-    media.set(track.source.id, id);
+    media.set(key, id);
     return id;
   }
 

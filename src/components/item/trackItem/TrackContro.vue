@@ -1,7 +1,7 @@
 <template>
   <div class="pl-4 pb-1 pr-10 w-full h-10 border-b dark:border-darker border-gray-300">
     <div
-      class="float-left h-9 w-44 flex flex-row flex-nowrap items-center justify-around"
+      class="float-left h-9 w-52 flex flex-row flex-nowrap items-center justify-around"
     >
       <TooltipProvider :delay-duration="300">
         <Tooltip v-for="item of icons" :key="item.label" :disabled="item.disable">
@@ -30,6 +30,8 @@
   import { t } from '@/lib/i18n';
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
+  import { canDetachAudio, detachAudio } from '@/utils/detachAudio';
+  import { message } from '@/lib/feedback';
   import { usePlayerState } from '@/stores/playerState';
   import { ref, reactive, computed } from 'vue';
   import { Slider } from '@/components/ui/slider';
@@ -115,6 +117,12 @@
       title: t('删除空隙'),
       disable: !trackStore.selectedLineHasGaps,
       icon: 'RemoveGapsIcon'
+    },
+    {
+      label: '分离音频',
+      title: t('分离音频'),
+      disable: !canDetachAudio(trackStore.selectResource),
+      icon: 'DetachAudioIcon'
     }
   ]);
 
@@ -129,6 +137,8 @@
       trackStore.rippleRemoveSelected();
     } else if (type === 'RemoveGapsIcon') {
       trackStore.removeGaps();
+    } else if (type === 'DetachAudioIcon' && canDetachAudio(trackStore.selectResource)) {
+      detachAudio(trackStore.selectResource).catch((error: Error) => message.error(error.message));
     } else if (type === 'UndoIcon') {
       trackStore.undo();
     } else if (type === 'RedoIcon') {
