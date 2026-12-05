@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { gainAt, gainEnvelope, scheduleGain } from './audioGain';
+import { clipGainAt, gainAt, gainEnvelope, scheduleGain } from './audioGain';
 
 describe('audio gain envelope', () => {
   it('applies volume and linear fades over the clip', () => {
@@ -30,6 +30,13 @@ describe('audio gain envelope', () => {
     expect(gainAt(eased, 2)).toBeCloseTo(0.25);
     // 2 倍速、裁掉开头 30 帧：时间轴 1.5s 对应素材第 60 帧
     expect(gainAt(gainEnvelope({ start: 30, end: 90, offsetL: 30, speed: 2, keyframes }), 1.5)).toBeCloseTo(1);
+  });
+
+  it('gives the preview the same gain without building the envelope', () => {
+    const keyframes = [{ frame: 0, volume: 0, ease: 'outQuad' as const }, { frame: 60, volume: 100 }];
+    const clip = { start: 30, end: 90, volume: 80, fadeIn: 0.5, fadeOut: 1, keyframes };
+    for (const time of [1, 1.25, 2, 2.5, 3]) expect(clipGainAt(clip, time)).toBeCloseTo(gainAt(gainEnvelope(clip), time), 1);
+    expect(clipGainAt({ start: 30, end: 90, volume: 80, fadeOut: 1 }, 2.5)).toBeCloseTo(0.4);
   });
 
   it('schedules the envelope inside a mixing window', () => {

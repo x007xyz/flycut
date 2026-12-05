@@ -30,22 +30,34 @@ export function gainAt(envelope: GainEnvelope, time: number) {
   return envelope[envelope.length - 1][1];
 }
 
-export function gainEnvelope(settings: GainSettings): GainEnvelope {
-  const { start, end, volume = 100, fadeIn = 0, fadeOut = 0, keyframes } = settings;
+function fadesOf({ start, end, fadeIn = 0, fadeOut = 0 }: GainSettings) {
   const from = start / baseFps;
   const to = end / baseFps;
-  const level = volume / 100;
   // 淡入淡出之和超过片段长度时按比例缩短
   const fit = Math.min(1, (to - from) / ((fadeIn + fadeOut) || 1));
   const fadeInEnd = from + fadeIn * fit;
   const fadeOutStart = to - fadeOut * fit;
-  if (!keyframes?.some(keyframe => keyframe.volume !== undefined)) {
-    return [[from, fadeIn ? 0 : level], [fadeInEnd, level], [fadeOutStart, level], [to, fadeOut ? 0 : level]];
-  }
-  // 有音量关键帧时，关键帧音量乘以淡入淡出；两者叠加或有缓动时不是直线，每段内多取几个点近似
-  const track = settings as GainSettings & { keyframes: Keyframe[] };
   const fades: GainEnvelope = [[from, fadeIn ? 0 : 1], [fadeInEnd, 1], [fadeOutStart, 1], [to, fadeOut ? 0 : 1]];
-  const levelAt = (time: number) => valueAt(track, time * baseFps, 'volume') / 100 * gainAt(fades, time);
+  return { from, to, fadeInEnd, fadeOutStart, fades };
+}
+
+function volumeKeyed(settings: GainSettings): settings is GainSettings & { keyframes: Keyframe[] } {
+  return Boolean(settings.keyframes?.some(keyframe => keyframe.volume !== undefined));
+}
+
+/** 某一时刻（时间轴秒数）的增益，预览每帧调用，不生成整段包络 */
+export function clipGainAt(settings: GainSettings, time: number) {
+  const level = volumeKeyed(settings) ? valueAt(settings, time * baseFps, 'volume') : settings.volume ?? 100;
+  return level / 100 * gainAt(fadesOf(settings).fades, time);
+}
+
+export function gainEnvelope(settings: GainSettings): GainEnvelope {
+  const { start, end, volume = 100 } = settings;
+  const { from, to, fadeInEnd, fadeOutStart, fades } = fadesOf(settings);
+  if (!volumeKeyed(settings)) return fades.map(([time, gain]) => [time, gain * volume / 100]);
+  // 有音量关键帧时，关键帧音量乘以淡入淡出；两者叠加或有缓动时不是直线，每段内多取几个点近似
+  const track = settings;
+  const levelAt = (time: number) => clipGainAt(track, time);
   const marks = [...new Set([from, fadeInEnd, fadeOutStart, to, ...keyframeSamples(track, start, end).map(frame => frame / baseFps)])]
     .filter(time => time >= from && time <= to).sort((a, b) => a - b);
   const steps = 4;
