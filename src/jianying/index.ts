@@ -6,7 +6,7 @@ import { TextTrack } from '@/class/TextTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
 import { active, animationPresets, type AnimationKind } from '@/render/animation';
-import { previousClips, transitionFrames, type Crop, type Size, type Track } from '@/render/scene';
+import { previousClips, transitionFrames, transitionOptions, type Crop, type Size, type Track } from '@/render/scene';
 import { keyframeSamples, poseAt, valueAt, type Pose } from '@/render/keyframes';
 import { defaultLineHeight } from '@/render/textEffect';
 import { assetStore } from '@/storage/assets';
@@ -335,6 +335,8 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
         id, is_overlap: isOverlap, name: transitionName, platform: 'all', resource_id: resourceId, type: 'transition'
       });
       (target.extra_material_refs as string[]).push(id);
+    } else if (!transition && target && transitionFrames(track) > 0) {
+      skipped.add(`转场「${transitionOptions.find(option => option.value === track.transition.kind)?.label ?? track.transition.kind}」`);
     }
     return segment;
   }
