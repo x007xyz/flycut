@@ -19,6 +19,19 @@ describe('audio gain envelope', () => {
     expect(gainAt(envelope, 0.25)).toBeCloseTo(0.5);
   });
 
+  it('follows volume keyframes, multiplied by the fades', () => {
+    // 片段位于 1s–3s，素材第 0 帧音量 0、第 60 帧 100%
+    const keyframes = [{ frame: 0, volume: 0 }, { frame: 60, volume: 100 }];
+    expect(gainAt(gainEnvelope({ start: 30, end: 90, keyframes }), 2)).toBeCloseTo(0.5);
+    const faded = gainEnvelope({ start: 30, end: 90, fadeOut: 1, keyframes });
+    expect(gainAt(faded, 2.5)).toBeCloseTo(0.375);
+    expect(gainAt(faded, 3)).toBe(0);
+    const eased = gainEnvelope({ start: 30, end: 90, keyframes: [{ frame: 0, volume: 0, ease: 'inQuad' as const }, { frame: 60, volume: 100 }] });
+    expect(gainAt(eased, 2)).toBeCloseTo(0.25);
+    // 2 倍速、裁掉开头 30 帧：时间轴 1.5s 对应素材第 60 帧
+    expect(gainAt(gainEnvelope({ start: 30, end: 90, offsetL: 30, speed: 2, keyframes }), 1.5)).toBeCloseTo(1);
+  });
+
   it('schedules the envelope inside a mixing window', () => {
     const calls: [string, number, number][] = [];
     const param = {

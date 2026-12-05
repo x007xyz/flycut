@@ -1,7 +1,7 @@
 import { hiddenClips, mutedClips, previousClips, type Adjust, type Crop, type Mask, type TextAlign, type Transition, type Track as SceneTrack } from '@/render/scene';
 import { toRaw } from 'vue';
 import { activeAnimations, isPreset, type AnimationKind } from '@/render/animation';
-import { keyframeFrame, timelineFrame, type Keyed } from '@/render/keyframes';
+import { keyframeFrame, timelineFrame, type Keyed, type Keyframe, type KeyframeEase } from '@/render/keyframes';
 import { renderProgress, showLoading } from '@/lib/feedback';
 import tools from './tools.json';
 import { baseFps } from '@/data/trackConfig';
@@ -112,14 +112,18 @@ function describeClip(track: Track, line: number) {
     Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale, rotation: track.rotation, flipX: track.flipX, flipY: track.flipY });
     if (track.type !== 'text') clip.crop = { ...track.crop };
     Object.assign(clip, { adjust: { ...track.adjust }, transition: { ...track.transition }, mask: { ...track.mask }, opacity: track.opacity });
-    if (track.keyframes.length) {
-      clip.keyframes = track.keyframes.map(({ frame, centerX, centerY, scale, opacity, rotation = 0 }) => ({
-        // 不按整帧取整：变速、裁剪后关键帧可能落在两帧之间或片段开头之前，原样传回不会丢失
-        time: Math.round((timelineFrame(track, frame) - track.start) / baseFps * 1e6) / 1e6, x: centerX, y: centerY, scale, opacity, rotation
-      }));
-    }
     const animations = activeAnimations(track.animations);
     if (animations) clip.animations = animations;
+  }
+  if (track.keyframes.length) {
+    const audible = track.type === 'video' || track.type === 'audio';
+    clip.keyframes = track.keyframes.map((keyframe: Keyframe) => ({
+      // 不按整帧取整：变速、裁剪后关键帧可能落在两帧之间或片段开头之前，原样传回不会丢失
+      time: Math.round((timelineFrame(track, keyframe.frame) - track.start) / baseFps * 1e6) / 1e6,
+      ...(track.type !== 'audio' ? { x: keyframe.centerX ?? track.centerX, y: keyframe.centerY ?? track.centerY, scale: keyframe.scale ?? track.scale, opacity: keyframe.opacity ?? track.opacity, rotation: keyframe.rotation ?? 0 } : {}),
+      ...(audible ? { volume: keyframe.volume ?? track.volume } : {}),
+      ...(keyframe.ease ? { ease: keyframe.ease } : {})
+    }));
   }
   if (track instanceof TextTrack) {
     Object.assign(clip, { content: track.content, fontSize: track.fontSize, fill: track.fill, stroke: track.stroke ?? null, bold: track.bold, italic: track.italic, align: track.align });
@@ -231,9 +235,16 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
     if ((x ?? y ?? scale ?? rotation ?? flipX ?? flipY) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
     if (crop !== undefined && track.type !== 'video' && track.type !== 'image') throw new Error('crop applies to video and image clips');
-    if ((adjust ?? transition ?? mask ?? opacity ?? keyframes) !== undefined && track.type === 'audio') {
-      throw new Error('adjust, transition, mask, opacity and keyframes apply to video, image and text clips');
+    if ((adjust ?? transition ?? mask ?? opacity) !== undefined && track.type === 'audio') {
+      throw new Error('adjust, transition, mask and opacity apply to video, image and text clips');
     }
+    type KeyframeArgs = { time: number, x?: number, y?: number, scale?: number, opacity?: number, rotation?: number, volume?: number, ease?: KeyframeEase | 'linear' };
+    const keyframeArgs = Array.isArray(keyframes) ? keyframes as KeyframeArgs[] : undefined;
+    const audible = track.type === 'video' || track.type === 'audio';
+    if (track.type === 'audio' && keyframeArgs?.some(keyframe => (keyframe.x ?? keyframe.y ?? keyframe.scale ?? keyframe.opacity ?? keyframe.rotation) !== undefined)) {
+      throw new Error('Audio keyframes only take time, volume and ease');
+    }
+    if (!audible && keyframeArgs?.some(keyframe => keyframe.volume !== undefined)) throw new Error('Keyframe volume applies to video and audio clips');
     const previous = { start: track.start, end: track.end, frameCount: track.frameCount, ...('speed' in track ? { speed: track.speed } : {}) };
     if (typeof start === 'number') {
       const length = track.end - track.start;
@@ -275,17 +286,20 @@ const handlers: Record<string, (args: Args) => unknown> = {
       track.mask = { ...track.mask, ...mask as Partial<Mask> };
     }
     if (track.type !== 'audio' && typeof opacity === 'number') track.opacity = opacity;
-    if (track.type !== 'audio' && Array.isArray(keyframes)) {
-      const base = { centerX: track.centerX, centerY: track.centerY, scale: track.scale, opacity: track.opacity, rotation: track.rotation };
-      track.keyframes = (keyframes as { time: number, x?: number, y?: number, scale?: number, opacity?: number, rotation?: number }[])
-        .map(keyframe => ({
+    if (keyframeArgs) {
+      track.keyframes = keyframeArgs
+        .map((keyframe): Keyframe => ({
           // 和工程保存一样精确到 0.01 帧，重复的只留一个，重新打开后不会变
           frame: Math.round(keyframeFrame(track as Keyed, track.start + keyframe.time * baseFps) * 100) / 100,
-          centerX: keyframe.x ?? base.centerX,
-          centerY: keyframe.y ?? base.centerY,
-          scale: keyframe.scale ?? base.scale,
-          opacity: keyframe.opacity ?? base.opacity,
-          rotation: keyframe.rotation ?? base.rotation
+          ...(track.type !== 'audio' ? {
+            centerX: keyframe.x ?? track.centerX,
+            centerY: keyframe.y ?? track.centerY,
+            scale: keyframe.scale ?? track.scale,
+            opacity: keyframe.opacity ?? track.opacity,
+            rotation: keyframe.rotation ?? track.rotation
+          } : {}),
+          ...(audible ? { volume: keyframe.volume ?? (typeof volume === 'number' ? volume : track.volume) } : {}),
+          ...(keyframe.ease && keyframe.ease !== 'linear' ? { ease: keyframe.ease } : {})
         }))
         .sort((a, b) => a.frame - b.frame)
         .filter((keyframe, index, list) => !index || keyframe.frame !== list[index - 1].frame);

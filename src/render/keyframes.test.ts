@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyframeIndexAt, neighborKeyframe, poseAt, setPose, toggleKeyframe, type Keyed } from './keyframes';
+import { keyframeIndexAt, keyframeSamples, neighborKeyframe, poseAt, setKeyframeEase, setPose, toggleKeyframe, valueAt, type KeyframeEase, type Keyed } from './keyframes';
 
 const clip = (patch: Partial<Keyed> = {}): Keyed => ({ centerX: 0, centerY: 0, scale: 100, opacity: 100, keyframes: [], start: 0, end: 60, ...patch });
 
@@ -61,5 +61,34 @@ describe('keyframes', () => {
     toggleKeyframe(track, 20);
     expect(track.keyframes).toEqual([]);
     expect(track).toMatchObject({ centerX: 50, opacity: 40 });
+  });
+});
+
+describe('keyframe easing and volume', () => {
+  it('eases from a keyframe to the next', () => {
+    const eased = (ease: KeyframeEase) => clip({ keyframes: [{ frame: 0, opacity: 0, ease }, { frame: 20, opacity: 100 }] });
+    expect(valueAt(eased('inQuad'), 10, 'opacity')).toBe(25);
+    expect(valueAt(eased('outQuad'), 10, 'opacity')).toBe(75);
+    expect(valueAt(eased('inOutQuad'), 5, 'opacity')).toBe(12.5);
+  });
+
+  it('samples eased segments and drops them when set back to linear', () => {
+    const track = clip({ keyframes: [{ frame: 0, opacity: 0 }, { frame: 20, opacity: 100 }] });
+    setKeyframeEase(track, 0, 'outQuad');
+    expect(keyframeSamples(track, 0, 60)).toEqual([2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20]);
+    setKeyframeEase(track, 0, 'linear');
+    expect(track.keyframes[0]).not.toHaveProperty('ease');
+    expect(keyframeSamples(track, 0, 60)).toEqual([20]);
+  });
+
+  it('keys volume in source frames on audio clips', () => {
+    const audio: Keyed = { volume: 70, keyframes: [], start: 0, end: 60, offsetL: 0, speed: 2 };
+    toggleKeyframe(audio, 5);
+    expect(audio.keyframes).toEqual([{ frame: 10, volume: 70 }]);
+    audio.keyframes.push({ frame: 30, volume: 100 });
+    audio.keyframes[0].volume = 0;
+    expect(valueAt(audio, 10, 'volume')).toBe(50);
+    setPose(audio, 15, { volume: 20 });
+    expect(audio.keyframes[1]).toEqual({ frame: 30, volume: 20 });
   });
 });
