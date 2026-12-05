@@ -175,6 +175,8 @@ const en: Record<string, string> = {
   推出: 'Push',
   放大: 'Zoom',
   右推: 'Push right',
+  背景颜色: 'Background color',
+  模糊背景: 'Blurred background',
   上推: 'Push up',
   下推: 'Push down',
   亮度: 'Brightness',

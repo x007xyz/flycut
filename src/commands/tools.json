@@ -9,6 +9,46 @@
     }
   },
   {
+    "name": "set_canvas",
+    "description": "Change the canvas aspect ratio and/or background. background is { kind: \"color\", color: \"#rrggbb\" } or { kind: \"blur\" } (the bottom video or image, enlarged and blurred to fill the canvas). Returns the new canvas.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ratio": {
+          "type": "string",
+          "enum": [
+            "9:16",
+            "16:9",
+            "1:1",
+            "3:4",
+            "4:3"
+          ]
+        },
+        "background": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "color",
+                "blur"
+              ]
+            },
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "list_assets",
     "description": "List the media assets (video, image, audio) in the resource library. Use an asset id with add_clip.",
     "inputSchema": {

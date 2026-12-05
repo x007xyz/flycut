@@ -28,10 +28,10 @@ export function useEditorDraft() {
   let writing: Promise<void> = Promise.resolve();
 
   // 恢复时丢了素材的工程，时间轴或画布比例改动前不覆盖原工程
-  const recoveryKey = () => JSON.stringify([lines.value, player.canvasRatio]);
+  const recoveryKey = () => JSON.stringify([lines.value, player.canvasRatio, player.canvasBackground]);
 
   function snapshot() {
-    return encodeDraft(lines.value, timeline.trackScale, player.playStartFrame, player.canvasRatio);
+    return encodeDraft(lines.value, timeline.trackScale, player.playStartFrame, player.canvasRatio, player.canvasBackground);
   }
 
   function persist(json: string, assets: string[]) {
@@ -74,7 +74,7 @@ export function useEditorDraft() {
     timer = window.setTimeout(flush, 300);
   }
 
-  watch([lines, () => timeline.trackScale, () => player.canvasRatio], queueSave);
+  watch([lines, () => timeline.trackScale, () => player.canvasRatio, () => JSON.stringify(player.canvasBackground)], queueSave);
   watch([() => player.playStartFrame, () => player.isPause], () => {
     if (player.isPause) queueSave();
   });
@@ -101,6 +101,7 @@ export function useEditorDraft() {
         const draft = await restoreDraft(json);
         if (disposed) return;
         player.setCanvasRatio(draft.canvas);
+        player.canvasBackground = draft.background;
         timeline.trackList.splice(0, timeline.trackList.length, ...draft.lines);
         timeline.resetHistory();
         timeline.trackScale = Math.max(0, Math.min(100, draft.trackScale));

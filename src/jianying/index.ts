@@ -1,3 +1,4 @@
+import { defaultBackground, type CanvasBackground } from '@/data/canvas';
 /* eslint-disable camelcase -- 剪映草稿的字段名 */
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { AudioTrack } from '@/class/AudioTrack';
@@ -29,6 +30,7 @@ export interface JianyingOptions {
   player: Size;
   /** 导出画布尺寸 */
   canvas: Size;
+  background?: CanvasBackground;
 }
 
 const us = (frames: number) => Math.round(frames * 1e6 / baseFps);
@@ -135,13 +137,13 @@ function placement(track: VideoTrack | ImageTrack, { centerX, centerY, scale, ro
 }
 
 /** 生成剪映草稿文件夹的 zip：draft_content.json、draft_meta_info.json 和 materials/ 下的素材；skipped 是剪映没有对应效果、未导出的动画，animated 是已导出的动画数 */
-export async function buildJianyingDraft(lines: { list: Track[], visible?: boolean, muted?: boolean }[], { name, draftRoot, player, canvas }: JianyingOptions) {
+export async function buildJianyingDraft(lines: { list: Track[], visible?: boolean, muted?: boolean }[], { name, draftRoot, player, canvas, background: canvasBackground = defaultBackground() }: JianyingOptions) {
   const folder = safeName(name);
   const root = draftRoot?.trim().replace(/[\\/]+$/, '');
   const files: Zippable = {};
   const materials = {
     videos: [] as Json[], audios: [] as Json[], texts: [] as Json[], speeds: [] as Json[], material_animations: [] as Json[],
-    audio_fades: [] as Json[], masks: [] as Json[], common_mask: [] as Json[], transitions: [] as Json[]
+    audio_fades: [] as Json[], masks: [] as Json[], common_mask: [] as Json[], transitions: [] as Json[], canvases: [] as Json[]
   };
   const previous = previousClips(lines);
   const segmentOf = new Map<string, Json>();
@@ -411,6 +413,13 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
           hdr_settings: { intensity: 1, mode: 1, nits: 1000 }
         }, track);
         visualEffects(track instanceof VideoTrack ? volumeKeyframes(fade(segment, track), track) : segment, track);
+        // 剪映的画布背景挂在每个画面片段上，颜色格式为 #RRGGBBAA
+        const canvasId = uuid();
+        materials.canvases.push({
+          id: canvasId, type: canvasBackground.kind === 'blur' ? 'canvas_blur' : 'canvas_color', color: canvasBackground.kind === 'color' ? `${canvasBackground.color.toUpperCase()}FF` : '',
+          blur: canvasBackground.kind === 'blur' ? 0.375 : 0, album_image: '', image: '', image_id: '', image_name: '', source_platform: 0, team_id: ''
+        });
+        (segment.extra_material_refs as string[]).push(canvasId);
         segmentOf.set(track.id, segment);
         segments.push(segment);
       }

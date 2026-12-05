@@ -1,3 +1,4 @@
+import type { CanvasBackground } from '@/data/canvas';
 /* eslint-disable no-await-in-loop, no-continue -- frames are rendered and encoded in order */
 import {
   AudioBufferSource,
@@ -167,9 +168,10 @@ export interface RenderOptions {
   /** 隐藏、静音轨道上的片段，见 hiddenClips、mutedClips */
   hidden?: ReadonlySet<string>;
   muted?: ReadonlySet<string>;
+  background?: CanvasBackground;
 }
 
-export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, settings = loadExportSettings(), previous, hidden, muted }: RenderOptions = {}) {
+export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, settings = loadExportSettings(), previous, hidden, muted, background }: RenderOptions = {}) {
   const { audioBitrate } = exportOptions;
   const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
   const frameCount = Math.ceil(Math.max(0, ...tracks.map(track => track.end)) * fps / baseFps);
@@ -212,7 +214,7 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
       if (frame % framesPerWindow === 0) {
         await audioSource.add(await mixAudio(audioSources, frame / fps, Math.min(frame + framesPerWindow, frameCount) / fps));
       }
-      const scene = buildScene(tracks, timelineFrame(frame, fps), playerSize, { previous, hidden });
+      const scene = buildScene(tracks, timelineFrame(frame, fps), playerSize, { previous, hidden, background });
       const sources = await loadFrameSources(scene, load);
       try {
         drawFrame(ctx, scene, sources, { scale: ratio });

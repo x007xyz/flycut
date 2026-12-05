@@ -8,6 +8,7 @@ import { baseFps } from '@/data/trackConfig';
 import { TextTrack } from '@/class/TextTrack';
 import type { Track } from '@/class/Track';
 import { usePlayerState } from '@/stores/playerState';
+import { canvasRatios, isCanvasBackground, isCanvasRatio } from '@/data/canvas';
 import { useProjectState } from '@/stores/projectState';
 import { useResourceState } from '@/stores/resourceStore';
 import { useTrackState } from '@/stores/trackState';
@@ -35,6 +36,7 @@ interface JsonSchema {
   exclusiveMinimum?: number;
   maximum?: number;
   enum?: string[];
+  pattern?: string;
   description?: string;
 }
 
@@ -91,6 +93,7 @@ function check(schema: JsonSchema, value: unknown, at: string): string | null {
   if (schema.type === 'string') {
     if (typeof value !== 'string') return `${at} must be a string`;
     if (schema.enum && !schema.enum.includes(value)) return `${at} must be one of ${schema.enum.map(item => JSON.stringify(item)).join(', ')}`;
+    if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value)) return `${at} must match ${schema.pattern}`;
     return value.length < (schema.minLength ?? 0) ? `${at} must not be empty` : null;
   }
   if (schema.type === 'boolean' && typeof value !== 'boolean') return `${at} must be a boolean`;
@@ -176,11 +179,19 @@ const handlers: Record<string, (args: Args) => unknown> = {
     return {
       project: useProjectState().current?.name ?? null,
       fps: baseFps,
-      canvas: { width: player.playerWidth, height: player.playerHeight, ratio: player.canvasRatio },
+      canvas: { width: player.playerWidth, height: player.playerHeight, ratio: player.canvasRatio, background: { ...player.canvasBackground }},
       duration: seconds(timeline.frameCount),
       playhead: seconds(player.playStartFrame),
       clips: timeline.trackList.flatMap(({ list }, line) => list.map(track => describeClip(track, line)))
     };
+  },
+  set_canvas({ ratio, background }) {
+    const player = usePlayerState();
+    if (ratio !== undefined && !isCanvasRatio(ratio)) throw new Error(`ratio must be one of ${Object.keys(canvasRatios).join(', ')}`);
+    if (background !== undefined && !isCanvasBackground(background)) throw new Error('background must be { kind: "blur" } or { kind: "color", color: "#rrggbb" }');
+    if (ratio !== undefined) player.setCanvasRatio(ratio);
+    if (background !== undefined) player.canvasBackground = background.kind === 'blur' ? { kind: 'blur' } : { kind: 'color', color: background.color };
+    return { width: player.playerWidth, height: player.playerHeight, ratio: player.canvasRatio, background: { ...player.canvasBackground }};
   },
   list_assets() {
     return useResourceState().assets.map(({ id, kind, name, format, duration, width, height, size }) => ({
@@ -414,7 +425,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const loading = showLoading(t('正在合成视频'));
     // 没有用户手势时无法弹出保存对话框，合成后直接下载
     try {
-      await saveRenderedVideo(target => renderTimeline(tracks, { width: player.playerWidth, height: player.playerHeight }, target, { onProgress: renderProgress(loading), previous: previousClips(lines), hidden: hiddenClips(lines), muted: mutedClips(lines) }), async() => new WritableStream<Uint8Array>({
+      await saveRenderedVideo(target => renderTimeline(tracks, { width: player.playerWidth, height: player.playerHeight }, target, { onProgress: renderProgress(loading), previous: previousClips(lines), hidden: hiddenClips(lines), muted: mutedClips(lines), background: toRaw(player.canvasBackground) }), async() => new WritableStream<Uint8Array>({
         write(chunk) {
           chunks.push(new Blob([chunk]));
           size += chunk.byteLength;

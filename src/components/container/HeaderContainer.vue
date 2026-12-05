@@ -52,6 +52,22 @@
               {{ t(item.label) }}
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuRadioGroup :model-value="playerState.canvasBackground.kind" @update:model-value="onBackgroundKind">
+            <DropdownMenuRadioItem value="color" class="canvas-background-color" @select="openColorPicker">
+              {{ t('背景颜色') }}
+              <input
+                  ref="colorInput"
+                  type="color"
+                  class="ml-auto h-5 w-7 cursor-pointer border-0 bg-transparent p-0"
+                  :aria-label="t('背景颜色')"
+                  :value="lastColor"
+                  @click.stop="onBackgroundKind('color')"
+                  @input="onBackgroundColor"
+              >
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="blur" class="canvas-background-blur">{{ t('模糊背景') }}</DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -137,7 +153,7 @@
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
   import { usePlayerState } from '@/stores/playerState';
-  import { canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
+  import { backgroundColor, canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
   import { isExportSupported, renderTimeline, type Track } from '@/utils/renderTimeline';
   import { hiddenClips, mutedClips, previousClips } from '@/render/scene';
   import { createFileWriter } from '@/utils/common';
@@ -166,6 +182,33 @@
     if (typeof ratio === 'string' && isCanvasRatio(ratio)) playerState.setCanvasRatio(ratio);
   }
 
+  // 切回纯色时沿用上次选的颜色
+  // 切到模糊背景后仍记住上次的颜色，取色器也从这个颜色开始
+  const lastColor = ref(backgroundColor(playerState.canvasBackground));
+  watch(() => playerState.canvasBackground, background => {
+    if (background.kind === 'color') lastColor.value = background.color;
+  });
+  function onBackgroundKind(kind: AcceptableValue) {
+    if (kind === 'blur') playerState.canvasBackground = { kind: 'blur' };
+    if (kind === 'color') playerState.canvasBackground = { kind: 'color', color: lastColor.value };
+  }
+  // 键盘选中「背景颜色」时菜单不关闭，直接打开取色器
+  const colorInput = ref<HTMLInputElement>();
+  function openColorPicker(event: Event) {
+    event.preventDefault();
+    const input = colorInput.value;
+    if (!input) return;
+    try {
+      input.showPicker();
+    } catch {
+      input.click();
+    }
+  }
+  function onBackgroundColor(event: Event) {
+    lastColor.value = (event.target as HTMLInputElement).value;
+    playerState.canvasBackground = { kind: 'color', color: lastColor.value };
+  }
+
   function download(blob: Blob, name: string) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -177,7 +220,7 @@
 
   async function exportProject() {
     const lines = captureTimeline(trackState.trackList);
-    const json = encodeDraft(lines, trackState.trackScale, playerState.playStartFrame, playerState.canvasRatio);
+    const json = encodeDraft(lines, trackState.trackScale, playerState.playStartFrame, playerState.canvasRatio, playerState.canvasBackground);
     const name = project.current?.name ?? t('工程');
     const { packProject } = await import('@/storage/projectPackage');
     download(await packProject(name, json, assetIdsOf(lines)), `${name}.flycut`);
@@ -202,7 +245,8 @@
       name,
       draftRoot,
       player: { width: playerState.playerWidth, height: playerState.playerHeight },
-      canvas: outputSize({ width: playerState.playerWidth, height: playerState.playerHeight })
+      canvas: outputSize({ width: playerState.playerWidth, height: playerState.playerHeight }),
+      background: toRaw(playerState.canvasBackground)
     });
     download(blob, `${safeName(name)}.zip`);
     if (skipped.length) {
@@ -290,7 +334,7 @@
       const tracks = toRaw(trackState.trackList).flatMap(({ list }) => list.map(track => toRaw(track) as Track));
       const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
       const lines = toRaw(trackState.trackList) as { list: Track[] }[];
-      const options = { onProgress: renderProgress(loading), signal: controller.signal, settings, previous: previousClips(lines), hidden: hiddenClips(lines), muted: mutedClips(lines) };
+      const options = { onProgress: renderProgress(loading), signal: controller.signal, settings, previous: previousClips(lines), hidden: hiddenClips(lines), muted: mutedClips(lines), background: toRaw(playerState.canvasBackground) };
       const saved = await saveRenderedVideo(target => renderTimeline(tracks, playerSize, target, options), () => {
         // 合成收尾时点了取消，不再弹出保存确认
         controller.signal.throwIfAborted();
