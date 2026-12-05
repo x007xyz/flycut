@@ -62,7 +62,7 @@
                   class="ml-auto h-5 w-7 cursor-pointer border-0 bg-transparent p-0"
                   :aria-label="t('背景颜色')"
                   :value="lastColor"
-                  @click.stop
+                  @click.stop="onBackgroundKind('color')"
                   @input="onBackgroundColor"
               >
             </DropdownMenuRadioItem>
