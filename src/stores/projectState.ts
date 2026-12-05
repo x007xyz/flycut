@@ -38,15 +38,22 @@ export const useProjectState = defineStore('projectState', () => {
     return { meta, created };
   }
 
-  async function switchTo(id: string) {
-    await flush();
-    localStorage.setItem(currentProjectKey, id);
-    window.location.reload();
+  function save() {
+    return flush();
   }
 
-  async function create(name = defaultProjectName) {
+  /** deferReload：先让调用方（如 MCP 命令）返回结果再刷新页面 */
+  async function switchTo(id: string, { deferReload = false } = {}) {
+    await flush();
+    localStorage.setItem(currentProjectKey, id);
+    if (deferReload) setTimeout(() => window.location.reload(), 300);
+    else window.location.reload();
+  }
+
+  async function create(name = defaultProjectName, options?: { deferReload?: boolean }) {
     const meta = await projectStore.create(name);
-    await switchTo(meta.id);
+    await switchTo(meta.id, options);
+    return meta;
   }
 
   async function rename(name: string) {
@@ -66,5 +73,5 @@ export const useProjectState = defineStore('projectState', () => {
     window.location.reload();
   }
 
-  return { current, projects, setFlush, refresh, openLast, switchTo, create, rename, removeCurrent };
+  return { current, projects, setFlush, refresh, openLast, save, switchTo, create, rename, removeCurrent };
 });

@@ -9,6 +9,8 @@ import { TextTrack } from '@/class/TextTrack';
 import type { Track } from '@/class/Track';
 import { usePlayerState } from '@/stores/playerState';
 import { useMarkerState, type TimelineMarker } from '@/stores/markerState';
+import { projectStore, type ProjectMeta } from '@/storage/projects';
+import { buildCurrentJianyingDraft, jianyingRootKey } from '@/utils/jianyingExport';
 import { canvasRatios, isCanvasBackground, isCanvasRatio } from '@/data/canvas';
 import { useProjectState } from '@/stores/projectState';
 import { useResourceState } from '@/stores/resourceStore';
@@ -171,6 +173,31 @@ function placeOnLine(track: Track, line: number) {
   const overlap = list.find(other => other !== track && other.start < track.end && track.start < other.end);
   if (overlap) throw new Error(`Clip would overlap clip ${overlap.id} on the same track`);
   list.sort((a, b) => a.start - b.start);
+}
+
+function downloadBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60e3);
+}
+
+const describeProject = ({ id, name, createdAt, updatedAt }: ProjectMeta) => ({
+  id, name, createdAt: new Date(createdAt).toISOString(), updatedAt: new Date(updatedAt).toISOString()
+});
+
+// 切换工程会刷新页面，刷新前不再执行命令
+let switchingProject = false;
+async function switchProject(open: () => Promise<ProjectMeta>) {
+  switchingProject = true;
+  try {
+    return { project: describeProject(await open()), reloading: true };
+  } catch (error) {
+    switchingProject = false;
+    throw error;
+  }
 }
 
 function base64ToBlob(data: string, type: string) {
@@ -403,11 +430,78 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().removeTracks(ids);
     return { deleted: ids };
   },
+  move_clip({ clipId, line, newLine, start }) {
+    const { trackList, flushHistory } = useTrackState();
+    const { track, line: from } = editableClip(clipId);
+    if ((line === undefined) === !newLine) throw new Error('Pass either line or newLine: true');
+    const source = trackList[from];
+    let target = newLine ? undefined : trackList[line as number];
+    if (!newLine) {
+      if (!Number.isInteger(line) || !target) throw new Error(`line must be a track index from 0 to ${trackList.length - 1}`);
+      if (target.type !== track.type) throw new Error(`Track ${line} holds ${target.type} clips, not ${track.type}`);
+      if (target.locked) throw new Error(`Track ${line} is locked`);
+    }
+    const nextStart = typeof start === 'number' ? frames(start) : track.start;
+    const nextEnd = nextStart + track.end - track.start;
+    const overlap = target?.list.find(other => other !== track && other.start < nextEnd && nextStart < other.end);
+    if (overlap) throw new Error(`Clip would overlap clip ${overlap.id} on track ${line}`);
+    flushHistory();
+    if (!target) {
+      target = { type: track.type, list: [] };
+      // 新轨道放在原轨道上面（音频放在下面），画面层次与原来相邻
+      trackList.splice(track.type === 'audio' ? from + 1 : from, 0, target);
+    }
+    Object.assign(track, { start: nextStart, end: nextEnd });
+    if (target !== source) {
+      source.list.splice(source.list.indexOf(track), 1);
+      target.list.push(track);
+      if (!source.list.length && !source.main) trackList.splice(trackList.indexOf(source), 1);
+    }
+    target.list.sort((a, b) => a.start - b.start);
+    return describeById(track.id);
+  },
+  copy_clips({ clipIds, start }) {
+    const timeline = useTrackState();
+    const found = (clipIds as string[]).map(id => findClip(id)).sort((a, b) => a.line - b.line || a.track.start - b.track.start);
+    const at = typeof start === 'number' ? frames(start) : Math.max(...found.map(({ track }) => track.end));
+    timeline.insertCopies(found.map(({ track }) => track), found.map(({ line }) => line), at);
+    return timeline.selectedTracks.map(({ id }) => describeById(id));
+  },
   set_playhead({ time }) {
     const timeline = useTrackState();
     const player = usePlayerState();
     player.playStartFrame = Math.min(frames(Number(time)), timeline.frameCount);
     return { playhead: seconds(player.playStartFrame) };
+  },
+  async list_projects() {
+    const project = useProjectState();
+    await project.refresh();
+    return { currentId: project.current?.id ?? null, projects: project.projects.map(describeProject) };
+  },
+  async save_project({ name }) {
+    const project = useProjectState();
+    if (typeof name === 'string') await project.rename(name);
+    await project.save();
+    if (!project.current) throw new Error('No project is open');
+    return describeProject(project.current);
+  },
+  create_project({ name }) {
+    return switchProject(() => useProjectState().create(typeof name === 'string' ? name : undefined, { deferReload: true }));
+  },
+  open_project({ projectId }) {
+    return switchProject(async() => {
+      const meta = await projectStore.meta(String(projectId));
+      if (!meta) throw new Error(`No project with id ${String(projectId)}`);
+      await useProjectState().switchTo(meta.id, { deferReload: true });
+      return meta;
+    });
+  },
+  async export_jianying({ draftRoot }) {
+    if (!useTrackState().frameCount) throw new Error('The timeline is empty');
+    const root = typeof draftRoot === 'string' ? draftRoot.trim() : localStorage.getItem(jianyingRootKey) ?? '';
+    const { blob, skipped, fileName } = await buildCurrentJianyingDraft(root);
+    downloadBlob(blob, fileName);
+    return { fileName, size: blob.size, draftRoot: root, skipped };
   },
   undo() {
     useTrackState().undo();
@@ -455,13 +549,9 @@ const handlers: Record<string, (args: Args) => unknown> = {
     } finally {
       loading.close();
     }
-    const url = URL.createObjectURL(new Blob(chunks, { type: 'video/mp4' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name.endsWith('.mp4') ? name : `${name}.mp4`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60e3);
-    return { fileName: link.download, size, duration: seconds(timeline.frameCount) };
+    const outputName = name.endsWith('.mp4') ? name : `${name}.mp4`;
+    downloadBlob(new Blob(chunks, { type: 'video/mp4' }), outputName);
+    return { fileName: outputName, size, duration: seconds(timeline.frameCount) };
   }
 };
 /* eslint-enable camelcase */
@@ -474,6 +564,7 @@ export function runCommand(name: string, args: Args = {}) {
   if (!tool) return Promise.reject(new Error(`Unknown command: ${name}`));
   const error = check(tool.inputSchema, args, 'arguments');
   if (error) return Promise.reject(new Error(error));
+  if (switchingProject) return Promise.reject(new Error('The editor is switching projects; retry after it reconnects'));
   const run = queue.then(() => ready).then(() => handlers[name](args));
   queue = run.catch(() => {});
   return run;

@@ -150,6 +150,53 @@ test('the local MCP server edits the project open in the browser', async({ page 
   }
 });
 
+test('MCP moves and copies clips, switches projects and exports JianYing drafts', async({ page }) => {
+  const { client, call } = await startServer();
+  try {
+    await page.addInitScript(({ mcpPort, code }) => {
+      localStorage.setItem('flycut.mcpBridge', '1');
+      localStorage.setItem('flycut.mcpPort', mcpPort);
+      localStorage.setItem('flycut.mcpCode', code);
+    }, { mcpPort: port, code: pairingCode });
+    await page.goto('/');
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    const asset = await call('import_file', { path: fixture });
+    await call('add_clip', { assetId: asset.id, start: 0 });
+    const caption = await call('add_text', { content: 'Copy me', start: 0.5, duration: 1 });
+    const [copy] = await call('copy_clips', { clipIds: [caption.id] });
+    expect(copy).toMatchObject({ type: 'text', start: caption.end, content: caption.content, line: caption.line });
+    await expect(page.locator('.tk-track-clip[data-type="text"]')).toHaveCount(2);
+    const moved = await call('move_clip', { clipId: copy.id, newLine: true, start: caption.start });
+    expect(moved).toMatchObject({ start: caption.start, line: caption.line });
+    const timeline = await call('get_timeline');
+    expect(timeline.clips.find(({ id }: { id: string }) => id === caption.id).line).toBe(caption.line + 1);
+    await expect(call('move_clip', { clipId: copy.id, line: caption.line + 1 })).rejects.toThrow('overlap');
+    await expect(call('move_clip', { clipId: copy.id, line: timeline.clips.find(({ type }: { type: string }) => type === 'video').line })).rejects.toThrow('holds video clips');
+    expect(await call('move_clip', { clipId: copy.id, line: caption.line + 1, start: caption.end + 1 })).toMatchObject({ line: caption.line, start: caption.end + 1 });
+
+    const draft = page.waitForEvent('download');
+    const jianying = await call('export_jianying', { draftRoot: 'C:/JianYing/Drafts' });
+    expect((await draft).suggestedFilename()).toBe(jianying.fileName);
+    expect(jianying).toMatchObject({ draftRoot: 'C:/JianYing/Drafts' });
+    expect(jianying.size).toBeGreaterThan(1000);
+
+    const saved = await call('save_project', { name: 'MCP 工程' });
+    expect(saved.name).toBe('MCP 工程');
+    const created = await call('create_project', { name: '第二个工程' });
+    expect(created).toMatchObject({ reloading: true, project: { name: '第二个工程' }});
+    await expect.poll(() => call('get_timeline').then(({ clips }) => clips.length, () => -1), { timeout: 20000 }).toBe(0);
+    const { currentId, projects } = await call('list_projects');
+    expect(currentId).toBe(created.project.id);
+    expect(projects.map(({ name }: { name: string }) => name)).toEqual(expect.arrayContaining(['MCP 工程', '第二个工程']));
+    await call('open_project', { projectId: saved.id });
+    await expect.poll(() => call('list_projects').then(({ currentId: id }) => id, () => ''), { timeout: 20000 }).toBe(saved.id);
+    expect((await call('get_timeline')).clips.length).toBe(timeline.clips.length);
+    await expect(call('open_project', { projectId: 'missing' })).rejects.toThrow('No project');
+  } finally {
+    await client.close();
+  }
+});
+
 test('the local MCP server only accepts an editor with the pairing code', async({ page }) => {
   const { client, call } = await startServer();
   try {

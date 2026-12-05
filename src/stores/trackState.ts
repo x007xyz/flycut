@@ -395,6 +395,7 @@ export const useTrackState = defineStore('trackState', () => {
     copySelected,
     pasteAt,
     duplicateSelected,
+    insertCopies,
     frameCount
   };
 });
