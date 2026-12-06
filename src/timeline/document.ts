@@ -81,8 +81,13 @@ export function applyDocument(lines: TrackLineItem[], document: TimelineDocument
         const startMs = frameMs(track[lead] / speed);
         const endMs = frameMs((frameCount - track[trail]) / speed);
         // 只改动被拖动的一侧，另一侧保留原裁剪量，避免速度换算的取整误差累积
-        if (Math.abs(clip.trim.startMs - startMs) >= 0.5) track[lead] = Math.max(0, track[lead] + shift(clip.trim.startMs - startMs));
-        if (Math.abs(clip.trim.endMs - endMs) >= 0.5) track[trail] = Math.max(0, track[trail] - shift(clip.trim.endMs - endMs));
+        // 拖到素材尽头时不留取整剩下的零头
+        if (Math.abs(clip.trim.startMs - startMs) >= 0.5) {
+          track[lead] = clip.trim.startMs <= 0.5 ? 0 : Math.max(0, track[lead] + shift(clip.trim.startMs - startMs));
+        }
+        if (Math.abs(clip.trim.endMs - endMs) >= 0.5) {
+          track[trail] = clip.trim.endMs >= frameMs(frameCount / speed) - 0.5 ? 0 : Math.max(0, track[trail] - shift(clip.trim.endMs - endMs));
+        }
       }
       return [track];
     })
