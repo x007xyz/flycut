@@ -191,6 +191,16 @@ function animatedAttribute(element: Element, name: string) {
   return null;
 }
 
+/** 解析 SMIL 时钟值（如 2s、500ms、1min、00:01.5），无法解析时视为无限 */
+function clockSeconds(value: string) {
+  const text = value.trim();
+  const units: Record<string, number> = { h: 3600, min: 60, s: 1, ms: 0.001 };
+  const timed = /^([\d.]+)(h|min|s|ms)?$/.exec(text);
+  if (timed) return Number(timed[1]) * units[timed[2] ?? 's'];
+  if (/^(\d+:)?\d+:[\d.]+$/.test(text)) return text.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+  return Infinity;
+}
+
 /** SMIL 动画在给定时刻是否生效：已开始，且未结束或结束后保持（fill="freeze"） */
 function smilActive(animation: SVGAnimationElement, time: number) {
   let start: number;
@@ -208,8 +218,10 @@ function smilActive(animation: SVGAnimationElement, time: number) {
     // indefinite
   }
   const repeatCount = animation.getAttribute('repeatCount');
-  const repeats = repeatCount === 'indefinite' || animation.hasAttribute('repeatDur') ? Infinity : Number(repeatCount) || 1;
-  return time < start + simple * repeats;
+  const repeatDur = animation.getAttribute('repeatDur');
+  const repeats = repeatCount === 'indefinite' || (repeatCount === null && repeatDur !== null) ? Infinity : Number(repeatCount) || 1;
+  const limit = repeatDur === null || repeatDur === 'indefinite' ? Infinity : clockSeconds(repeatDur);
+  return time < start + Math.min(simple * repeats, limit);
 }
 
 /** 把当前时刻的动画状态写进副本，去掉动画后序列化成静态 SVG */
