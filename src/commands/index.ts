@@ -13,12 +13,13 @@ import { usePlayerState } from '@/stores/playerState';
 import { useMarkerState, type TimelineMarker } from '@/stores/markerState';
 import { projectStore, type ProjectMeta } from '@/storage/projects';
 import { buildCurrentJianyingDraft, jianyingRootKey } from '@/utils/jianyingExport';
-import { backgroundImageOf, canvasRatios, isCanvasBackground, isCanvasRatio, type CanvasBackground } from '@/data/canvas';
+import { backgroundImageOf, canvasRatios, isCanvasBackground, isCanvasRatio, outputSize, type CanvasBackground } from '@/data/canvas';
 import { useProjectState } from '@/stores/projectState';
 import { useResourceState } from '@/stores/resourceStore';
 import { useTrackState } from '@/stores/trackState';
 import { importMedia, insertAsset } from '@/utils/importMedia';
-import { isExportSupported, renderTimeline } from '@/utils/renderTimeline';
+import { exportFile, isExportSupported, renderFrameImage, renderTimeline } from '@/utils/renderTimeline';
+import { frameFile, gifOptions, isExportFormat, type ExportFormat, type FrameFormat } from '@/utils/exportFormats';
 import { saveRenderedVideo } from '@/utils/videoExport';
 import { addSubtitles, textSegments, transcribeTimeline } from '@/subtitles';
 import { formatSrt, parseSrt } from '@/subtitles/srt';
@@ -601,21 +602,24 @@ const handlers: Record<string, (args: Args) => unknown> = {
   export_srt() {
     return { srt: formatSrt(textSegments()) };
   },
-  async export_video({ fileName }) {
+  async export_video({ fileName, format: requested }) {
     const timeline = useTrackState();
     const player = usePlayerState();
     if (!timeline.frameCount) throw new Error('The timeline is empty');
-    if (!await isExportSupported({ width: player.playerWidth, height: player.playerHeight })) throw new Error('This browser cannot encode H.264 with AAC or Opus MP4');
+    const format: ExportFormat = isExportFormat(requested) ? requested : 'mp4';
+    const playerSize = { width: player.playerWidth, height: player.playerHeight };
+    if (!await isExportSupported(playerSize, undefined, format)) throw new Error(format === 'mp4' ? 'This browser cannot encode H.264 with AAC or Opus MP4' : `This browser cannot export ${format}`);
+    const { extension, mimeType } = await exportFile(format);
     const tracks = toRaw(timeline.trackList).flatMap(({ list }) => list.map(track => toRaw(track) as Track));
     const lines = toRaw(timeline.trackList) as unknown as { list: SceneTrack[] }[];
-    const name = typeof fileName === 'string' && fileName ? fileName : `${useProjectState().current?.name ?? 'flycut'}.mp4`;
+    const name = typeof fileName === 'string' && fileName ? fileName : `${useProjectState().current?.name ?? 'flycut'}.${extension}`;
     const chunks: Blob[] = [];
     let size = 0;
     // 与界面导出一样遮住编辑器，合成期间片段不能被修改
     const loading = showLoading(t('正在合成视频'));
     // 没有用户手势时无法弹出保存对话框，合成后直接下载
     try {
-      await saveRenderedVideo(target => renderTimeline(tracks, { width: player.playerWidth, height: player.playerHeight }, target, { onProgress: renderProgress(loading), previous: previousClips(lines), hidden: hiddenClips(lines), muted: mutedClips(lines), background: toRaw(player.canvasBackground) }), async() => new WritableStream<Uint8Array>({
+      await saveRenderedVideo(target => renderTimeline(tracks, playerSize, target, { onProgress: renderProgress(loading), previous: previousClips(lines), hidden: hiddenClips(lines), muted: mutedClips(lines), background: toRaw(player.canvasBackground), format }), async() => new WritableStream<Uint8Array>({
         write(chunk) {
           chunks.push(new Blob([chunk]));
           size += chunk.byteLength;
@@ -624,9 +628,27 @@ const handlers: Record<string, (args: Args) => unknown> = {
     } finally {
       loading.close();
     }
-    const outputName = name.endsWith('.mp4') ? name : `${name}.mp4`;
-    downloadBlob(new Blob(chunks, { type: 'video/mp4' }), outputName);
-    return { fileName: outputName, size, duration: seconds(timeline.frameCount) };
+    const outputName = name.toLowerCase().endsWith(`.${extension}`) ? name : `${name}.${extension}`;
+    downloadBlob(new Blob(chunks, { type: mimeType }), outputName);
+    const duration = seconds(timeline.frameCount);
+    return { fileName: outputName, format, size, duration: format === 'gif' ? Math.min(duration, gifOptions.maxSeconds) : duration };
+  },
+  async export_frame({ time, format: requested, fileName }) {
+    const timeline = useTrackState();
+    const player = usePlayerState();
+    if (!timeline.frameCount) throw new Error('The timeline is empty');
+    const format: FrameFormat = requested === 'jpeg' ? 'jpeg' : 'png';
+    const frame = typeof time === 'number' ? Math.round(time * baseFps) : player.playStartFrame;
+    if (frame < 0 || frame >= timeline.frameCount) throw new Error(`time must be between 0 and ${seconds(timeline.frameCount)}`);
+    const lines = toRaw(timeline.trackList) as unknown as { list: SceneTrack[] }[];
+    const tracks = toRaw(timeline.trackList).flatMap(({ list }) => list.map(track => toRaw(track) as Track));
+    const playerSize = { width: player.playerWidth, height: player.playerHeight };
+    const image = await renderFrameImage(tracks, playerSize, frame, format, { previous: previousClips(lines), hidden: hiddenClips(lines), background: toRaw(player.canvasBackground) });
+    const { extension } = frameFile(format);
+    const base = typeof fileName === 'string' && fileName ? fileName : `${useProjectState().current?.name ?? 'flycut'}-frame.${extension}`;
+    const outputName = base.toLowerCase().endsWith(`.${extension}`) ? base : `${base}.${extension}`;
+    downloadBlob(image, outputName);
+    return { fileName: outputName, format, size: image.size, time: seconds(frame), ...outputSize(playerSize) };
   }
 };
 /* eslint-enable camelcase */

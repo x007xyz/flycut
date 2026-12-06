@@ -105,6 +105,15 @@
         <PopoverContent align="end" class="grid w-64 gap-3 text-sm">
           <div class="font-medium">{{ t('导出设置') }}</div>
           <div class="grid gap-1">
+            <span class="text-xs text-muted-foreground">{{ t('格式') }}</span>
+            <Select v-model="exportFormat">
+              <SelectTrigger class="export-format w-full" :aria-label="t('格式')"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="value in exportFormats" :key="value" :value="value">{{ formatLabel(value) }}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div v-if="isVideoFormat(exportFormat)" class="grid gap-1">
             <span class="text-xs text-muted-foreground">{{ t('分辨率') }}</span>
             <Select v-model="exportSettings.resolution">
               <SelectTrigger class="export-resolution w-full" :aria-label="t('分辨率')"><SelectValue /></SelectTrigger>
@@ -113,7 +122,7 @@
               </SelectContent>
             </Select>
           </div>
-          <div class="grid gap-1">
+          <div v-if="isVideoFormat(exportFormat)" class="grid gap-1">
             <span class="text-xs text-muted-foreground">{{ t('帧率') }}</span>
             <Select v-model="exportSettings.fps">
               <SelectTrigger class="export-fps w-full" :aria-label="t('帧率')"><SelectValue /></SelectTrigger>
@@ -122,7 +131,7 @@
               </SelectContent>
             </Select>
           </div>
-          <div class="grid gap-1">
+          <div v-if="isVideoFormat(exportFormat)" class="grid gap-1">
             <span class="text-xs text-muted-foreground">{{ t('码率') }}</span>
             <Select v-model="exportSettings.bitrate">
               <SelectTrigger class="export-bitrate w-full" :aria-label="t('码率')"><SelectValue /></SelectTrigger>
@@ -132,8 +141,24 @@
             </Select>
           </div>
           <p class="export-summary text-xs text-muted-foreground">
-            {{ t('输出 {width}×{height}，{fps} fps，{bitrate} Mbps', exportSummary) }}
+            {{ exportSummary }}
           </p>
+          <div class="grid gap-1 border-t pt-3">
+            <span class="text-xs text-muted-foreground">{{ t('导出播放头处的画面') }}</span>
+            <div class="flex gap-2">
+              <Button
+                v-for="value in frameFormats"
+                :key="value"
+                variant="outline"
+                size="sm"
+                class="export-frame flex-1"
+                :disabled="exporting"
+                @click="onExportFrame(value)"
+              >
+                {{ value.toUpperCase() }}
+              </Button>
+            </div>
+          </div>
         </PopoverContent>
       </Popover>
       <AiConnect />
@@ -166,17 +191,22 @@
     bitrateOptions, encoderConfig, fpsOptions, loadExportSettings, resolutionOptions, saveExportSettings
   } from '@/utils/exportSettings';
   import {
+    exportFormats, frameFile, frameFormats, gifOptions, gifSize, isAudioFormat, isVideoFormat, loadExportFormat, saveExportFormat,
+    type ExportFormat, type FrameFormat
+  } from '@/utils/exportFormats';
+  import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
     DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger
   } from '@/components/ui/dropdown-menu';
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
   import { usePlayerState } from '@/stores/playerState';
+  import { baseFps } from '@/data/trackConfig';
   import { buildCurrentJianyingDraft, jianyingRootKey } from '@/utils/jianyingExport';
   import { useMarkerState } from '@/stores/markerState';
   import { backgroundColor, backgroundImageOf, canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
   import { importMedia } from '@/utils/importMedia';
-  import { isExportSupported, renderTimeline, type Track } from '@/utils/renderTimeline';
+  import { exportFile, isExportSupported, renderFrameImage, renderTimeline, type Track } from '@/utils/renderTimeline';
   import { hiddenClips, mutedClips, previousClips } from '@/render/scene';
   import { createFileWriter } from '@/utils/common';
   import { saveRenderedVideo } from '@/utils/videoExport';
@@ -317,16 +347,25 @@
 
   const exportSettings = reactive(loadExportSettings());
   watch(exportSettings, saveExportSettings);
+  const exportFormat = ref<ExportFormat>(loadExportFormat());
+  watch(exportFormat, saveExportFormat);
+  const formatLabel = (format: ExportFormat) => ({ mp4: 'MP4', webm: 'WebM', gif: 'GIF', wav: t('WAV 音频'), audio: t('压缩音频（M4A/Ogg）') })[format];
   const exportSummary = computed(() => {
-    const { width, height, fps, bitrate } = encoderConfig({ width: playerState.playerWidth, height: playerState.playerHeight }, exportSettings);
-    return { width, height, fps, bitrate: Math.round(bitrate / 1e5) / 10 };
+    const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
+    if (exportFormat.value === 'gif') return t('输出 {width}×{height}，{fps} fps，无声音，最长 {seconds} 秒', { ...gifSize(playerSize), fps: gifOptions.fps, seconds: gifOptions.maxSeconds });
+    if (isAudioFormat(exportFormat.value)) return t('只导出声音');
+    const { width, height, fps, bitrate } = encoderConfig(playerSize, exportSettings);
+    return t('输出 {width}×{height}，{fps} fps，{bitrate} Mbps', { width, height, fps, bitrate: Math.round(bitrate / 1e5) / 10 });
   });
 
-  async function chooseDestination() {
+  async function chooseDestination(format: ExportFormat, extension: string) {
     // The save picker needs a fresh user gesture after rendering.
-    if (!await confirmDialog(t('视频已合成，是否保存 MP4？'), t('合成完成'), { confirmText: t('保存 MP4'), dismissible: false })) return undefined;
+    const confirmed = format === 'mp4'
+      ? await confirmDialog(t('视频已合成，是否保存 MP4？'), t('合成完成'), { confirmText: t('保存 MP4'), dismissible: false })
+      : await confirmDialog(t('文件已合成，是否保存 {format}？', { format: extension.toUpperCase() }), t('合成完成'), { confirmText: t('保存 {format}', { format: extension.toUpperCase() }), dismissible: false });
+    if (!confirmed) return undefined;
     try {
-      return await createFileWriter();
+      return await createFileWriter(extension);
     } catch (error) {
       if ((error instanceof DOMException && error.name === 'AbortError')) {
         return undefined;
@@ -349,20 +388,23 @@
     const loading = showLoading(t('正在合成视频'), { onCancel: () => controller.abort() });
     try {
       const settings = { ...exportSettings };
-      if (!await isExportSupported({ width: playerState.playerWidth, height: playerState.playerHeight }, settings)) {
-        message.error(t('当前浏览器不支持 MP4 所需的 H.264 或 AAC/Opus 编码，请更换浏览器后重试'));
+      const format = exportFormat.value;
+      if (!await isExportSupported({ width: playerState.playerWidth, height: playerState.playerHeight }, settings, format)) {
+        message.error(format === 'mp4' ? t('当前浏览器不支持 MP4 所需的 H.264 或 AAC/Opus 编码，请更换浏览器后重试') : t('当前浏览器不支持导出 {format}，请更换浏览器或格式后重试', { format: formatLabel(format) }));
         return;
       }
+      const { extension } = await exportFile(format);
+      if (format === 'gif' && trackState.frameCount / baseFps > gifOptions.maxSeconds) message.warning(t('GIF 只导出前 {seconds} 秒', { seconds: gifOptions.maxSeconds }));
 
       const tracks = toRaw(trackState.trackList).flatMap(({ list }) => list.map(track => toRaw(track) as Track));
       const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
       const lines = toRaw(trackState.trackList) as { list: Track[] }[];
-      const options = { onProgress: renderProgress(loading), signal: controller.signal, settings, previous: previousClips(lines), hidden: hiddenClips(lines), muted: mutedClips(lines), background: toRaw(playerState.canvasBackground) };
+      const options = { onProgress: renderProgress(loading), signal: controller.signal, settings, previous: previousClips(lines), hidden: hiddenClips(lines), muted: mutedClips(lines), background: toRaw(playerState.canvasBackground), format };
       const saved = await saveRenderedVideo(target => renderTimeline(tracks, playerSize, target, options), () => {
         // 合成收尾时点了取消，不再弹出保存确认
         controller.signal.throwIfAborted();
         loading.close();
-        return chooseDestination();
+        return chooseDestination(format, extension);
       });
       if (saved) message.success(t('合成视频成功'));
     } catch (error) {
@@ -381,6 +423,46 @@
     if (exporting.value) return;
     exporting.value = true;
     await generateVideo().finally(() => {
+      exporting.value = false;
+    });
+  }
+
+  async function exportFrame(format: FrameFormat) {
+    if (!trackState.frameCount) {
+      message.warning(t('请先添加素材'));
+      return;
+    }
+    if (typeof window.showSaveFilePicker !== 'function') {
+      message.error(t('当前浏览器不支持保存视频，请使用 Chrome 或 Edge'));
+      return;
+    }
+    const { extension } = frameFile(format);
+    const lines = toRaw(trackState.trackList) as { list: Track[] }[];
+    const tracks = lines.flatMap(({ list }) => list.map(track => toRaw(track) as Track));
+    const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
+    let image: Blob;
+    try {
+      image = await renderFrameImage(tracks, playerSize, playerState.playStartFrame, format, { previous: previousClips(lines), hidden: hiddenClips(lines), background: toRaw(playerState.canvasBackground) });
+    } catch (error) {
+      console.error(error);
+      message.error(t('导出画面失败，请重试'));
+      return;
+    }
+    let writer: FileSystemWritableFileStream;
+    try {
+      writer = await createFileWriter(extension);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      throw error;
+    }
+    await image.stream().pipeTo(writer);
+    message.success(t('画面已导出'));
+  }
+
+  async function onExportFrame(format: FrameFormat) {
+    if (exporting.value) return;
+    exporting.value = true;
+    await exportFrame(format).finally(() => {
       exporting.value = false;
     });
   }

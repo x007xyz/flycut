@@ -613,3 +613,79 @@ test('WebMCP registers the same commands when the browser provides document.mode
   await page.locator('.webmcp-switch').click();
   await expect.poll(() => page.evaluate(() => (window as any).registeredTools.size)).toBe(0);
 });
+
+test('MCP exports WebM, GIF, audio and single frames', async({ page }) => {
+  test.setTimeout(300000);
+  const { client, call } = await startServer();
+  try {
+    await page.addInitScript(({ mcpPort, code }) => {
+      localStorage.setItem('flycut.mcpBridge', '1');
+      localStorage.setItem('flycut.mcpPort', mcpPort);
+      localStorage.setItem('flycut.mcpCode', code);
+    }, { mcpPort: port, code: pairingCode });
+    await page.goto('/');
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    const asset = await call('import_file', { path: fixture });
+    await call('add_clip', { assetId: asset.id, start: 0 });
+    const { duration } = await call('get_timeline');
+
+    const download = async(name: string, args: Record<string, unknown>) => {
+      const pending = page.waitForEvent('download');
+      const result = await call(name, args);
+      const file = await pending;
+      return { result, fileName: file.suggestedFilename(), bytes: Buffer.concat(await (await file.createReadStream()).toArray()) };
+    };
+
+    const webm = await download('export_video', { format: 'webm', fileName: 'clip' });
+    expect(webm.fileName).toBe('clip.webm');
+    expect(webm.bytes.subarray(0, 4).toString('hex')).toBe('1a45dfa3');
+    const played = await page.evaluate(async data => {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.src = `data:video/webm;base64,${data}`;
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = reject;
+      });
+      return { width: video.videoWidth, height: video.videoHeight };
+    }, webm.bytes.toString('base64'));
+    expect(played.width).toBeGreaterThan(0);
+
+    const gif = await download('export_video', { format: 'gif' });
+    expect(gif.fileName).toMatch(/\.gif$/);
+    expect(gif.bytes.subarray(0, 6).toString()).toBe('GIF89a');
+    // 逻辑屏幕宽度（小端）固定为 480
+    expect(gif.bytes.readUInt16LE(6)).toBe(480);
+    expect(gif.result.duration).toBe(Math.min(duration, 30));
+
+    const wav = await download('export_video', { format: 'wav' });
+    expect(wav.fileName).toMatch(/\.wav$/);
+    expect(wav.bytes.subarray(0, 4).toString()).toBe('RIFF');
+    expect(wav.bytes.subarray(8, 12).toString()).toBe('WAVE');
+
+    const audio = await download('export_video', { format: 'audio' });
+    if (audio.fileName.endsWith('.m4a')) expect(audio.bytes.subarray(4, 8).toString()).toBe('ftyp');
+    else {
+      expect(audio.fileName).toMatch(/\.ogg$/);
+      expect(audio.bytes.subarray(0, 4).toString()).toBe('OggS');
+    }
+    const audioDuration = await page.evaluate(async data => {
+      const buffer = await new AudioContext().decodeAudioData(Uint8Array.from(atob(data), char => char.charCodeAt(0)).buffer);
+      return buffer.duration;
+    }, audio.bytes.toString('base64'));
+    expect(audioDuration).toBeCloseTo(duration, 0);
+
+    const png = await download('export_frame', { time: 0.2 });
+    expect(png.fileName).toMatch(/-frame\.png$/);
+    expect(png.bytes.subarray(1, 4).toString()).toBe('PNG');
+    expect(png.result).toMatchObject({ format: 'png', time: 0.2 });
+    // 按画布原分辨率输出
+    expect([png.bytes.readUInt32BE(16), png.bytes.readUInt32BE(20)]).toEqual([png.result.width, png.result.height]);
+    const jpeg = await download('export_frame', { format: 'jpeg', fileName: 'still' });
+    expect(jpeg.fileName).toBe('still.jpg');
+    expect(jpeg.bytes.subarray(0, 2).toString('hex')).toBe('ffd8');
+    await expect(call('export_frame', { time: duration + 5 })).rejects.toThrow('time must be between');
+  } finally {
+    await client.close();
+  }
+});
