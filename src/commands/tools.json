@@ -321,6 +321,39 @@
           "minimum": 0.1,
           "maximum": 10
         },
+        "speedCurve": {
+          "description": "Video only. Curve speed preset (montage, hero, bullet, jump, flashIn, flashOut), none to remove, or points [{x, y}] where x is clip progress from 0 to 1 and y multiplies speed.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["none", "montage", "hero", "bullet", "jump", "flashIn", "flashOut"]
+            },
+            {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": ["x", "y"],
+                "additionalProperties": false
+              }
+            }
+          ]
+        },
+        "reversed": {
+          "type": "boolean",
+          "description": "Video only. Play the clip backwards; reversed clips are silent."
+        },
         "content": {
           "type": "string",
           "minLength": 1
@@ -458,6 +491,32 @@
         "time": {
           "type": "number",
           "minimum": 0
+        }
+      },
+      "required": [
+        "clipId",
+        "time"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "freeze_frame",
+    "description": "Freeze a video clip's frame at a timeline time in seconds for duration seconds (default 3). Splits the clip, inserts a silent still clip and shifts later clips on the same track. Returns the freeze clip.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clipId": {
+          "type": "string"
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60
         }
       },
       "required": [

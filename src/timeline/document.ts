@@ -1,3 +1,4 @@
+import { effectiveSpeed } from '@/render/speed';
 import type { TimelineClip, TimelineDocument } from '@flycut/timeline-kit/core';
 import type { Track, TrackLineItem } from '@/class/Track';
 import { baseFps } from '@/data/trackConfig';
@@ -16,7 +17,7 @@ function clipOf(track: Track): TimelineClip {
   const clip: TimelineClip = { id: track.id, type: track.type, name, startMs: frameMs(track.start), endMs: frameMs(track.end) };
   if (trimmable(track)) {
     // 时间轴上的素材长度和裁剪点按速度换算成时间轴时长
-    const { speed } = track;
+    const speed = effectiveSpeed(track);
     clip.durationMs = frameMs(track.frameCount / speed);
     clip.trim = { startMs: frameMs(track.offsetL / speed), endMs: frameMs((track.frameCount - track.offsetR) / speed) };
     clip.meta = { speed };
@@ -68,7 +69,8 @@ export function applyDocument(lines: TrackLineItem[], document: TimelineDocument
       track.start = msFrame(clip.startMs);
       track.end = moved ? track.start + length : Math.max(track.start + 1, msFrame(clip.endMs));
       if (trimmable(track) && clip.trim) {
-        const { speed, frameCount } = track;
+        const { frameCount } = track;
+        const speed = effectiveSpeed(track);
         const sourceFrame = (ms: number) => Math.round(ms * baseFps / 1000 * speed);
         // 只改动被拖动的一侧，另一侧保留原裁剪量，避免速度换算的取整误差累积
         if (Math.abs(clip.trim.startMs - frameMs(track.offsetL / speed)) >= 0.5) track.offsetL = sourceFrame(clip.trim.startMs);

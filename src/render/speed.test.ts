@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { curveArea, curveMean, effectiveSpeed, isSpeedCurve, sliceCurve, sourceFrameAt, speedCurves, timelineFrameAt } from './speed';
+
+describe('speed curves', () => {
+  it('integrates the piecewise linear curve', () => {
+    const curve = [{ x: 0, y: 1 }, { x: 1, y: 3 }];
+    expect(curveMean(curve)).toBeCloseTo(2);
+    expect(curveArea(curve, 0.5)).toBeCloseTo(0.75);
+    Object.values(speedCurves).forEach(preset => expect(isSpeedCurve(preset)).toBe(true));
+    expect(isSpeedCurve([{ x: 0, y: 1 }])).toBe(false);
+  });
+
+  it('maps timeline frames to source frames and back', () => {
+    const track = { start: 10, end: 110, offsetL: 5, speed: 2, speedCurve: [{ x: 0, y: 1 }, { x: 1, y: 3 }] };
+    expect(effectiveSpeed(track)).toBeCloseTo(4);
+    expect(sourceFrameAt(track, 10)).toBeCloseTo(5);
+    expect(sourceFrameAt(track, 110)).toBeCloseTo(405);
+    expect(sourceFrameAt(track, 60)).toBeCloseTo(5 + 100 * 2 * 0.75);
+    expect(timelineFrameAt(track, sourceFrameAt(track, 37))).toBeCloseTo(37);
+  });
+
+  it('plays reversed clips from the last visible frame', () => {
+    const track = { start: 0, end: 30, offsetL: 10, speed: 1, reversed: true };
+    expect(sourceFrameAt(track, 0)).toBe(39);
+    expect(sourceFrameAt(track, 29)).toBe(10);
+    expect(timelineFrameAt(track, sourceFrameAt(track, 12))).toBeCloseTo(12);
+  });
+
+  it('slices a curve for split clips', () => {
+    const curve = [{ x: 0, y: 1 }, { x: 1, y: 3 }];
+    expect(sliceCurve(curve, 0, 0.5)).toEqual([{ x: 0, y: 1 }, { x: 1, y: 2 }]);
+    expect(sliceCurve(curve, 0.5, 1)).toEqual([{ x: 0, y: 2 }, { x: 1, y: 3 }]);
+  });
+});

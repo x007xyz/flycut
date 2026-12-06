@@ -4,6 +4,7 @@ import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { Keyframe } from '@/render/keyframes';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
+import { rateAt, sliceCurve, sourceFrameAt, type SpeedPoint } from '@/render/speed';
 import { clipGainAt, playAtSpeed, releaseElementGain, setElementGain } from '@/utils/audioGain';
 
 export interface VideoSource {
@@ -45,6 +46,10 @@ export class VideoTrack implements BaseTractItem {
   offsetR: number;
   // 播放速度倍数；裁剪量和 frameCount 以素材帧计，时间轴长度为素材长度除以速度
   speed = 1;
+  // 曲线变速，铺满片段当前的可见区间，见 render/speed
+  speedCurve?: SpeedPoint[];
+  // 倒放时不出声
+  reversed = false;
   get drawHeight() {
     return this.height * this.scale / 100;
   }
@@ -84,7 +89,7 @@ export class VideoTrack implements BaseTractItem {
   }
   // 片段内某一帧对应的素材时间，单位为秒
   sourceTime(frameIndex: number) {
-    return Math.max(this.offsetL + (frameIndex - this.start) * this.speed, 0) / baseFps;
+    return Math.max(sourceFrameAt(this, frameIndex), 0) / baseFps;
   }
   resize({ width, height }: { width: number, height: number }) {
     // 视频、图片元素，在添加到画布中时，需要缩放为合适的尺寸，目标是能在画布中完整显示内容
@@ -105,13 +110,14 @@ export class VideoTrack implements BaseTractItem {
   fadeOut = 0;
   audio: HTMLAudioElement | null = null;
   play(currentFrame: number) {
+    if (this.reversed) return;
     if (!this.audio) {
       this.audio = new Audio(this.source.url);
     }
     if (this.audio?.paused) {
       this.audio.currentTime = this.sourceTime(currentFrame);
-      playAtSpeed(this.audio, this.speed);
-    }
+      playAtSpeed(this.audio, rateAt(this, currentFrame));
+    } else if (this.speedCurve) playAtSpeed(this.audio, rateAt(this, currentFrame));
     setElementGain(this.audio, clipGainAt(this, currentFrame / baseFps));
   }
   pause() {
@@ -124,8 +130,16 @@ export class VideoTrack implements BaseTractItem {
     const copy = new VideoTrack(this.source, cutFrame);
     copy.end = this.end;
     copy.speed = this.speed;
-    copy.offsetL = this.offsetL + (cutFrame - this.start) * this.speed;
-    copy.offsetR = this.offsetR;
+    copy.reversed = this.reversed;
+    // 倒放时前半段是素材的后一部分
+    const boundary = this.reversed ? sourceFrameAt(this, cutFrame) + rateAt(this, cutFrame) : sourceFrameAt(this, cutFrame);
+    copy.offsetL = this.reversed ? this.offsetL : boundary;
+    copy.offsetR = this.reversed ? this.frameCount - boundary : this.offsetR;
+    if (this.speedCurve) {
+      const at = (cutFrame - this.start) / (this.end - this.start);
+      copy.speedCurve = sliceCurve(this.speedCurve, at, 1);
+      this.speedCurve = sliceCurve(this.speedCurve, 0, at);
+    }
     copy.silent = this.silent;
     // 淡入留在前半段，淡出移到后半段
     copy.volume = this.volume;
@@ -138,7 +152,8 @@ export class VideoTrack implements BaseTractItem {
     this.animations.out = defaultAnimations().out;
 
     // 前半段的素材终点就是后半段的起点，避免时长取整后两段之间出现空隙或重叠
-    this.offsetR = this.frameCount - copy.offsetL;
+    if (this.reversed) this.offsetL = boundary;
+    else this.offsetR = this.frameCount - boundary;
     this.end = cutFrame;
     return copy;
   }

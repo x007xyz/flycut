@@ -1,9 +1,17 @@
+import { curveNameOf, speedCurveLabels, type SpeedCurveName } from '@/render/speed';
+import type { VideoTrack } from '@/class/VideoTrack';
 import { mappingFormItem } from '@/utils/formItemUtils';
 import { keyframeField, poseItems } from '@/data/keyframeItems';
 import { maskOptions, transitionOptions } from '@/render/scene';
 import { useTrackState } from '@/stores/trackState';
 import { animationItems } from '@/data/animationItems';
 // 元素属性配置
+const speedCurveOptions = [
+    { label: '无', value: 'none' },
+    ...(Object.keys(speedCurveLabels) as SpeedCurveName[]).map(value => ({ label: speedCurveLabels[value], value })),
+    { label: '自定义', value: 'custom', disabled: true }
+];
+
 export const Options = {
     attributes: [
         mappingFormItem('Tabs', {
@@ -62,7 +70,12 @@ export const Options = {
                                         mappingFormItem('Slider', { attr: { min: 0, max: 200, step: 1 }, name: '音量', defaultValue: 100, label: '%', ...keyframeField('volume') }),
                                         mappingFormItem('Number', { attr: { min: 0, max: 10, step: 0.1 }, name: '淡入（秒）', mappingKey: 'fadeIn', defaultValue: 0 }),
                                         mappingFormItem('Number', { attr: { min: 0, max: 10, step: 0.1 }, name: '淡出（秒）', mappingKey: 'fadeOut', defaultValue: 0 }),
-                                        mappingFormItem('Number', { attr: { min: 0.1, max: 10, step: 0.1 }, name: '速度（倍）', mappingKey: 'speed', defaultValue: 1, update: (value: number) => useTrackState().setSpeed(value) })
+                                        mappingFormItem('Number', { attr: { min: 0.1, max: 10, step: 0.1 }, name: '速度（倍）', mappingKey: 'speed', defaultValue: 1, update: (value: number) => useTrackState().setSpeed(value) }),
+                                        mappingFormItem('Select', {
+                                            name: '曲线变速', mappingKey: 'speedCurve', defaultValue: 'none', options: speedCurveOptions,
+                                            value: (track: VideoTrack) => curveNameOf(track.speedCurve), update: (value: string) => useTrackState().setSpeedCurve(value)
+                                        }),
+                                        mappingFormItem('Boolean', { name: '倒放', mappingKey: 'reversed', defaultValue: false, update: (value: boolean) => useTrackState().setReversed(value) })
                                     ]
                                 })
                             ]

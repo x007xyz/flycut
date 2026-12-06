@@ -5,7 +5,7 @@ import { useTrackState } from '@/stores/trackState';
 import { audioDecoder, videoDecoder } from '@/utils/webcodecs';
 
 export function canDetachAudio(track: unknown): track is VideoTrack {
-  return track instanceof VideoTrack && !track.silent;
+  return track instanceof VideoTrack && !track.silent && !track.reversed && !track.speedCurve;
 }
 
 /** 视频片段的声音拆到音频轨：音频片段与视频片段对齐，沿用裁剪、速度、音量和淡入淡出，原视频静音 */

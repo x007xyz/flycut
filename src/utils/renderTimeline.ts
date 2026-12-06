@@ -18,6 +18,7 @@ import { drawFrame, loadFrameSources, type FrameLoader } from '@/render/drawFram
 import { gainEnvelope, scheduleGain, type GainEnvelope } from './audioGain';
 import { encoderConfig, loadExportSettings, type ExportSettings } from './exportSettings';
 import { stretchChannels } from './timeStretch';
+import { effectiveSpeed, sourceFrameAt, type SpeedPoint, type Timed } from '@/render/speed';
 import { audioDecoder, imageDecoder, videoDecoder, type MediaAsset } from './webcodecs';
 import { loadTextAssets } from './fonts';
 
@@ -47,22 +48,29 @@ export async function isExportSupported(playerSize: Size, settings: ExportSettin
 }
 
 // 片段在素材中的可见区间与在时间轴上的起点，单位为秒
-export function sourceWindow({ start, end, offsetL, speed = 1 }: { start: number, end: number, offsetL: number, speed?: number }) {
+export function sourceWindow(track: { start: number, end: number, offsetL: number, speed?: number, speedCurve?: readonly SpeedPoint[] }) {
+  const { start, end, offsetL } = track;
+  const speed = effectiveSpeed(track);
   const from = offsetL / baseFps;
   return { from, to: from + (end - start) * speed / baseFps, offset: start / baseFps, speed };
 }
 
 type AudioBuffers = { buffers(from: number, to: number): AsyncIterable<{ buffer: AudioBuffer, timestamp: number }> };
-export type AudioClip = ReturnType<typeof sourceWindow> & { sink: AudioBuffers, envelope: GainEnvelope };
+// curve 为曲线变速片段的时间映射，按映射重采样（音调随速度变化）
+export type AudioClip = ReturnType<typeof sourceWindow> & { sink: AudioBuffers, envelope: GainEnvelope, curve?: Timed };
 
 export async function audioClips(tracks: Track[], muted?: ReadonlySet<string>) {
   const clips: AudioClip[] = [];
   for (const track of tracks) {
     if (!(track instanceof AudioTrack || track instanceof VideoTrack) || (track as { silent?: boolean }).silent || muted?.has(track.id)) continue;
+    // 倒放片段不出声
+    if (track instanceof VideoTrack && track.reversed) continue;
     const asset = track instanceof AudioTrack
       ? await audioDecoder.decode({ id: track.source.id })
       : await videoDecoder.decode({ id: track.source.id });
-    if (asset.audioSink) clips.push({ ...sourceWindow(track), sink: asset.audioSink, envelope: gainEnvelope(track) });
+    if (!asset.audioSink) continue;
+    const curve = track instanceof VideoTrack && track.speedCurve ? { start: track.start, end: track.end, offsetL: track.offsetL, speed: track.speed, speedCurve: track.speedCurve } : undefined;
+    clips.push({ ...sourceWindow(track), sink: asset.audioSink, envelope: gainEnvelope(track), curve });
   }
   return clips;
 }
@@ -74,11 +82,7 @@ const stretchOffsets = new WeakMap<AudioClip, number[]>();
  * 变速片段先把素材区间拼成一段再做变速不变调，按原采样率交给混音器重采样。
  * 前后在片段素材范围内多取一点，供首尾帧和相似位置搜索使用。
  */
-async function stretchedBuffer(context: BaseAudioContext, clip: AudioClip, outputFrom: number, outputTo: number) {
-  const { sink, from, to, speed } = clip;
-  const margin = 0.02 * speed + 0.1;
-  const readFrom = Math.max(from, from + outputFrom * speed - margin);
-  const readTo = Math.min(to, from + outputTo * speed + margin);
+async function readChannels(sink: AudioBuffers, readFrom: number, readTo: number) {
   const channels: Float32Array[] = [];
   let sampleRate = 0;
   let first = 0;
@@ -96,6 +100,15 @@ async function stretchedBuffer(context: BaseAudioContext, clip: AudioClip, outpu
       channels[c].set(data.subarray(skip, skip + channels[c].length - Math.max(0, target)), Math.max(0, target));
     }
   }
+  return { channels, sampleRate, first };
+}
+
+async function stretchedBuffer(context: BaseAudioContext, clip: AudioClip, outputFrom: number, outputTo: number) {
+  const { sink, from, to, speed } = clip;
+  const margin = 0.02 * speed + 0.1;
+  const readFrom = Math.max(from, from + outputFrom * speed - margin);
+  const readTo = Math.min(to, from + outputTo * speed + margin);
+  const { channels, sampleRate, first } = await readChannels(sink, readFrom, readTo);
   if (!channels.length || !channels[0].length) return null;
   if (!stretchOffsets.has(clip)) stretchOffsets.set(clip, []);
   const start = Math.round(outputFrom * sampleRate);
@@ -108,6 +121,31 @@ async function stretchedBuffer(context: BaseAudioContext, clip: AudioClip, outpu
   if (!stretched[0].length) return null;
   const buffer = context.createBuffer(stretched.length, stretched[0].length, sampleRate);
   stretched.forEach((channel, c) => buffer.copyToChannel(channel, c));
+  return buffer;
+}
+
+/** 曲线变速：按时间映射逐个采样取素材位置，线性插值 */
+async function curvedBuffer(context: BaseAudioContext, clip: AudioClip, curve: Timed, clipStart: number, clipEnd: number) {
+  const sourceAt = (time: number) => Math.min(Math.max(sourceFrameAt(curve, time * baseFps) / baseFps, clip.from), clip.to);
+  const readFrom = sourceAt(clipStart);
+  const readTo = sourceAt(clipEnd);
+  if (!(readTo > readFrom)) return null;
+  const { channels, sampleRate, first } = await readChannels(clip.sink, readFrom, readTo);
+  if (!channels.length || !channels[0].length) return null;
+  const rate = context.sampleRate;
+  const length = Math.max(1, Math.round((clipEnd - clipStart) * rate));
+  const buffer = context.createBuffer(channels.length, length, rate);
+  const positions = Float64Array.from({ length }, (_, index) => sourceAt(clipStart + index / rate) * sampleRate - first);
+  channels.forEach((data, c) => {
+    const output = new Float32Array(length);
+    positions.forEach((position, index) => {
+      const at = Math.min(Math.max(position, 0), data.length - 1);
+      const low = Math.floor(at);
+      const high = Math.min(low + 1, data.length - 1);
+      output[index] = data[low] + (data[high] - data[low]) * (at - low);
+    });
+    buffer.copyToChannel(output, c);
+  });
   return buffer;
 }
 
@@ -126,6 +164,15 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
     gain.connect(context.destination);
     const sourceFrom = from + (clipStart - offset) * speed;
     const sourceTo = from + (clipEnd - offset) * speed;
+    if (clip.curve) {
+      const curved = await curvedBuffer(context, clip, clip.curve, clipStart, clipEnd);
+      if (!curved) continue;
+      const node = context.createBufferSource();
+      node.buffer = curved;
+      node.connect(gain);
+      node.start(clipStart - start);
+      continue;
+    }
     if (speed !== 1) {
       const stretched = await stretchedBuffer(context, clip, clipStart - offset, clipEnd - offset);
       if (!stretched) continue;
