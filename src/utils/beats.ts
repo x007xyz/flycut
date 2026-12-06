@@ -1,8 +1,9 @@
 /**
  * 节拍检测：按 ~23ms 一帧计算能量，能量相对前一帧上升（谱通量的简化）超过
  * 自适应阈值且是局部峰值时记为一拍，相邻两拍至少间隔 minGap 秒。
+ * range 为只保留节拍的时间范围（秒），范围外的音频只用来比较，不参与最小间隔。
  */
-export function detectBeats(samples: Float32Array, sampleRate: number, minGap = 0.25) {
+export function detectBeats(samples: Float32Array, sampleRate: number, minGap = 0.25, range: [number, number] = [0, Infinity]) {
   const hop = Math.max(1, Math.round(sampleRate * 0.0232));
   const count = Math.floor(samples.length / hop);
   const energy = new Float32Array(count);
@@ -30,7 +31,8 @@ export function detectBeats(samples: Float32Array, sampleRate: number, minGap = 
   };
   for (let frame = 0; frame < count; frame++) {
     const time = frame * hop / sampleRate;
-    if (isPeak(frame) && flux[frame] > 0.01 && time - last >= minGap && flux[frame] > threshold(frame)) {
+    const inRange = time >= range[0] && time < range[1];
+    if (inRange && isPeak(frame) && flux[frame] > 0.01 && time - last >= minGap && flux[frame] > threshold(frame)) {
       beats.push(Math.round(time * 1000) / 1000);
       last = time;
     }

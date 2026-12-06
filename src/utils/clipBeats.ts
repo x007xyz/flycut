@@ -17,8 +17,10 @@ export async function detectClipBeats(track: AudioTrack | VideoTrack) {
   const sink = asset.audioSink;
   if (!sink) throw new Error('This clip has no audio');
   // 前后多分析 0.1 秒，片段开头或结尾正好是节拍时也能和前后比较
-  const from = Math.max(0, track.offsetL / baseFps - 0.1);
-  const to = (track.frameCount - track.offsetR) / baseFps + 0.1;
+  const visibleFrom = track.offsetL / baseFps;
+  const visibleTo = (track.frameCount - track.offsetR) / baseFps;
+  const from = Math.max(0, visibleFrom - 0.1);
+  const to = visibleTo + 0.1;
   let samples = new Float32Array(0);
   let rate = analysisRate;
   for await (const { buffer, timestamp } of sink.buffers(from, to)) {
@@ -38,7 +40,7 @@ export async function detectClipBeats(track: AudioTrack | VideoTrack) {
     }
   }
   const markers = useMarkerState();
-  const beats = detectBeats(samples, rate)
+  const beats = detectBeats(samples, rate, 0.25, [visibleFrom - from, visibleTo - from])
     .map(time => Math.round(timelineFrameAt(track, (from + time) * baseFps)))
     .filter(frame => frame >= track.start && frame < track.end);
   const unique = [...new Set(beats)];
