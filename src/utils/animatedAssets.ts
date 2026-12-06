@@ -245,10 +245,17 @@ function snapshot(svg: SVGSVGElement) {
   svg.querySelectorAll<SVGAnimationElement>('animate, set').forEach(animation => {
     if (smilActive(animation, time)) mark(animation.targetElement, animation.getAttribute('attributeName') ?? '');
   });
+  // getKeyframes() 不返回 CSS 变量，从 @keyframes 规则里补上
+  const keyframeRules = new Map<string, CSSKeyframesRule>();
+  svg.querySelectorAll('style').forEach(style => [...style.sheet?.cssRules ?? []].forEach(rule => {
+    if (rule instanceof CSSKeyframesRule) keyframeRules.set(rule.name, rule);
+  }));
   svg.getAnimations({ subtree: true }).forEach(animation => {
     const effect = animation.effect as KeyframeEffect | null;
-    if (effect?.getComputedTiming().progress === null) return;
-    effect?.getKeyframes().forEach(frame => Object.keys(frame).forEach(key => mark(effect.target, key.startsWith('--') ? key : key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`))));
+    if (!effect || effect.getComputedTiming().progress === null) return;
+    effect.getKeyframes().forEach(frame => Object.keys(frame).forEach(key => mark(effect.target, key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`))));
+    const rule = 'animationName' in animation ? keyframeRules.get(String(animation.animationName)) : undefined;
+    [...rule?.cssRules ?? []].forEach(frame => [...(frame as CSSKeyframeRule).style].forEach(prop => mark(effect.target, prop)));
   });
   live.forEach((element, position) => {
     const copy = copies[position] as SVGElement;
