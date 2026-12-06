@@ -255,7 +255,8 @@ function snapshot(svg: SVGSVGElement) {
     if (!effect || effect.getComputedTiming().progress === null) return;
     effect.getKeyframes().forEach(frame => Object.keys(frame).forEach(key => mark(effect.target, key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`))));
     const rule = 'animationName' in animation ? keyframeRules.get(String(animation.animationName)) : undefined;
-    [...rule?.cssRules ?? []].forEach(frame => [...(frame as CSSKeyframeRule).style].forEach(prop => mark(effect.target, prop)));
+    // 只取变量名：写入的是计算值，即使规则被同名规则覆盖也不会写错
+    [...rule?.cssRules ?? []].forEach(frame => [...(frame as CSSKeyframeRule).style].filter(prop => prop.startsWith('--')).forEach(prop => mark(effect.target, prop)));
   });
   live.forEach((element, position) => {
     const copy = copies[position] as SVGElement;
