@@ -51,9 +51,10 @@ describe('reverse, freeze frame and curve speed', () => {
     const freeze = store.freezeFrame(45, 60);
     const clips = store.trackList[0].list as VideoTrack[];
     expect(clips.map(({ start, end }) => [start, end])).toEqual([[0, 45], [45, 105], [105, 180]]);
-    expect(freeze).toMatchObject({ offsetL: 45, offsetR: 74, silent: true });
+    expect(freeze).toMatchObject({ offsetL: 45, silent: true });
+    expect(freeze?.offsetR).toBeCloseTo(74.999);
     expect(freeze?.sourceTime(45)).toBeCloseTo(1.5);
-    expect(freeze?.sourceTime(104)).toBeLessThan(46 / 30);
+    expect((freeze?.sourceTime(104) ?? 0) - 1.5).toBeLessThan(1e-4);
     expect(clips[2].offsetL).toBe(45);
     store.undo();
     expect(store.trackList[0].list).toHaveLength(1);

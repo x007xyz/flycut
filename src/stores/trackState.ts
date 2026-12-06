@@ -332,12 +332,14 @@ export const useTrackState = defineStore('trackState', () => {
     if (!(active instanceof VideoTrack) || frame < active.start || frame >= active.end || !(duration >= 1)) return null;
     history.flushHistory();
     const { line, index } = selectTrackItem;
-    const sourceFrame = Math.min(Math.max(Math.floor(sourceFrameAt(active, frame)), 0), active.frameCount - 1);
+    // 只播极短的一段素材，任何帧率下都停在同一张画面上
+    const span = 1e-3;
+    const sourceFrame = Math.min(Math.max(sourceFrameAt(active, frame), 0), active.frameCount - span);
     const freeze = cloneTrack(active) as VideoTrack;
     const tail = frame > active.start ? active.split(frame) : null;
     Object.assign(freeze, {
-      start: frame, end: frame + duration, offsetL: sourceFrame, offsetR: active.frameCount - sourceFrame - 1,
-      speed: 1 / duration, speedCurve: undefined, reversed: false, silent: true
+      start: frame, end: frame + duration, offsetL: sourceFrame, offsetR: active.frameCount - sourceFrame - span,
+      speed: span / duration, speedCurve: undefined, reversed: false, silent: true
     });
     trackList[line].list.forEach(item => {
       if (item.start >= frame) {
