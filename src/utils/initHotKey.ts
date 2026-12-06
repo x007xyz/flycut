@@ -1,5 +1,6 @@
 import { useTrackState } from '@/stores/trackState';
 import { usePlayerState } from '@/stores/playerState';
+import { useMarkerState } from '@/stores/markerState';
 import { baseFps } from '@/data/trackConfig';
 
 /** 焦点在输入框、滑块等自己处理按键的控件上时不处理快捷键 */
@@ -22,6 +23,7 @@ export function shouldSkipShortcut(event: KeyboardEvent) {
 export const initHotKey = () => {
   const store = useTrackState();
   const player = usePlayerState();
+  const markers = useMarkerState();
   function seek(frame: number) {
     player.isPause = true;
     player.playStartFrame = Math.max(0, Math.min(frame, store.frameCount));
@@ -81,6 +83,16 @@ export const initHotKey = () => {
       case 'end':
         event.preventDefault();
         seek(store.frameCount);
+        break;
+      case '[':
+      case ']': {
+        const marker = markers.neighbor(player.playStartFrame, key === '[' ? -1 : 1);
+        if (marker) seek(marker.frame);
+        break;
+      }
+      case 'm':
+        event.preventDefault();
+        markers.toggle(player.playStartFrame);
         break;
       case 'escape':
         // 弹出层（取色器、下拉框等）打开时 Esc 只用来关闭它

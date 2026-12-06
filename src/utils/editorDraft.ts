@@ -32,12 +32,15 @@ type DraftTrack = Timing & (
   | ({ type: 'text'; source: TextSource; placement: Placement & Visual } & Animations)
 );
 
+type DraftMarker = { frame: number, label?: string };
+
 interface Draft {
   version: 1;
   trackScale: number;
   playhead: number;
   canvas?: CanvasRatio;
   background?: CanvasBackground;
+  markers?: DraftMarker[];
   lines: { type: DraftTrack['type']; main?: boolean; locked?: boolean; visible?: boolean; muted?: boolean; tracks: DraftTrack[] }[];
 }
 
@@ -163,6 +166,8 @@ interface PackedDraft {
   cr?: CanvasRatio;
   // 画布背景：颜色或 'blur'，默认黑色不写入
   bg?: string;
+  // 时间轴标记 [帧, 名称?]
+  mk?: [number, string?][];
   assets: PackedAsset[];
   styles: Style[];
   // 轨道 m 主轨、lk 锁定、hd 隐藏、mu 静音，都是 1 表示开
@@ -190,7 +195,7 @@ function unpackEase(clip: Record<string, unknown>, keyframe: Keyframe, index: nu
   return ease ? { ...keyframe, ease } : keyframe;
 }
 
-function pack({ trackScale, playhead, canvas, background, lines }: Omit<Draft, 'version'>): PackedDraft {
+function pack({ trackScale, playhead, canvas, background, markers, lines }: Omit<Draft, 'version'>): PackedDraft {
   const assets: PackedAsset[] = [];
   const styles: Style[] = [];
   const indexes = new Map<string, number>();
@@ -270,6 +275,7 @@ function pack({ trackScale, playhead, canvas, background, lines }: Omit<Draft, '
     scale: trackScale,
     at: playhead,
     ...(canvas && canvas !== defaultCanvasRatio ? { cr: canvas } : {}),
+    ...(markers?.length ? { mk: markers.map(({ frame, label }): [number, string?] => (label ? [frame, label] : [frame])) } : {}),
     ...(background?.kind === 'blur' ? { bg: 'blur' } : background && background.color.toLowerCase() !== '#000000' ? { bg: background.color } : {}),
     assets,
     styles,
@@ -345,6 +351,7 @@ function unpack(packed: Record<string, unknown>): Draft {
     trackScale: packed.scale as number,
     playhead: packed.at as number,
     canvas: packed.cr,
+    ...(Array.isArray(packed.mk) ? { markers: packed.mk.map(item => (Array.isArray(item) ? { frame: item[0], ...(item[1] === undefined ? {} : { label: item[1] }) } : item)) } : {}),
     ...(typeof packed.bg === 'string' ? { background: packed.bg === 'blur' ? { kind: 'blur' } : { kind: 'color', color: packed.bg }} : {}),
     lines: lines.map(line => {
       if (!record(line) || !Array.isArray(line.c)) throw new Error('Invalid line');
@@ -353,8 +360,8 @@ function unpack(packed: Record<string, unknown>): Draft {
   } as Draft;
 }
 
-export function encodeDraft(lines: Draft['lines'], trackScale: number, playhead: number, canvas: CanvasRatio = defaultCanvasRatio, background = defaultBackground()) {
-  return JSON.stringify(pack({ trackScale, playhead, canvas, background, lines }));
+export function encodeDraft(lines: Draft['lines'], trackScale: number, playhead: number, canvas: CanvasRatio = defaultCanvasRatio, background = defaultBackground(), markers: readonly DraftMarker[] = []) {
+  return JSON.stringify(pack({ trackScale, playhead, canvas, background, markers: markers.map(({ frame, label }) => ({ frame, ...(label ? { label } : {}) })), lines }));
 }
 
 /** 工程引用的素材 id */
@@ -426,6 +433,8 @@ export function parseDraft(json: string): Draft {
   if (!record(draft) || draft.version !== 1 || !numbers(draft, 'trackScale', 'playhead') || !Array.isArray(draft.lines)
     || (draft.canvas !== undefined && !isCanvasRatio(draft.canvas))
     || (draft.background !== undefined && !isCanvasBackground(draft.background))
+    || (draft.markers !== undefined && !(Array.isArray(draft.markers) && draft.markers.every(marker => record(marker) && typeof marker.frame === 'number'
+      && Number.isFinite(marker.frame) && marker.frame >= 0 && (marker.label === undefined || typeof marker.label === 'string'))))
     || !draft.lines.every(line => record(line) && typeof line.type === 'string' && ['video', 'audio', 'image', 'text'].includes(line.type)
       && (line.main === undefined || typeof line.main === 'boolean')
       && Array.isArray(line.tracks) && line.tracks.every(track => validTrack(track, line.type as string)))) {
@@ -505,5 +514,5 @@ export async function restoreDraft(json: string) {
     list: (await Promise.all(tracks.map(restoreTrack))).filter((track): track is Track => track !== null)
   })));
 
-  return { trackScale: draft.trackScale, playhead: draft.playhead, canvas: draft.canvas ?? defaultCanvasRatio, background: draft.background ?? defaultBackground(), lines: lines.filter(({ list, main }) => list.length || main), missingMedia };
+  return { trackScale: draft.trackScale, playhead: draft.playhead, canvas: draft.canvas ?? defaultCanvasRatio, background: draft.background ?? defaultBackground(), markers: draft.markers ?? [], lines: lines.filter(({ list, main }) => list.length || main), missingMedia };
 }

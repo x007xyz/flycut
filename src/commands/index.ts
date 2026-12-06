@@ -8,6 +8,7 @@ import { baseFps } from '@/data/trackConfig';
 import { TextTrack } from '@/class/TextTrack';
 import type { Track } from '@/class/Track';
 import { usePlayerState } from '@/stores/playerState';
+import { useMarkerState, type TimelineMarker } from '@/stores/markerState';
 import { canvasRatios, isCanvasBackground, isCanvasRatio } from '@/data/canvas';
 import { useProjectState } from '@/stores/projectState';
 import { useResourceState } from '@/stores/resourceStore';
@@ -103,6 +104,14 @@ function check(schema: JsonSchema, value: unknown, at: string): string | null {
 const seconds = (frames: number) => Math.round(frames / baseFps * 1000) / 1000;
 const frames = (time: number) => Math.round(time * baseFps);
 
+const describeMarker = ({ id, frame, label }: TimelineMarker) => ({ id, time: seconds(frame), ...(label ? { label } : {}) });
+
+function markerById(markerId: unknown) {
+  const marker = useMarkerState().list.find(({ id }) => id === markerId);
+  if (!marker) throw new Error(`No marker with id ${String(markerId)}`);
+  return marker;
+}
+
 function describeClip(track: Track, line: number) {
   const clip: Record<string, unknown> = {
     id: track.id, type: track.type, line, name: track.name, start: seconds(track.start), end: seconds(track.end)
@@ -182,7 +191,8 @@ const handlers: Record<string, (args: Args) => unknown> = {
       canvas: { width: player.playerWidth, height: player.playerHeight, ratio: player.canvasRatio, background: { ...player.canvasBackground }},
       duration: seconds(timeline.frameCount),
       playhead: seconds(player.playStartFrame),
-      clips: timeline.trackList.flatMap(({ list }, line) => list.map(track => describeClip(track, line)))
+      clips: timeline.trackList.flatMap(({ list }, line) => list.map(track => describeClip(track, line))),
+      markers: useMarkerState().markers.map(describeMarker)
     };
   },
   set_canvas({ ratio, background }) {
@@ -192,6 +202,17 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if (ratio !== undefined) player.setCanvasRatio(ratio);
     if (background !== undefined) player.canvasBackground = background.kind === 'blur' ? { kind: 'blur' } : { kind: 'color', color: background.color };
     return { width: player.playerWidth, height: player.playerHeight, ratio: player.canvasRatio, background: { ...player.canvasBackground }};
+  },
+  add_marker({ time, label }) {
+    return describeMarker(useMarkerState().add(frames(time as number), label as string | undefined));
+  },
+  update_marker({ markerId, time, label }) {
+    const marker = markerById(markerId);
+    return describeMarker(useMarkerState().update(marker.id, { frame: time === undefined ? undefined : frames(time as number), label: label as string | undefined }) as TimelineMarker);
+  },
+  remove_marker({ markerId }) {
+    useMarkerState().remove(markerById(markerId).id);
+    return { removed: markerId };
   },
   list_assets() {
     return useResourceState().assets.map(({ id, kind, name, format, duration, width, height, size }) => ({

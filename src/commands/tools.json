@@ -49,6 +49,67 @@
     }
   },
   {
+    "name": "add_marker",
+    "description": "Add a timeline marker at time (seconds), optionally named. A marker already at that frame is reused and renamed. Returns { id, time, label }.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "update_marker",
+    "description": "Move a timeline marker to time (seconds) and/or rename it; an empty label clears the name. Moving onto another marker replaces it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "markerId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "markerId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "remove_marker",
+    "description": "Delete a timeline marker.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "markerId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "markerId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "list_assets",
     "description": "List the media assets (video, image, audio) in the resource library. Use an asset id with add_clip.",
     "inputSchema": {
