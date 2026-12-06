@@ -25,6 +25,7 @@ import { formatSrt, parseSrt } from '@/subtitles/srt';
 import { t } from '@/lib/i18n';
 import { isShape, isSticker, shapes, stickers } from '@/data/stickers';
 import { insertSticker } from '@/utils/insertSticker';
+import { canDetectBeats, detectClipBeats } from '@/utils/clipBeats';
 
 /**
  * 编辑命令层：界面之外的调用方（本地 MCP 服务、WebMCP）都通过这里修改工程。
@@ -478,6 +479,12 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const tail = timeline.trackList.flatMap(({ list }) => list).find(({ id }) => !before.has(id));
     if (!tail) throw new Error('Split failed');
     return [describeById(track.id), describeById(tail.id)];
+  },
+  async detect_beats({ clipId }) {
+    const { track } = findClip(clipId);
+    if (!canDetectBeats(track)) throw new Error('detect_beats applies to audio clips and non-reversed video clips');
+    const beats = await detectClipBeats(track);
+    return { beats: beats.map(seconds), markers: useMarkerState().markers.map(describeMarker) };
   },
   freeze_frame({ clipId, time, duration = 3 }) {
     const timeline = useTrackState();

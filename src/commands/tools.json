@@ -546,6 +546,22 @@
     }
   },
   {
+    "name": "detect_beats",
+    "description": "Detect beats in the visible part of an audio or video clip's sound and add a timeline marker at each beat. Returns the beat times in seconds and all markers.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clipId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "clipId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "freeze_frame",
     "description": "Freeze a video clip's frame at a timeline time in seconds for duration seconds (default 3). Splits the clip, inserts a silent still clip and shifts later clips on the same track. Returns the freeze clip.",
     "inputSchema": {
