@@ -170,6 +170,47 @@
     }
   },
   {
+    "name": "add_sticker",
+    "description": "Add a built-in sticker or shape as an image clip. The picture is imported into the asset list first. Returns the new clip.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Sticker: smile, love, starBadge, fire, sparkle, check, cross, question, exclaim, lightning, music, crown, new, hot, like, sun. Shape: rect, roundRect, circle, triangle, diamond, hexagon, star, heart, bubble, arrow, line"
+        },
+        "color": {
+          "type": "string",
+          "description": "CSS colour of a shape, defaults to white; stickers keep their own colours"
+        },
+        "outline": {
+          "type": "boolean",
+          "description": "Draw the shape as an outline instead of filled"
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds, defaults to the playhead"
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Seconds, defaults to 60"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "add_text",
     "description": "Add a text (caption) clip. Returns the new clip.",
     "inputSchema": {

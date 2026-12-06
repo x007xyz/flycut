@@ -11,6 +11,7 @@
       <MediaPanel v-if="activeKey === 'media'" />
       <TextPanel v-if="activeKey === 'text'" />
       <SubtitlePanel v-if="activeKey === 'subtitle'" />
+      <StickerPanel v-if="activeKey === 'sticker'" />
 </div>
   </div>
 </template>

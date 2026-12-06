@@ -129,7 +129,7 @@ async function importAsset(file: File, kind: MediaKind, task: PendingAsset): Pro
 }
 
 /** 把素材库中的素材放到时间轴的播放头位置 */
-export async function insertAsset(record: AssetRecord, start = usePlayerState().playStartFrame) {
+export async function insertAsset(record: AssetRecord, start = usePlayerState().playStartFrame, fit?: (track: ImageTrack) => void) {
   const player = usePlayerState();
   const tracks = useTrackState();
   const { id, name, format, width, height, duration } = record;
@@ -137,6 +137,7 @@ export async function insertAsset(record: AssetRecord, start = usePlayerState().
   if (record.kind === 'image') {
     const track = new ImageTrack({ id, url: id, name, format, width, height }, start);
     track.resize(size);
+    fit?.(track);
     tracks.addTrack(track);
     return track;
   }

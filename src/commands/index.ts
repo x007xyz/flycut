@@ -23,6 +23,8 @@ import { saveRenderedVideo } from '@/utils/videoExport';
 import { addSubtitles, textSegments, transcribeTimeline } from '@/subtitles';
 import { formatSrt, parseSrt } from '@/subtitles/srt';
 import { t } from '@/lib/i18n';
+import { isShape, isSticker, shapes, stickers } from '@/data/stickers';
+import { insertSticker } from '@/utils/insertSticker';
 
 /**
  * 编辑命令层：界面之外的调用方（本地 MCP 服务、WebMCP）都通过这里修改工程。
@@ -292,6 +294,18 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const record = useResourceState().assets.find(({ id }) => id === assetId);
     if (!record) throw new Error(`Asset ${String(assetId)} not found, call list_assets first`);
     const track = await insertAsset(record, typeof start === 'number' ? frames(start) : undefined);
+    return describeById(track.id);
+  },
+  async add_sticker({ name, color, outline, start, duration, x, y }) {
+    const key = String(name);
+    if (!isShape(key) && !isSticker(key)) {
+      throw new Error(`Unknown sticker or shape ${key}; stickers: ${stickers.map(item => item.name).join(', ')}; shapes: ${shapes.map(item => item.name).join(', ')}`);
+    }
+    if (color !== undefined && (typeof color !== 'string' || !CSS.supports('color', color))) throw new Error('color must be a CSS colour');
+    const track = await insertSticker(key, { color: typeof color === 'string' ? color : '#FFFFFF', outline: outline === true }, typeof start === 'number' ? frames(start) : undefined);
+    if (typeof duration === 'number' || typeof x === 'number' || typeof y === 'number') {
+      return handlers.update_clip({ clipId: track.id, duration, x, y });
+    }
     return describeById(track.id);
   },
   add_text({ content, start, duration, fontSize, fill, stroke, x, y }) {
