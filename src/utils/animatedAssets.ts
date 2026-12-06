@@ -231,6 +231,8 @@ function snapshot(svg: SVGSVGElement) {
   return new XMLSerializer().serializeToString(clone);
 }
 
+const localUrls = (css: string) => css.replace(/url\(\s*(['"]?)(?!#|data:)[^)]*\)/gi, 'none');
+
 async function loadSvg(markup: string) {
   const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
   try {
@@ -246,11 +248,16 @@ async function loadSvg(markup: string) {
 export async function renderAnimatedSvg(text: string, name: string) {
   const parsed = new DOMParser().parseFromString(text, 'image/svg+xml');
   if (parsed.documentElement.localName !== 'svg' || parsed.querySelector('parsererror')) throw new Error('Failed to parse SVG');
-  // 要放进页面计算动画，先去掉脚本、事件属性和内嵌网页
+  // 要放进页面计算动画，先去掉脚本、事件属性、内嵌网页和外部资源
   parsed.querySelectorAll('script, foreignObject, iframe, object, embed').forEach(element => element.remove());
   parsed.querySelectorAll('*').forEach(element => [...element.attributes].forEach(attribute => {
-    if (/^on/i.test(attribute.name) || (/href$/i.test(attribute.name) && /^\s*javascript:/i.test(attribute.value))) element.removeAttribute(attribute.name);
+    // 只保留内部引用和 data URL，外链图片、字体、样式都不加载，避免向第三方暴露导入行为
+    if (/^on/i.test(attribute.name) || (/href$/i.test(attribute.name) && !/^\s*(#|data:)/i.test(attribute.value))) element.removeAttribute(attribute.name);
+    else if (attribute.name === 'style' || /^(fill|stroke|filter|clip-path|mask|marker(-\w+)?)$/.test(attribute.name)) attribute.value = localUrls(attribute.value);
   }));
+  parsed.querySelectorAll('style').forEach(style => {
+    style.textContent = localUrls(style.textContent ?? '').replace(/@import[^;]*;?/gi, '');
+  });
   // 放进 shadow root，页面自身的样式不会影响动画计算值
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;pointer-events:none;';
