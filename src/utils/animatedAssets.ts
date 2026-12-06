@@ -248,14 +248,16 @@ function snapshot(svg: SVGSVGElement) {
   svg.getAnimations({ subtree: true }).forEach(animation => {
     const effect = animation.effect as KeyframeEffect | null;
     if (effect?.getComputedTiming().progress === null) return;
-    effect?.getKeyframes().forEach(frame => Object.keys(frame).forEach(key => mark(effect.target, key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`))));
+    effect?.getKeyframes().forEach(frame => Object.keys(frame).forEach(key => mark(effect.target, key.startsWith('--') ? key : key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`))));
   });
   live.forEach((element, position) => {
     const copy = copies[position] as SVGElement;
     if (!(element instanceof SVGElement) || !copy.style) return;
     const computed = getComputedStyle(element);
     const inherited = shared(element) ? inheritedProps.filter(prop => animatedPaint.get(element)?.has(prop)) : inheritedProps;
-    [...inherited, ...ownProps, ...geometryProps[element.localName] ?? []].forEach(prop => copy.style.setProperty(prop, computed.getPropertyValue(prop)));
+    // 动画中的 CSS 变量也写进副本，引用它的颜色在静态帧里才能取到当前值
+    const variables = [...animatedPaint.get(element) ?? []].filter(prop => prop.startsWith('--'));
+    [...inherited, ...variables, ...ownProps, ...geometryProps[element.localName] ?? []].forEach(prop => copy.style.setProperty(prop, computed.getPropertyValue(prop)));
   });
   svg.querySelectorAll<SVGAnimationElement>('animate, set').forEach(animation => {
     const name = animation.getAttribute('attributeName');
