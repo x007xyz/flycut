@@ -27,7 +27,7 @@ export const maskOptions: { value: MaskShape, label: string }[] = [
   { value: 'star', label: '星形' }
 ];
 // 片段开头与同一行前一个片段之间的转场
-export const transitionKinds = ['none', 'fade', 'wipe', 'slide', 'zoom'] as const;
+export const transitionKinds = ['none', 'fade', 'wipe', 'slide', 'zoom', 'slideRight', 'slideUp', 'slideDown', 'spin', 'blur'] as const;
 export type TransitionKind = typeof transitionKinds[number];
 export type Transition = { kind: TransitionKind, duration: number };
 export const noTransition = (): Transition => ({ kind: 'none', duration: 0.5 });
@@ -36,7 +36,12 @@ export const transitionOptions: { value: TransitionKind, label: string }[] = [
   { value: 'fade', label: '叠化' },
   { value: 'wipe', label: '擦除' },
   { value: 'slide', label: '推出' },
-  { value: 'zoom', label: '放大' }
+  { value: 'zoom', label: '放大' },
+  { value: 'slideRight', label: '右推' },
+  { value: 'slideUp', label: '上推' },
+  { value: 'slideDown', label: '下推' },
+  { value: 'spin', label: '旋转' },
+  { value: 'blur', label: '模糊' }
 ];
 export const noCrop = (): Crop => ({ left: 0, top: 0, right: 0, bottom: 0 });
 // 滤镜调色：亮度、对比度、饱和度为百分比（100 为原样），色相为旋转角度
@@ -179,9 +184,14 @@ function transitionLayer(track: Exclude<Track, AudioTrack>, previous: Track, fra
   if (previous.flipY) layer.flipY = true;
   const motion = { x: 0, y: 0, scale: 1, rotate: 0, opacity: pose.opacity / 100, blur: 0 };
   const { kind } = track.transition;
-  if (kind === 'fade' || kind === 'zoom') motion.opacity *= 1 - progress;
+  if (kind === 'fade' || kind === 'zoom' || kind === 'spin' || kind === 'blur') motion.opacity *= 1 - progress;
   if (kind === 'zoom') motion.scale = 1 + progress / 2;
   if (kind === 'slide') motion.x = -progress * size.width;
+  if (kind === 'slideRight') motion.x = progress * size.width;
+  if (kind === 'slideUp') motion.y = -progress * size.height;
+  if (kind === 'slideDown') motion.y = progress * size.height;
+  if (kind === 'spin') Object.assign(motion, { rotate: progress * 180, scale: 1 - progress });
+  if (kind === 'blur') motion.blur = progress * 20;
   if (kind === 'wipe') {
     const { left = 0, top = 0, right = 0, bottom = 0 } = layer.crop ?? {};
     const wiped = Math.max(0, 100 - left - right) * progress;

@@ -173,7 +173,7 @@ describe('transition drafts', () => {
     const json = encodeDraft(captureTimeline([{ type: 'video', main: true, list: [track] }]), 60, 0);
     expect(JSON.parse(json).lines[0].c[0].tr).toEqual(['wipe', 0.8]);
     expect(() => validateDraft(json)).not.toThrow();
-    expect(() => validateDraft(json.replace('["wipe",0.8]', '["spin",0.8]'))).toThrow();
+    expect(() => validateDraft(json.replace('["wipe",0.8]', '["twirl",0.8]'))).toThrow();
     expect(() => validateDraft(json.replace('["wipe",0.8]', '["wipe",0]'))).toThrow();
   });
 });

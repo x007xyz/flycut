@@ -65,7 +65,7 @@ test('the local MCP server edits the project open in the browser', async({ page 
     expect(await call('update_clip', { clipId: video.id, adjust: { saturation: 0 }})).toMatchObject({ adjust: { brightness: 100, contrast: 100, saturation: 0, hue: 0 }});
     expect(await call('update_clip', { clipId: text.id, adjust: { hue: 10 }, bold: true, align: 'center' })).toMatchObject({ adjust: { hue: 10 }, bold: true, italic: false, align: 'center' });
     expect(await call('update_clip', { clipId: video.id, transition: { kind: 'wipe' }})).toMatchObject({ transition: { kind: 'wipe', duration: 0.5 }});
-    await expect(call('update_clip', { clipId: video.id, transition: { kind: 'spin' }})).rejects.toThrow('arguments.transition.kind must be one of');
+    await expect(call('update_clip', { clipId: video.id, transition: { kind: 'twirl' }})).rejects.toThrow('arguments.transition.kind must be one of');
     expect(await call('update_clip', { clipId: video.id, mask: { shape: 'heart', invert: true }})).toMatchObject({ mask: { shape: 'heart', size: 60, invert: true }});
     expect(await call('update_clip', { clipId: text.id, mask: { shape: 'rect' }})).toMatchObject({ mask: { shape: 'rect', size: 60, invert: false }});
     await expect(call('update_clip', { clipId: video.id, bold: true })).rejects.toThrow('apply to text clips');
