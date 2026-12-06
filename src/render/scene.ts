@@ -205,20 +205,31 @@ export function previousClips(lines: { list: Track[] }[]) {
 
 export interface SceneOptions {
   includeEnd?: boolean,
-  previous?: ReadonlyMap<string, Track>
+  previous?: ReadonlyMap<string, Track>,
+  /** 隐藏轨道上的片段，见 hiddenClips */
+  hidden?: ReadonlySet<string>
 }
 
-export function buildScene(tracks: Track[], frame: number, size: Size, { includeEnd = false, previous: before }: SceneOptions = {}): Scene {
+type FlaggedLine = { list: Track[], locked?: boolean, visible?: boolean, muted?: boolean };
+const clipsWhere = (lines: FlaggedLine[], flagged: (line: FlaggedLine) => boolean | undefined) => new Set(lines.filter(flagged).flatMap(({ list }) => list.map(({ id }) => id)));
+/** 隐藏轨道上的片段：预览和导出都不画 */
+export const hiddenClips = (lines: FlaggedLine[]) => clipsWhere(lines, line => line.visible === false);
+/** 静音轨道上的片段：预览和导出都不出声 */
+export const mutedClips = (lines: FlaggedLine[]) => clipsWhere(lines, line => line.muted);
+/** 锁定轨道上的片段：画布上不能选中和拖动 */
+export const lockedClips = (lines: FlaggedLine[]) => clipsWhere(lines, line => line.locked);
+
+export function buildScene(tracks: Track[], frame: number, size: Size, { includeEnd = false, previous: before, hidden }: SceneOptions = {}): Scene {
   const layers: Layer[] = [];
   const shown = new Set<string>();
   for (const track of tracks) {
     const active = frame >= track.start && (frame < track.end || (includeEnd && frame === track.end));
-    if (active && track.type !== 'audio') {
+    if (active && track.type !== 'audio' && !hidden?.has(track.id)) {
       const visual = track as Exclude<Track, AudioTrack>;
       layers.unshift(withMotion(layerOf(visual, frame, size), visual, frame, size));
       shown.add(track.id);
       const previous = before?.get(track.id);
-      const ghost = previous && !shown.has(previous.id) ? transitionLayer(visual, previous, frame, size) : undefined;
+      const ghost = previous && !shown.has(previous.id) && !hidden?.has(previous.id) ? transitionLayer(visual, previous, frame, size) : undefined;
       // 前一个片段在转场期间叠在当前片段上方逐渐退出
       if (ghost) layers.splice(1, 0, ghost);
     }
