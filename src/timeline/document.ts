@@ -4,6 +4,9 @@ import type { Track, TrackLineItem } from '@/class/Track';
 import { baseFps } from '@/data/trackConfig';
 import { type Keyed, keyframeFrame, timelineFrame } from '@/render/keyframes';
 
+// 倒放片段在时间轴左端显示的是素材的结尾，左边裁剪对应 offsetR
+const trimSides = (track: object) => ('reversed' in track && track.reversed ? ['offsetR', 'offsetL'] as const : ['offsetL', 'offsetR'] as const);
+
 const frameMs = (frame: number) => Math.round(frame * 1000 / baseFps);
 const msFrame = (ms: number) => Math.round(ms * baseFps / 1000);
 
@@ -19,7 +22,8 @@ function clipOf(track: Track): TimelineClip {
     // 时间轴上的素材长度和裁剪点按速度换算成时间轴时长
     const speed = effectiveSpeed(track);
     clip.durationMs = frameMs(track.frameCount / speed);
-    clip.trim = { startMs: frameMs(track.offsetL / speed), endMs: frameMs((track.frameCount - track.offsetR) / speed) };
+    const [lead, trail] = trimSides(track);
+    clip.trim = { startMs: frameMs(track[lead] / speed), endMs: frameMs((track.frameCount - track[trail]) / speed) };
     clip.meta = { speed };
   }
   if ('source' in track && 'id' in track.source) clip.resource = track.source.id;
@@ -71,11 +75,12 @@ export function applyDocument(lines: TrackLineItem[], document: TimelineDocument
       if (trimmable(track) && clip.trim) {
         const { frameCount } = track;
         const speed = effectiveSpeed(track);
+        const [lead, trail] = trimSides(track);
         const sourceFrame = (ms: number) => Math.round(ms * baseFps / 1000 * speed);
         // 只改动被拖动的一侧，另一侧保留原裁剪量，避免速度换算的取整误差累积
-        if (Math.abs(clip.trim.startMs - frameMs(track.offsetL / speed)) >= 0.5) track.offsetL = sourceFrame(clip.trim.startMs);
-        if (Math.abs(clip.trim.endMs - frameMs((frameCount - track.offsetR) / speed)) >= 0.5) {
-          track.offsetR = Math.max(0, frameCount - sourceFrame(clip.trim.endMs));
+        if (Math.abs(clip.trim.startMs - frameMs(track[lead] / speed)) >= 0.5) track[lead] = sourceFrame(clip.trim.startMs);
+        if (Math.abs(clip.trim.endMs - frameMs((frameCount - track[trail]) / speed)) >= 0.5) {
+          track[trail] = Math.max(0, frameCount - sourceFrame(clip.trim.endMs));
         }
       }
       return [track];
