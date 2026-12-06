@@ -4,6 +4,7 @@ import { VideoTrack } from '@/class/VideoTrack';
 import { useTrackState } from '@/stores/trackState';
 import { canDetachAudio } from '@/utils/detachAudio';
 import { speedCurves } from '@/render/speed';
+import { applyDocument, toDocument } from '@/timeline/document';
 
 vi.mock('@/utils/webcodecs', () => ({}));
 
@@ -58,6 +59,24 @@ describe('reverse, freeze frame and curve speed', () => {
     expect(clips[2].offsetL).toBe(45);
     store.undo();
     expect(store.trackList[0].list).toHaveLength(1);
+  });
+
+  it('keeps the frozen picture when the freeze is trimmed', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const video = new VideoTrack(source, 0);
+    store.addTrack(video);
+    store.selectTrackById(video.id);
+    store.setSpeed(1.5);
+    const freeze = store.freezeFrame(45, 60)!;
+    expect(freeze.offsetL).toBeCloseTo(67.5);
+    const doc = toDocument(store.trackList);
+    const clip = doc.tracks[0].clips.find(({ id }) => id === freeze.id)!;
+    clip.startMs += 500;
+    if (clip.trim) clip.trim.startMs += 500;
+    applyDocument(store.trackList, doc);
+    expect(freeze.start).toBe(60);
+    expect(freeze.offsetL).toBeCloseTo(67.5, 2);
   });
 
   it('keeps curve speed and reverse through the project format', async() => {

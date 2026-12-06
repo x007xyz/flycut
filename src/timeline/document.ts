@@ -76,7 +76,11 @@ export function applyDocument(lines: TrackLineItem[], document: TimelineDocument
         const { frameCount } = track;
         const speed = effectiveSpeed(track);
         const [lead, trail] = trimSides(track);
-        const sourceFrame = (ms: number) => Math.round(ms * baseFps / 1000 * speed);
+        // 毫秒取整误差内的才吸附到整帧；定格这类极慢片段保留小数帧，否则会换到另一张画面
+        const sourceFrame = (ms: number) => {
+          const frame = ms * baseFps / 1000 * speed;
+          return Math.abs(frame - Math.round(frame)) <= baseFps / 1000 * speed ? Math.round(frame) : frame;
+        };
         // 只改动被拖动的一侧，另一侧保留原裁剪量，避免速度换算的取整误差累积
         if (Math.abs(clip.trim.startMs - frameMs(track[lead] / speed)) >= 0.5) track[lead] = sourceFrame(clip.trim.startMs);
         if (Math.abs(clip.trim.endMs - frameMs((frameCount - track[trail]) / speed)) >= 0.5) {
