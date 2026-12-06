@@ -84,7 +84,8 @@ export async function readLottie(file: Blob): Promise<LottieData> {
       if (!key) throw new Error('No animation');
       data = JSON.parse(strFromU8(files[key]));
       data.assets?.forEach(asset => {
-        const image = asset.p && !asset.e ? files[`images/${asset.p}`] ?? files[`i/${asset.p}`] : undefined;
+        const path = asset.p && !asset.e ? `${asset.u ?? ''}${asset.p}`.replace(/^\/+/, '') : '';
+        const image = path ? [path, `images/${asset.p}`, `i/${asset.p}`].map(name => files[name]).find(Boolean) : undefined;
         if (!image || !asset.p) return;
         asset.p = `data:${imageType(asset.p)};base64,${base64(image)}`;
         asset.u = '';
