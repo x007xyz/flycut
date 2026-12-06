@@ -203,11 +203,21 @@ function snapshot(svg: SVGSVGElement) {
     return href.length > 1 && href.startsWith('#') ? svg.querySelector(`#${CSS.escape(href.slice(1))}`) : null;
   });
   const shared = (element: Element) => Boolean(element.closest('defs, symbol')) || referenced.some(target => target?.contains(element));
+  // 共享元素自己有动画的颜色属性仍按当前帧写入
+  const animated = new Map<Element, Set<string>>();
+  const mark = (element: Element | null, prop: string) => {
+    if (element) animated.set(element, (animated.get(element) ?? new Set()).add(prop));
+  };
+  svg.querySelectorAll<SVGAnimationElement>('animate, set').forEach(animation => mark(animation.targetElement, animation.getAttribute('attributeName') ?? ''));
+  svg.getAnimations({ subtree: true }).forEach(animation => {
+    const effect = animation.effect as KeyframeEffect | null;
+    effect?.getKeyframes().forEach(frame => Object.keys(frame).forEach(key => mark(effect.target, key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`))));
+  });
   live.forEach((element, position) => {
     const copy = copies[position] as SVGElement;
     if (!(element instanceof SVGElement) || !copy.style) return;
     const computed = getComputedStyle(element);
-    [...shared(element) ? [] : inheritedProps, ...ownProps, ...geometryProps[element.localName] ?? []].forEach(prop => copy.style.setProperty(prop, computed.getPropertyValue(prop)));
+    [...shared(element) ? inheritedProps.filter(prop => animated.get(element)?.has(prop)) : inheritedProps, ...ownProps, ...geometryProps[element.localName] ?? []].forEach(prop => copy.style.setProperty(prop, computed.getPropertyValue(prop)));
   });
   svg.querySelectorAll<SVGAnimationElement>('animate, set').forEach(animation => {
     const name = animation.getAttribute('attributeName');
