@@ -10,6 +10,7 @@ const maxSide = 512;
 const maxFps = 30;
 const maxSeconds = 10;
 const defaultSeconds = 3;
+const maxArchiveBytes = 100 * 1024 * 1024;
 
 export const isLottieFile = (file: File) => /\.(json|lottie)$/i.test(file.name) || /json|lottie/.test(file.type);
 export const isSvgFile = (file: File) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
@@ -67,7 +68,16 @@ export async function readLottie(file: Blob): Promise<LottieData> {
   let data: LottieData;
   try {
     if (bytes[0] === 0x50 && bytes[1] === 0x4B) {
-      const files = unzipSync(bytes);
+      // 只解压需要的条目，并限制解压后的总大小，防止压缩炸弹卡死页面
+      let total = 0;
+      const files = unzipSync(bytes, {
+        filter: entry => {
+          if (!/^(manifest\.json|(animations|a)\/[^/]+\.json|(images|i)\/.+)$/.test(entry.name)) return false;
+          total += entry.originalSize;
+          if (total > maxArchiveBytes) throw new Error('Archive too large');
+          return true;
+        }
+      });
       const manifest = files['manifest.json'] ? JSON.parse(strFromU8(files['manifest.json'])) : null;
       const id = manifest?.animations?.[0]?.id;
       const key = [`animations/${id}.json`, `a/${id}.json`].find(path => id && files[path]) ?? Object.keys(files).find(path => /^(animations|a)\/[^/]+\.json$/.test(path));
