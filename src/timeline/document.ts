@@ -76,16 +76,13 @@ export function applyDocument(lines: TrackLineItem[], document: TimelineDocument
         const { frameCount } = track;
         const speed = effectiveSpeed(track);
         const [lead, trail] = trimSides(track);
-        // 毫秒取整误差内的才吸附到整帧；定格这类极慢片段保留小数帧，否则会换到另一张画面
-        const sourceFrame = (ms: number) => {
-          const frame = ms * baseFps / 1000 * speed;
-          return Math.abs(frame - Math.round(frame)) <= baseFps / 1000 * speed ? Math.round(frame) : frame;
-        };
+        // 拖动量按时间轴整帧取整，和片段起止一致，再换算成素材帧；定格这类极慢片段因此保留小数帧
+        const shift = (ms: number) => msFrame(ms) * speed;
+        const startMs = frameMs(track[lead] / speed);
+        const endMs = frameMs((frameCount - track[trail]) / speed);
         // 只改动被拖动的一侧，另一侧保留原裁剪量，避免速度换算的取整误差累积
-        if (Math.abs(clip.trim.startMs - frameMs(track[lead] / speed)) >= 0.5) track[lead] = sourceFrame(clip.trim.startMs);
-        if (Math.abs(clip.trim.endMs - frameMs((frameCount - track[trail]) / speed)) >= 0.5) {
-          track[trail] = Math.max(0, frameCount - sourceFrame(clip.trim.endMs));
-        }
+        if (Math.abs(clip.trim.startMs - startMs) >= 0.5) track[lead] = Math.max(0, track[lead] + shift(clip.trim.startMs - startMs));
+        if (Math.abs(clip.trim.endMs - endMs) >= 0.5) track[trail] = Math.max(0, track[trail] - shift(clip.trim.endMs - endMs));
       }
       return [track];
     })
