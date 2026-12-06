@@ -59,7 +59,6 @@ export default defineConfig({
     // 本地代理服务
     ViteProxyServer()
   ],
-  // 只在导入 Lottie 时按需加载；预先打包，开发时首次导入不会触发页面重载
   // 素材导入时才按需加载，预先打包避免开发服务器首次加载时重新优化依赖并刷新页面
   optimizeDeps: { include: ['fflate', 'lottie-web/build/player/lottie_light_canvas'] },
   resolve: {
