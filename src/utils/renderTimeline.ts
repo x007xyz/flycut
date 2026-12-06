@@ -320,6 +320,10 @@ async function renderGif(tracks: Track[], playerSize: Size, writable: WritableSt
       elapsed = next;
       await loader.advance(frame);
       onProgress?.(frame + 1, frameCount);
+      // 文字或已缓存图片的帧不会等待解码器，主动让出主线程，界面和取消按钮才能响应
+      await new Promise(resolve => {
+        setTimeout(resolve);
+      });
     }
     signal?.throwIfAborted();
     gif.finish();
