@@ -39,5 +39,11 @@ describe('noise gate worklet', () => {
     };
     expect(run(0.001)).toBeLessThan(0.1);
     expect(run(0.5)).toBeGreaterThan(0.9);
+    // 新建的噪声门遇到持续的声音直接打开
+    const fresh = new Processor();
+    const loud = Float32Array.from({ length: 128 }, (_, index) => Math.sin(index * 0.5) * 0.5);
+    const output = new Float32Array(128);
+    fresh.process([[loud]], [[output]]);
+    expect(Math.abs(output[1] / loud[1])).toBeGreaterThan(0.99);
   });
 });

@@ -12,6 +12,7 @@ class NoiseGate extends AudioWorkletProcessor {
     super();
     this.level = 0;
     this.gain = floor;
+    this.fresh = true;
     this.attack = 1 - Math.exp(-1 / (0.005 * sampleRate));
     this.release = 1 - Math.exp(-1 / (0.08 * sampleRate));
     this.detect = 1 - Math.exp(-1 / (0.01 * sampleRate));
@@ -21,6 +22,16 @@ class NoiseGate extends AudioWorkletProcessor {
     const output = outputs[0];
     if (!input || !input.length) return true;
     const length = input[0].length;
+    // 导出按窗口分段混音，每段新建噪声门：按开头 10ms 的电平直接决定开合，持续的声音在段首不会重新淡入
+    if (this.fresh) {
+      this.fresh = false;
+      let peak = 0;
+      for (let index = 0; index < Math.min(length, Math.round(0.01 * sampleRate)); index++) {
+        for (let channel = 0; channel < input.length; channel++) peak = Math.max(peak, Math.abs(input[channel][index]));
+      }
+      this.level = peak;
+      this.gain = peak >= threshold ? 1 : floor;
+    }
     for (let index = 0; index < length; index++) {
       let peak = 0;
       for (let channel = 0; channel < input.length; channel++) peak = Math.max(peak, Math.abs(input[channel][index]));
