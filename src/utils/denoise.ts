@@ -13,11 +13,16 @@ class NoiseGate extends AudioWorkletProcessor {
     this.level = 0;
     this.gain = floor;
     this.fresh = true;
+    this.stopped = false;
+    this.port.onmessage = () => {
+      this.stopped = true;
+    };
     this.attack = 1 - Math.exp(-1 / (0.005 * sampleRate));
     this.release = 1 - Math.exp(-1 / (0.08 * sampleRate));
     this.detect = 1 - Math.exp(-1 / (0.01 * sampleRate));
   }
   process(inputs, outputs) {
+    if (this.stopped) return false;
     const input = inputs[0];
     const output = outputs[0];
     if (!input || !input.length) return true;

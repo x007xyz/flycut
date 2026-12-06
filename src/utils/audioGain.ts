@@ -86,7 +86,11 @@ const elementRoutes = new WeakMap<HTMLMediaElement, ElementRoute>();
 function disconnect(route: ElementRoute) {
   route.source.disconnect();
   route.gain.disconnect();
-  route.denoise?.forEach(node => node.disconnect());
+  // 断开后通知噪声门结束，否则处理器一直保持运行，下次播放又新建一个
+  route.denoise?.forEach(node => {
+    node.disconnect();
+    if ('port' in node) (node as AudioWorkletNode).port.postMessage('stop');
+  });
   route.denoise = undefined;
   route.connected = false;
 }

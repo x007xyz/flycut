@@ -24,7 +24,7 @@ describe('noise gate worklet', () => {
   it('lowers quiet noise and passes loud audio', async() => {
     const { gateSource, gateProcessor } = await import('./denoise');
     let Processor: any;
-    class AudioWorkletProcessor {}
+    class AudioWorkletProcessor { port = { onmessage: null as null | (() => void) }; }
     // eslint-disable-next-line no-new-func
     new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', gateSource)(AudioWorkletProcessor, (name: string, value: unknown) => {
       expect(name).toBe(gateProcessor);
@@ -45,5 +45,8 @@ describe('noise gate worklet', () => {
     const output = new Float32Array(128);
     fresh.process([[loud]], [[output]]);
     expect(Math.abs(output[1] / loud[1])).toBeGreaterThan(0.99);
+    expect(fresh.process([[loud]], [[output]])).toBe(true);
+    fresh.port.onmessage();
+    expect(fresh.process([[loud]], [[output]])).toBe(false);
   });
 });
