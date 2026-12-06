@@ -191,6 +191,27 @@ function animatedAttribute(element: Element, name: string) {
   return null;
 }
 
+/** SMIL 动画在给定时刻是否生效：已开始，且未结束或结束后保持（fill="freeze"） */
+function smilActive(animation: SVGAnimationElement, time: number) {
+  let start: number;
+  try {
+    start = animation.getStartTime();
+  } catch {
+    return false;
+  }
+  if (time < start) return false;
+  if (animation.getAttribute('fill') === 'freeze') return true;
+  let simple = Infinity;
+  try {
+    simple = animation.getSimpleDuration();
+  } catch {
+    // indefinite
+  }
+  const repeatCount = animation.getAttribute('repeatCount');
+  const repeats = repeatCount === 'indefinite' || animation.hasAttribute('repeatDur') ? Infinity : Number(repeatCount) || 1;
+  return time < start + simple * repeats;
+}
+
 /** 把当前时刻的动画状态写进副本，去掉动画后序列化成静态 SVG */
 function snapshot(svg: SVGSVGElement) {
   const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -203,13 +224,25 @@ function snapshot(svg: SVGSVGElement) {
     return href.length > 1 && href.startsWith('#') ? svg.querySelector(`#${CSS.escape(href.slice(1))}`) : null;
   });
   const shared = (element: Element) => Boolean(element.closest('defs, symbol')) || referenced.some(target => target?.contains(element));
+  // 共享元素只写当前帧正在生效的颜色动画，其余颜色留给各个实例继承
+  const time = svg.getCurrentTime();
+  const animatedPaint = new Map<Element, Set<string>>();
+  const mark = (element: Element | null, prop: string) => {
+    if (element) animatedPaint.set(element, (animatedPaint.get(element) ?? new Set()).add(prop));
+  };
+  svg.querySelectorAll<SVGAnimationElement>('animate, set').forEach(animation => {
+    if (smilActive(animation, time)) mark(animation.targetElement, animation.getAttribute('attributeName') ?? '');
+  });
+  svg.getAnimations({ subtree: true }).forEach(animation => {
+    const effect = animation.effect as KeyframeEffect | null;
+    if (effect?.getComputedTiming().progress === null) return;
+    effect?.getKeyframes().forEach(frame => Object.keys(frame).forEach(key => mark(effect.target, key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`))));
+  });
   live.forEach((element, position) => {
     const copy = copies[position] as SVGElement;
     if (!(element instanceof SVGElement) || !copy.style) return;
     const computed = getComputedStyle(element);
-    // 共享元素只写和父元素不同的值（自身设置或正在动画的颜色），沿用父元素的值留给实例继承
-    const parent = shared(element) && element.parentElement ? getComputedStyle(element.parentElement) : null;
-    const inherited = parent ? inheritedProps.filter(prop => computed.getPropertyValue(prop) !== parent.getPropertyValue(prop)) : inheritedProps;
+    const inherited = shared(element) ? inheritedProps.filter(prop => animatedPaint.get(element)?.has(prop)) : inheritedProps;
     [...inherited, ...ownProps, ...geometryProps[element.localName] ?? []].forEach(prop => copy.style.setProperty(prop, computed.getPropertyValue(prop)));
   });
   svg.querySelectorAll<SVGAnimationElement>('animate, set').forEach(animation => {
