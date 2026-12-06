@@ -29,7 +29,7 @@ export async function rasterizeSvg(svg: string, fileName: string) {
 }
 
 /** 生成贴纸或形状图片，导入素材列表后放到时间轴的播放头位置 */
-export async function insertSticker(name: string, style?: ShapeStyle, start?: number) {
+export async function insertSticker(name: string, style?: ShapeStyle, start?: number, place?: (track: ImageTrack) => void) {
   const shape = isShape(name);
   const svg = shape ? shapeSvg(name, style ?? { color: '#FFFFFF' }) : stickerSvg(name);
   const label = shape ? shapeLabel(name) : stickerLabel(name);
@@ -40,5 +40,6 @@ export async function insertSticker(name: string, style?: ShapeStyle, start?: nu
     const scale = Math.min(player.playerWidth, player.playerHeight) * stickerRatio / Math.max(track.source.width, track.source.height);
     track.width = track.source.width * scale;
     track.height = track.source.height * scale;
+    place?.(track);
   }) as ImageTrack;
 }

@@ -11,6 +11,7 @@
       <MediaPanel v-if="current.key === 'media'" />
       <TextPanel v-else-if="current.key === 'text'" />
       <SubtitlePanel v-else-if="current.key === 'subtitle'" />
+      <StickerPanel v-else-if="current.key === 'sticker'" />
       <AttributeContainer v-else embedded />
     </div>
   </div>
@@ -37,6 +38,7 @@
   import { Button } from '@/components/ui/button';
   import MediaPanel from '@/components/MediaPanel/index.vue';
   import TextPanel from '@/components/TextPanel/index.vue';
+  import StickerPanel from '@/components/StickerPanel/index.vue';
   import SubtitlePanel from '@/components/SubtitlePanel/index.vue';
   import AttributeContainer from '@/components/container/AttributeContainer.vue';
 
