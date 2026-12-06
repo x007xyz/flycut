@@ -102,7 +102,7 @@ function timing(track: Track, sourceStart: number, sourceDuration?: number) {
 function clip(track: VideoTrack | ImageTrack | TextTrack, scale: number, player: Size) {
   return {
     alpha: 1,
-    flip: { horizontal: false, vertical: false },
+    flip: { horizontal: track.flipX, vertical: track.flipY },
     rotation: round(track.rotation),
     scale: { x: round(scale), y: round(scale) },
     transform: { x: round(track.centerX / (player.width / 2)), y: round(-track.centerY / (player.height / 2)) }
@@ -125,9 +125,9 @@ function placement(track: VideoTrack | ImageTrack, { centerX, centerY, scale, ro
   const sourceWidth = track.source.width * keepX;
   const sourceHeight = track.source.height * keepY;
   const fit = Math.min(player.width / sourceWidth, player.height / sourceHeight) * sourceWidth;
-  // 剪映以裁剪后画面的中心定位，flycut 绕整个片段的中心旋转，偏移要跟着转
-  const dx = (left - right) / 200 * width;
-  const dy = (top - bottom) / 200 * height;
+  // 剪映以裁剪后画面的中心定位，flycut 绕整个片段的中心翻转、旋转，偏移要跟着翻、跟着转
+  const dx = (left - right) / 200 * width * (track.flipX ? -1 : 1);
+  const dy = (top - bottom) / 200 * height * (track.flipY ? -1 : 1);
   const angle = rotation * Math.PI / 180;
   const x = centerX + dx * Math.cos(angle) - dy * Math.sin(angle);
   const y = centerY + dx * Math.sin(angle) + dy * Math.cos(angle);

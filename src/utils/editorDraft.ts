@@ -17,7 +17,7 @@ import { defaultCanvasRatio, isCanvasRatio, type CanvasRatio } from '@/data/canv
 export const draftKey = 'flycut.editorDraft';
 
 type Timing = { start: number; end: number; frameCount: number };
-type Placement = { centerX: number; centerY: number; scale: number; rotation?: number };
+type Placement = { centerX: number; centerY: number; scale: number; rotation?: number; flipX?: boolean; flipY?: boolean };
 type Visual = { adjust?: Adjust; transition?: Transition; mask?: Mask; opacity?: number; keyframes?: Keyframe[] };
 type Size = { width: number; height: number; crop?: Crop } & Visual;
 type Animations = { animations?: Partial<ClipAnimations> };
@@ -43,8 +43,8 @@ function mediaReference<T extends MediaSource>({ url, ...source }: T) {
   return source;
 }
 
-function placementOf({ centerX, centerY, scale, rotation }: Placement): Placement {
-  return { centerX, centerY, scale, ...(rotation ? { rotation } : {}) };
+function placementOf({ centerX, centerY, scale, rotation, flipX, flipY }: Placement): Placement {
+  return { centerX, centerY, scale, ...(rotation ? { rotation } : {}), ...(flipX ? { flipX } : {}), ...(flipY ? { flipY } : {}) };
 }
 
 /** 滤镜、转场、蒙版、不透明度和关键帧，默认值不写入 */
@@ -137,6 +137,8 @@ interface PackedClip {
   mk?: [string, number, number];
   // 旋转角度；不透明度百分比；关键帧 [[帧, x, y, 缩放, 不透明度, 旋转]]（没有旋转时省略最后一项），视频的帧按素材计
   ro?: number;
+  // 翻转：1 左右，2 上下，3 都翻
+  fl?: number;
   op?: number;
   kf?: ([number, number, number, number, number] | [number, number, number, number, number, number])[];
   // 动画：{ i: 入场, o: 出场, l: 循环 }，见 packAnimations
@@ -212,6 +214,7 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
       if (placement.centerY) clip.y = round(placement.centerY);
       if (placement.scale !== 100) clip.z = round(placement.scale);
       if (placement.rotation) clip.ro = round(placement.rotation);
+      if (placement.flipX || placement.flipY) clip.fl = (placement.flipX ? 1 : 0) + (placement.flipY ? 2 : 0);
       if (placement.width !== undefined && placement.height !== undefined) {
         clip.w = round(placement.width);
         clip.h = round(placement.height);
@@ -277,7 +280,7 @@ function unpack(packed: Record<string, unknown>): Draft {
   function unpackClip(type: unknown, clip: unknown) {
     if (!record(clip)) throw new Error('Invalid clip');
     const timing = { start: clip.s, end: clip.e };
-    const placement = { centerX: clip.x ?? 0, centerY: clip.y ?? 0, scale: clip.z ?? 100, ...(clip.ro ? { rotation: clip.ro } : {}) };
+    const placement = { centerX: clip.x ?? 0, centerY: clip.y ?? 0, scale: clip.z ?? 100, ...(clip.ro ? { rotation: clip.ro } : {}), ...(typeof clip.fl === 'number' && clip.fl & 1 ? { flipX: true } : {}), ...(typeof clip.fl === 'number' && clip.fl & 2 ? { flipY: true } : {}) };
     if (type === 'text') {
       const style = (styles as unknown[])[clip.st as number];
       if (!record(style)) throw new Error('Invalid text style');

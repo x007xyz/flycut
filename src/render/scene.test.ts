@@ -91,7 +91,8 @@ describe('transitions', () => {
   it('keeps the rotation of the previous clip while it transitions out', () => {
     const tracks = pair('fade');
     tracks[0].rotation = 45;
-    expect(row(tracks, 45).layers[1]).toMatchObject({ ghost: true, rotate: 45 });
+    tracks[0].flipX = true;
+    expect(row(tracks, 45).layers[1]).toMatchObject({ ghost: true, rotate: 45, flipX: true });
   });
 
   it('ends after the transition duration', () => {
@@ -101,6 +102,9 @@ describe('transitions', () => {
   it('wipes the previous clip with a growing crop', () => {
     const [, ghost] = row(pair('wipe'), 45).layers;
     expect(ghost).toMatchObject({ ghost: true, crop: { left: 0, right: 50 }});
+    const flipped = pair('wipe');
+    flipped[0].flipX = true;
+    expect(row(flipped, 45).layers[1]).toMatchObject({ crop: { left: 50, right: 0 }});
   });
 
   it('keeps playing the previous clip past its end and pushes it out', () => {
@@ -147,5 +151,13 @@ describe('transitions', () => {
       { frame: 30, centerX: 0, centerY: 0, scale: 100, opacity: 100, rotation: 60 }
     ];
     expect(buildScene([track], 15, size).layers[0]).toMatchObject({ rotate: 30 });
+  });
+
+  it('flips the clip only on the chosen axes', () => {
+    const track = video();
+    expect(buildScene([track], 0, size).layers[0].flipX).toBeUndefined();
+    track.flipX = true;
+    expect(buildScene([track], 0, size).layers[0]).toMatchObject({ flipX: true });
+    expect(buildScene([track], 0, size).layers[0].flipY).toBeUndefined();
   });
 });
