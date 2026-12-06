@@ -220,7 +220,8 @@ function smilActive(animation: SVGAnimationElement, time: number) {
   const repeatCount = animation.getAttribute('repeatCount');
   const repeatDur = animation.getAttribute('repeatDur');
   const repeats = repeatCount === 'indefinite' || (repeatCount === null && repeatDur !== null) ? Infinity : Number(repeatCount) || 1;
-  const limit = repeatDur === null || repeatDur === 'indefinite' ? Infinity : clockSeconds(repeatDur);
+  // 非正数的 repeatDur 无效，浏览器会忽略
+  const limit = repeatDur === null || repeatDur === 'indefinite' || !(clockSeconds(repeatDur) > 0) ? Infinity : clockSeconds(repeatDur);
   return time < start + Math.min(simple * repeats, limit);
 }
 
