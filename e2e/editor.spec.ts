@@ -183,7 +183,7 @@ async function addMedia(page: Page, name = 'sample.mp4') {
 
 async function expectImported(page: Page) {
   await expect(page.locator(tracks)).toHaveCount(1);
-  await expect.poll(() => page.locator('#player canvas').first()
+  await expect.poll(() => page.locator('#player .move-target canvas').first()
     .evaluate((element: HTMLCanvasElement) => {
     const copy = document.createElement('canvas');
     copy.width = 160;

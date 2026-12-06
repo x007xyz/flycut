@@ -2,10 +2,12 @@
   <div
       id="player"
       ref="moveContainer"
-      class="absolute left-0 right-0 top-0 bottom-0 m-auto bg-black"
+      class="absolute left-0 right-0 top-0 bottom-0 m-auto"
+      :style="{ background: scene.background }"
   >
     <!-- 只裁剪画面，Moveable 控制框在裁剪层之外，元素超出画布时仍可缩放 -->
     <div class="absolute inset-0 overflow-hidden">
+    <canvas v-show="scene.backdrop" ref="backdropCanvas" class="absolute inset-0 h-full w-full pointer-events-none" data-testid="canvas-backdrop" />
     <div
         v-for="(item, index) in targetList"
         :key="item.id"
@@ -64,8 +66,8 @@
   import { ref, nextTick, reactive, computed, watch, onBeforeUnmount, toRaw } from 'vue';
   import { usePlayerState } from '@/stores/playerState';
   import { useTrackState } from '@/stores/trackState';
-  import { buildScene, croppedRect, frameKey, hasTransition, hiddenClips, lockedClips, previousClips, type Crop, type Layer, type Mask, type Track } from '@/render/scene';
-  import { drawLayer, loadFrameSources, maskClipPath } from '@/render/drawFrame';
+  import { buildScene, croppedRect, frameKey, hasTransition, hiddenClips, lockedClips, previousClips, type Crop, type Layer, type Mask, type Scene, type Track } from '@/render/scene';
+  import { drawBackdrop, drawLayer, loadFrameSources, maskClipPath, type FrameSources } from '@/render/drawFrame';
   import { textBleed } from '@/render/text';
   import { textureVersion } from '@/render/textures';
   import { fontVersion } from '@/utils/fonts';
@@ -137,7 +139,7 @@
     // 同一行的剪切点处只显示后一个片段，与导出一致；后一个片段带转场时前一个片段仍在上方
     const tracks = trackStore.trackList.flatMap(({ list }) => (list as Track[])
       .filter(track => track.end !== frame || !list.some(other => other.start === frame && !hasTransition(other))));
-    return buildScene(tracks, frame, { width: store.playerWidth, height: store.playerHeight }, { includeEnd: true, previous: previousClips(trackStore.trackList as { list: Track[] }[]), hidden: hiddenClips(trackStore.trackList as { list: Track[] }[]) });
+    return buildScene(tracks, frame, { width: store.playerWidth, height: store.playerHeight }, { includeEnd: true, previous: previousClips(trackStore.trackList as { list: Track[] }[]), hidden: hiddenClips(trackStore.trackList as { list: Track[] }[]), background: store.canvasBackground });
   });
   const trackIndex = computed(() => {
     const index = new Map<string, { lineIndex: number, itemIndex: number, track: VideoTrack | ImageTrack | TextTrack }>();
@@ -187,6 +189,22 @@
     else canvases.delete(id);
   }
   const painted = { key: '' };
+  const backdropCanvas = ref<HTMLCanvasElement>();
+  function paintBackdrop(current: Scene, images: FrameSources['images'], ratio: number) {
+    const canvas = backdropCanvas.value;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx || !current.backdrop) return;
+    const width = Math.max(1, Math.round(current.width * ratio));
+    const height = Math.max(1, Math.round(current.height * ratio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawBackdrop(ctx, current, images, ratio);
+  }
   async function paintLatest() {
     if (store.ingLoadingCount !== 0) return;
     const current = toRaw(scene.value);
@@ -221,6 +239,7 @@
         ctx.setTransform(scaleX, 0, 0, scaleY, -x * scaleX, -y * scaleY);
         drawLayer(ctx, layer, sources.images[index]);
       });
+      paintBackdrop(current, sources.images, ratio);
       // eslint-disable-next-line require-atomic-updates -- 同一时间只有一次绘制
       painted.key = key;
     } finally {

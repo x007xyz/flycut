@@ -177,3 +177,20 @@ describe('transitions', () => {
     expect(buildScene([track], 0, size).layers[0].flipY).toBeUndefined();
   });
 });
+
+describe('canvas background', () => {
+  it('fills the canvas with the bottom clip, enlarged and blurred', () => {
+    const bottom = video();
+    bottom.id = 'bottom';
+    const top = video();
+    top.id = 'top';
+    const scene = buildScene([top, bottom], 0, size, { background: { kind: 'blur' }});
+    expect(scene.backdrop?.clipId).toBe('bottom');
+    const rect = scene.backdrop!.rect;
+    expect(rect.width).toBeGreaterThanOrEqual(size.width);
+    expect(rect.height).toBeGreaterThanOrEqual(size.height);
+    expect(rect.x + rect.width / 2).toBeCloseTo(size.width / 2);
+    expect(buildScene([top], 0, size, { background: { kind: 'color', color: '#336699' }})).toMatchObject({ background: '#336699' });
+    expect(buildScene([top], 0, size).backdrop).toBeUndefined();
+  });
+});

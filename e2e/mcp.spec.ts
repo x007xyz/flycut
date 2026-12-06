@@ -66,6 +66,12 @@ test('the local MCP server edits the project open in the browser', async({ page 
     expect(await call('update_clip', { clipId: text.id, adjust: { hue: 10 }, bold: true, align: 'center' })).toMatchObject({ adjust: { hue: 10 }, bold: true, italic: false, align: 'center' });
     expect(await call('update_clip', { clipId: video.id, transition: { kind: 'wipe' }})).toMatchObject({ transition: { kind: 'wipe', duration: 0.5 }});
     await expect(call('update_clip', { clipId: video.id, transition: { kind: 'twirl' }})).rejects.toThrow('arguments.transition.kind must be one of');
+    expect(await call('set_canvas', { background: { kind: 'color', color: '#224466' }})).toMatchObject({ ratio: '9:16', background: { kind: 'color', color: '#224466' }});
+    await expect(page.locator('#player')).toHaveCSS('background-color', 'rgb(34, 68, 102)');
+    await expect(call('set_canvas', { background: { kind: 'color', color: 'red' }})).rejects.toThrow('arguments.background.color');
+    expect(await call('set_canvas', { background: { kind: 'blur' }})).toMatchObject({ background: { kind: 'blur' }});
+    await expect(page.getByTestId('canvas-backdrop')).toBeVisible();
+    expect((await call('get_timeline')).canvas.background).toEqual({ kind: 'blur' });
     expect(await call('update_clip', { clipId: video.id, mask: { shape: 'heart', invert: true }})).toMatchObject({ mask: { shape: 'heart', size: 60, invert: true }});
     expect(await call('update_clip', { clipId: text.id, mask: { shape: 'rect' }})).toMatchObject({ mask: { shape: 'rect', size: 60, invert: false }});
     await expect(call('update_clip', { clipId: video.id, bold: true })).rejects.toThrow('apply to text clips');

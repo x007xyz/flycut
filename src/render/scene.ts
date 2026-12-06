@@ -1,3 +1,4 @@
+import { backgroundColor, defaultBackground, type CanvasBackground } from '@/data/canvas';
 import type { AudioTrack } from '@/class/AudioTrack';
 import { ImageTrack } from '@/class/ImageTrack';
 import type { TextTrack } from '@/class/TextTrack';
@@ -89,6 +90,8 @@ export interface Scene {
   width: number,
   height: number,
   background: string,
+  /** 模糊背景：铺满画布的 clipId 片段画面，和该片段的图层共用同一帧素材 */
+  backdrop?: { clipId: string, rect: Rect, blur: number, filter?: string },
   layers: Layer[]
 }
 
@@ -217,7 +220,8 @@ export interface SceneOptions {
   includeEnd?: boolean,
   previous?: ReadonlyMap<string, Track>,
   /** 隐藏轨道上的片段，见 hiddenClips */
-  hidden?: ReadonlySet<string>
+  hidden?: ReadonlySet<string>,
+  background?: CanvasBackground
 }
 
 type FlaggedLine = { list: Track[], locked?: boolean, visible?: boolean, muted?: boolean };
@@ -229,7 +233,22 @@ export const mutedClips = (lines: FlaggedLine[]) => clipsWhere(lines, line => li
 /** 锁定轨道上的片段：画布上不能选中和拖动 */
 export const lockedClips = (lines: FlaggedLine[]) => clipsWhere(lines, line => line.locked);
 
-export function buildScene(tracks: Track[], frame: number, size: Size, { includeEnd = false, previous: before, hidden }: SceneOptions = {}): Scene {
+// 最底层的视频或图片按比例放大到盖满画布
+function backdropOf(layers: Layer[], { width, height }: Size): Scene['backdrop'] {
+  const bottom = layers.find(layer => layer.kind !== 'text' && !layer.ghost);
+  if (!bottom || bottom.kind === 'text' || !bottom.rect.width || !bottom.rect.height) return undefined;
+  const fit = Math.max(width / bottom.rect.width, height / bottom.rect.height) * 1.1;
+  const w = bottom.rect.width * fit;
+  const h = bottom.rect.height * fit;
+  return {
+    clipId: bottom.clipId,
+    rect: { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h },
+    blur: Math.max(width, height) / 40,
+    ...(bottom.filter ? { filter: bottom.filter } : {})
+  };
+}
+
+export function buildScene(tracks: Track[], frame: number, size: Size, { includeEnd = false, previous: before, hidden, background = defaultBackground() }: SceneOptions = {}): Scene {
   const layers: Layer[] = [];
   const shown = new Set<string>();
   for (const track of tracks) {
@@ -244,7 +263,8 @@ export function buildScene(tracks: Track[], frame: number, size: Size, { include
       if (ghost) layers.splice(1, 0, ghost);
     }
   }
-  return { ...size, background: 'black', layers };
+  const backdrop = background.kind === 'blur' ? backdropOf(layers, size) : undefined;
+  return { ...size, background: backgroundColor(background), ...(backdrop ? { backdrop } : {}), layers };
 }
 
 // 相同 key 的场景绘制结果相同，可跳过重绘
