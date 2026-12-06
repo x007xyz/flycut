@@ -55,6 +55,7 @@
   import { assetDragType, ensurePoster, importMedia, insertAsset, mediaAccept } from '@/utils/importMedia';
   import { useResourceState } from '@/stores/resourceStore';
   import { useProjectState } from '@/stores/projectState';
+  import { usePlayerState } from '@/stores/playerState';
   import { useTrackState } from '@/stores/trackState';
   import type { AssetKind, AssetRecord } from '@/storage/assets';
 
@@ -97,6 +98,9 @@
     [tracks.trackList, ...tracks.historyLines(), clipboard].forEach(lines => lines.forEach(({ list }) => list.forEach(track => {
       if (track.type !== 'text') used.add((track as { source: { id: string }}).source.id);
     })));
+    // 刚选的背景图片可能还没自动保存进工程
+    const background = usePlayerState().canvasBackground;
+    if (background.kind === 'image') used.add(background.image.id);
     return used;
   }
 
