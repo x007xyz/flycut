@@ -294,7 +294,9 @@ async function writeBytes(writable: WritableStream<StreamTargetChunk>, data: Uin
 async function renderGif(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, previous, hidden, background }: RenderOptions) {
   const { fps, maxSeconds } = gifOptions;
   const { width, height } = gifSize(playerSize);
-  const frameCount = Math.ceil(Math.min(timelineSeconds(tracks), maxSeconds) * fps);
+  // 用时间轴帧整数计算，避免浮点误差多出一帧落在时间轴末尾的空白画面
+  const endFrame = Math.min(Math.max(0, ...tracks.map(track => track.end)), maxSeconds * baseFps);
+  const frameCount = Math.ceil(endFrame * fps / baseFps);
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('ctx is null');
