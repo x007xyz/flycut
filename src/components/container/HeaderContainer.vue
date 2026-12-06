@@ -253,10 +253,11 @@
 
   async function exportProject() {
     const lines = captureTimeline(trackState.trackList);
-    const json = encodeDraft(lines, trackState.trackScale, playerState.playStartFrame, playerState.canvasRatio, playerState.canvasBackground, useMarkerState().list);
+    const background = playerState.canvasBackground;
+    const json = encodeDraft(lines, trackState.trackScale, playerState.playStartFrame, playerState.canvasRatio, background, useMarkerState().list);
     const name = project.current?.name ?? t('工程');
     const { packProject } = await import('@/storage/projectPackage');
-    download(await packProject(name, json, assetIdsOf(lines, playerState.canvasBackground)), `${name}.flycut`);
+    download(await packProject(name, json, assetIdsOf(lines, background)), `${name}.flycut`);
   }
 
   async function exportJianying() {
