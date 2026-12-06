@@ -74,6 +74,25 @@ describe('reverse, freeze frame and curve speed', () => {
     expect(video.offsetL).toBe(video.start);
   });
 
+  it('removes the whole trim when dragged to the media limit', () => {
+    setActivePinia(createPinia());
+    const store = useTrackState();
+    const video = new VideoTrack(source, 30);
+    video.offsetL = 30;
+    video.end -= 30;
+    store.addTrack(video);
+    store.selectTrackById(video.id);
+    store.setSpeed(4);
+    const doc = toDocument(store.trackList);
+    const [clip] = doc.tracks[0].clips;
+    if (clip.trim) {
+      clip.startMs -= clip.trim.startMs;
+      clip.trim.startMs = 0;
+    }
+    applyDocument(store.trackList, doc);
+    expect(video.offsetL).toBe(0);
+  });
+
   it('keeps the frozen picture when the freeze is trimmed', () => {
     setActivePinia(createPinia());
     const store = useTrackState();
