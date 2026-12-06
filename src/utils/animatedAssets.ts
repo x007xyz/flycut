@@ -200,7 +200,7 @@ function snapshot(svg: SVGSVGElement) {
   // 被 <use> 引用的元素会从各个实例继承颜色，不能把定义处的计算值写死
   const referenced = [...svg.querySelectorAll<SVGUseElement>('use')].map(use => {
     const href = use.href.baseVal;
-    return href.startsWith('#') ? svg.querySelector(`#${CSS.escape(href.slice(1))}`) : null;
+    return href.length > 1 && href.startsWith('#') ? svg.querySelector(`#${CSS.escape(href.slice(1))}`) : null;
   });
   const shared = (element: Element) => Boolean(element.closest('defs, symbol')) || referenced.some(target => target?.contains(element));
   live.forEach((element, position) => {
