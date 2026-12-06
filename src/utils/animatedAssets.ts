@@ -132,12 +132,18 @@ export async function renderLottie(file: File) {
   }
 }
 
-/** 一轮动画的时长：SMIL 取各动画单次时长，CSS 取延迟加单次（有限次数时加上全部次数） */
+/** 一轮动画的时长：SMIL 取开始时间加单次时长，CSS 取延迟加单次（有限次数时加上全部次数） */
 function animationSeconds(svg: SVGSVGElement, css: Animation[]) {
   let seconds = 0;
   svg.querySelectorAll<SVGAnimationElement>('animate, animateTransform, animateMotion, set').forEach(element => {
+    let start = 0;
     try {
-      seconds = Math.max(seconds, element.getSimpleDuration());
+      start = element.getStartTime();
+    } catch {
+      // 还没有确定的开始时间（如等待事件触发），按 0 计
+    }
+    try {
+      seconds = Math.max(seconds, start + element.getSimpleDuration());
     } catch {
       // 时长为 indefinite
     }
