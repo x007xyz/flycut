@@ -4,7 +4,7 @@ import { defaultAnimations, type ClipAnimations } from '@/render/animation';
 import type { Keyframe } from '@/render/keyframes';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
-import { rateAt, sliceCurve, sourceFrameAt, type SpeedPoint } from '@/render/speed';
+import { forwardAt, rateAt, sliceCurve, sourceFrameAt, type SpeedPoint } from '@/render/speed';
 import { clipGainAt, playAtSpeed, releaseElementGain, setElementGain } from '@/utils/audioGain';
 
 export interface VideoSource {
@@ -132,7 +132,7 @@ export class VideoTrack implements BaseTractItem {
     copy.speed = this.speed;
     copy.reversed = this.reversed;
     // 倒放时前半段是素材的后一部分
-    const boundary = this.reversed ? sourceFrameAt(this, cutFrame) + rateAt(this, cutFrame) : sourceFrameAt(this, cutFrame);
+    const boundary = this.reversed ? this.offsetL + forwardAt(this, this.end) - forwardAt(this, cutFrame) : sourceFrameAt(this, cutFrame);
     copy.offsetL = this.reversed ? this.offsetL : boundary;
     copy.offsetR = this.reversed ? this.frameCount - boundary : this.offsetR;
     if (this.speedCurve) {

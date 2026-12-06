@@ -65,28 +65,21 @@ export interface Timed {
 /** 片段的平均速度：时间轴长度 = 素材长度 / 平均速度 */
 export const effectiveSpeed = ({ speed = 1, speedCurve }: Timed) => speed * (speedCurve ? curveMean(speedCurve) : 1);
 
-/** 时间轴帧对应的素材帧（不限制在片段范围内） */
-export function sourceFrameAt(track: Timed, frame: number) {
-  const { start, end, offsetL = 0, speed = 1, speedCurve, reversed } = track;
+/** 正放时从片段起点到时间轴帧走过的素材帧数（片段外按两端的速度线性延伸） */
+export function forwardAt(track: Timed, frame: number) {
+  const { start, end, speed = 1, speedCurve } = track;
+  if (!speedCurve) return (frame - start) * speed;
   const length = Math.max(end - start, 1);
-  let forward = (frame - start) * speed;
-  if (speedCurve) {
-    const p = (frame - start) / length;
-    const inside = Math.min(Math.max(p, 0), 1);
-    // 片段外按两端的速度线性延伸
-    forward = length * speed * curveArea(speedCurve, inside) + (p - inside) * length * speed * curveRate(speedCurve, inside);
-  }
-  if (!reversed) return offsetL + forward;
-  // 倒放从可见区间的最后一帧开始
-  return offsetL + length * effectiveSpeed(track) - forward - effectiveSpeed(track);
+  const p = (frame - start) / length;
+  const inside = Math.min(Math.max(p, 0), 1);
+  return length * speed * (curveArea(speedCurve, inside) + (p - inside) * curveRate(speedCurve, inside));
 }
 
-/** 素材帧对应的时间轴帧，sourceFrameAt 的反函数 */
-export function timelineFrameAt(track: Timed, sourceFrame: number) {
-  const { start, end, offsetL = 0, speed = 1, speedCurve, reversed } = track;
-  const length = Math.max(end - start, 1);
-  const forward = reversed ? length * effectiveSpeed(track) - effectiveSpeed(track) - (sourceFrame - offsetL) : sourceFrame - offsetL;
+/** forwardAt 的反函数 */
+function forwardFrame(track: Timed, forward: number) {
+  const { start, end, speed = 1, speedCurve } = track;
   if (!speedCurve) return start + forward / speed;
+  const length = Math.max(end - start, 1);
   const total = length * speed * curveMean(speedCurve);
   if (forward <= 0) return start + forward / (speed * curveRate(speedCurve, 0));
   if (forward >= total) return end + (forward - total) / (speed * curveRate(speedCurve, 1));
@@ -98,6 +91,18 @@ export function timelineFrameAt(track: Timed, sourceFrame: number) {
     else high = mid;
   }
   return start + (low + high) / 2 * length;
+}
+
+/** 时间轴帧对应的素材帧（不限制在片段范围内）；倒放时第 f 帧对应正放第 f + 1 帧之前的位置，分割后两段仍能接上 */
+export function sourceFrameAt(track: Timed, frame: number) {
+  const { end, offsetL = 0, reversed } = track;
+  return reversed ? offsetL + forwardAt(track, end) - forwardAt(track, frame + 1) : offsetL + forwardAt(track, frame);
+}
+
+/** 素材帧对应的时间轴帧，sourceFrameAt 的反函数 */
+export function timelineFrameAt(track: Timed, sourceFrame: number) {
+  const { end, offsetL = 0, reversed } = track;
+  return reversed ? forwardFrame(track, forwardAt(track, end) - (sourceFrame - offsetL)) - 1 : forwardFrame(track, sourceFrame - offsetL);
 }
 
 /** 时间轴帧处每帧推进的素材帧数 */
