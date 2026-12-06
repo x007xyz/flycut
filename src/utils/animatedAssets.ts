@@ -238,7 +238,7 @@ function snapshot(svg: SVGSVGElement) {
   return new XMLSerializer().serializeToString(clone);
 }
 
-const localUrls = (css: string) => css.replace(/url\(\s*(['"]?)(?!#|data:)[^)]*\)/gi, 'none');
+const localUrls = (css: string) => css.replace(/url\((?!\s*['"]?\s*(?:#|data:))[^)]*\)/gi, 'none');
 
 async function loadSvg(markup: string) {
   const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
