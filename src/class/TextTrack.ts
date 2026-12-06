@@ -89,6 +89,7 @@ export class TextTrack implements BaseTractItem {
   mask: Mask = noMask();
   // 不透明度百分比；有关键帧时位置、缩放和不透明度按关键帧变化，关键帧按片段内的帧记录
   opacity = 100;
+  rotation = 0;
   keyframes: Keyframe[] = [];
   constructor(source: TextSource, curFrame: number) {
     // 设置ID
@@ -164,7 +165,7 @@ export class TextTrack implements BaseTractItem {
     Object.assign(copy, {
       _content: this._content, _fontSize: this._fontSize, _fontFamily: this._fontFamily, _bold: this._bold, _italic: this._italic, align: this.align,
       effect: cloneDeep(this.effect), name: this.name,
-      centerX: this.centerX, centerY: this.centerY, scale: this.scale, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity,
+      centerX: this.centerX, centerY: this.centerY, scale: this.scale, rotation: this.rotation, adjust: { ...this.adjust }, mask: { ...this.mask }, opacity: this.opacity,
       keyframes: this.keyframes.map(keyframe => ({ ...keyframe, frame: keyframe.frame - shift }))
     });
     // 入场动画留在前半段，出场动画移到后半段

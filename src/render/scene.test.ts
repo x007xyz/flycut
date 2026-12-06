@@ -88,6 +88,12 @@ describe('transitions', () => {
     expect(layers[1]).toMatchObject({ ghost: true, time: 1.5, motion: { opacity: 0.5 }});
   });
 
+  it('keeps the rotation of the previous clip while it transitions out', () => {
+    const tracks = pair('fade');
+    tracks[0].rotation = 45;
+    expect(row(tracks, 45).layers[1]).toMatchObject({ ghost: true, rotate: 45 });
+  });
+
   it('ends after the transition duration', () => {
     expect(row(pair('fade'), 60).layers.map(layer => layer.clipId)).toEqual(['b']);
   });
@@ -128,5 +134,18 @@ describe('transitions', () => {
     ];
     const [layer] = buildScene([track], 15, size).layers;
     expect(layer).toMatchObject({ rect: { x: 15 + 180 * 0.125, y: 320 * 0.125, width: 180 * 0.75, height: 320 * 0.75 }, motion: { opacity: 0.75 }});
+  });
+
+  it('rotates the clip along its keyframes and leaves unrotated clips alone', () => {
+    const track = video();
+    track.end = 60;
+    expect(buildScene([track], 0, size).layers[0].rotate).toBeUndefined();
+    track.rotation = 30;
+    expect(buildScene([track], 0, size).layers[0]).toMatchObject({ rotate: 30 });
+    track.keyframes = [
+      { frame: 0, centerX: 0, centerY: 0, scale: 100, opacity: 100, rotation: 0 },
+      { frame: 30, centerX: 0, centerY: 0, scale: 100, opacity: 100, rotation: 60 }
+    ];
+    expect(buildScene([track], 15, size).layers[0]).toMatchObject({ rotate: 30 });
   });
 });

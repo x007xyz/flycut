@@ -19,7 +19,7 @@
           left: `${item.left}px`,
           width: `${item.w}px`,
           height: `${item.h}px`,
-          transform: `translate(${item.x}px, ${item.y}px) scale(${item.scale})`,
+          transform: `translate(${item.x}px, ${item.y}px) rotate(${item.rotate}deg) scale(${item.scale})`,
           pointerEvents: item.crop || item.mask || item.ghost ? 'none' : undefined
         }"
         class="move-target absolute"
@@ -51,6 +51,9 @@
         @scaleStart="startTransform"
         @scale="onScale"
         @scaleEnd="endTransform"
+        @rotateStart="startRotate"
+        @rotate="onRotate"
+        @rotateEnd="endTransform"
     />
   </div>
 </template>
@@ -97,6 +100,7 @@
     h: number;
     pad: number;
     scale: number;
+    rotate: number;
     left: number;
     top: number;
     motion?: Layer['motion'];
@@ -111,13 +115,16 @@
     return { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, clipPath };
   }
   // 动画只作用在画面上，Moveable 拖拽的元素保持片段的基础位置；与导出的 drawFrame 变换一致
-  function motionStyle({ motion, scale, pad, w, h }: TargetItem) {
+  // 元素已带片段的旋转，动画位移先转回画布方向，和导出一样不随片段旋转
+  function motionStyle({ motion, scale, rotate, pad, w, h }: TargetItem) {
     if (!motion) return {};
+    const unrotate = rotate ? `rotate(${-rotate}deg) ` : '';
+    const rerotate = rotate ? ` rotate(${rotate}deg)` : '';
     return {
       opacity: motion.opacity,
       filter: motion.blur > 0 ? `blur(${motion.blur / scale}px)` : undefined,
       transformOrigin: `${pad + w / 2}px ${pad + h / 2}px`,
-      transform: `translate(${motion.x / scale}px, ${motion.y / scale}px) rotate(${motion.rotate}deg) scale(${motion.scale})`
+      transform: `${unrotate}translate(${motion.x / scale}px, ${motion.y / scale}px)${rerotate} rotate(${motion.rotate}deg) scale(${motion.scale})`
     };
   }
   // 预览即 DOM：每个可见图层是一个元素，画面绘制在元素内的 canvas 上，Moveable 直接拖拽该元素
@@ -152,6 +159,7 @@
         id: track.id,
         kind: layer.kind,
         scale,
+        rotate: pose.rotation,
         x: pose.centerX,
         y: pose.centerY,
         w: track.width,
@@ -177,7 +185,7 @@
     const current = toRaw(scene.value);
     const ratio = (window.devicePixelRatio || 1) * props.zoom;
     // 动画变换由 CSS 完成，不需要重绘画面
-    const key = `${ratio}:${fontVersion.value}:${textureVersion.value}:${frameKey({ ...current, layers: current.layers.map(({ motion, ...layer }) => layer as Layer) })}`;
+    const key = `${ratio}:${fontVersion.value}:${textureVersion.value}:${frameKey({ ...current, layers: current.layers.map(({ motion, rotate, ...layer }) => layer as Layer) })}`;
     if (key === painted.key) return;
     const sources = await loadFrameSources(current);
     try {
@@ -263,6 +271,21 @@
     const { lineindex, itemindex } = target.dataset;
     const newScale = Math.max(Math.round(scale[0] * 100), 1);
     setPose(visualTrack(lineindex, itemindex), store.playStartFrame, { scale: newScale });
+    target.style.transform = transform;
+  }
+  // Moveable 的旋转从 0 开始累计，需要加上片段拖动前的角度
+  let rotateFrom = 0;
+  function startRotate({ target }: Record<string, any>) {
+    const { lineindex, itemindex } = target.dataset;
+    rotateFrom = poseAt(visualTrack(lineindex, itemindex), store.playStartFrame).rotation;
+    startTransform();
+  }
+  function onRotate(params: Record<string, any>) {
+    const { target, dist, transform } = params;
+    const { lineindex, itemindex } = target.dataset;
+    // 不折回 ±180°，关键帧之间按拖动的方向转
+    const rotation = rotateFrom + dist;
+    setPose(visualTrack(lineindex, itemindex), store.playStartFrame, { rotation: Math.round(rotation * 10) / 10 });
     target.style.transform = transform;
   }
   function mousedown(event: MouseEvent | TouchEvent, eleid: string) {
