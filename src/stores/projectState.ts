@@ -11,6 +11,8 @@ export const useProjectState = defineStore('projectState', () => {
   const projects = ref<ProjectMeta[]>([]);
   // 由自动保存注册，切换工程前先把当前工程写入 OPFS
   let flush: () => Promise<void> = async() => {};
+  // 最近一次写入 OPFS 失败时的错误，写入成功后清空
+  const saveError = ref<unknown>();
 
   function setFlush(handler: () => Promise<void>) {
     flush = handler;
@@ -38,15 +40,23 @@ export const useProjectState = defineStore('projectState', () => {
     return { meta, created };
   }
 
-  async function switchTo(id: string) {
+  async function save() {
     await flush();
-    localStorage.setItem(currentProjectKey, id);
-    window.location.reload();
+    if (saveError.value) throw new Error('Could not save the project; check the browser storage space');
   }
 
-  async function create(name = defaultProjectName) {
+  /** deferReload：先让调用方（如 MCP 命令）返回结果再刷新页面 */
+  async function switchTo(id: string, { deferReload = false } = {}) {
+    await flush();
+    localStorage.setItem(currentProjectKey, id);
+    if (deferReload) setTimeout(() => window.location.reload(), 300);
+    else window.location.reload();
+  }
+
+  async function create(name = defaultProjectName, options?: { deferReload?: boolean }) {
     const meta = await projectStore.create(name);
-    await switchTo(meta.id);
+    await switchTo(meta.id, options);
+    return meta;
   }
 
   async function rename(name: string) {
@@ -66,5 +76,5 @@ export const useProjectState = defineStore('projectState', () => {
     window.location.reload();
   }
 
-  return { current, projects, setFlush, refresh, openLast, switchTo, create, rename, removeCurrent };
+  return { current, projects, saveError, setFlush, refresh, openLast, save, switchTo, create, rename, removeCurrent };
 });

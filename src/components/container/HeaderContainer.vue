@@ -153,6 +153,7 @@
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
   import { usePlayerState } from '@/stores/playerState';
+  import { buildCurrentJianyingDraft, jianyingRootKey } from '@/utils/jianyingExport';
   import { useMarkerState } from '@/stores/markerState';
   import { backgroundColor, canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
   import { isExportSupported, renderTimeline, type Track } from '@/utils/renderTimeline';
@@ -227,8 +228,6 @@
     download(await packProject(name, json, assetIdsOf(lines)), `${name}.flycut`);
   }
 
-  const jianyingRootKey = 'flycut.jianyingRoot';
-
   async function exportJianying() {
     const value = await promptDialog(t('导出剪映草稿'), {
       message: t('填写剪映的草稿位置（剪映“全局设置 → 草稿位置”），解压到这个目录后素材会自动链接。留空则导入剪映后需要手动重新链接素材。'),
@@ -239,17 +238,8 @@
     if (value === null) return;
     const draftRoot = value.trim();
     localStorage.setItem(jianyingRootKey, draftRoot);
-    const name = project.current?.name ?? t('工程');
-    const lines = toRaw(trackState.trackList).map(line => ({ list: toRaw(line.list).map(track => toRaw(track)) }));
-    const { buildJianyingDraft, safeName } = await import('@/jianying');
-    const { blob, skipped, animated } = await buildJianyingDraft(lines, {
-      name,
-      draftRoot,
-      player: { width: playerState.playerWidth, height: playerState.playerHeight },
-      canvas: outputSize({ width: playerState.playerWidth, height: playerState.playerHeight }),
-      background: toRaw(playerState.canvasBackground)
-    });
-    download(blob, `${safeName(name)}.zip`);
+    const { blob, skipped, animated, fileName } = await buildCurrentJianyingDraft(draftRoot);
+    download(blob, fileName);
     if (skipped.length) {
       alertDialog(t('剪映没有以下动画或效果的对应项，草稿中已省略，请在剪映中手动添加：{list}。其余动画已换成剪映内置的相近动画，缓动曲线不会保留。', { list: skipped.join('、') }), t('部分效果未导出'));
     } else if (animated) {

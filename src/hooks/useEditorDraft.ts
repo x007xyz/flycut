@@ -46,8 +46,14 @@ export function useEditorDraft() {
         project.current = await projectStore.save(project.current ?? meta, json, assets);
         if (localStorage.getItem(key) === json) localStorage.removeItem(key);
         saveWarning.value = '';
+        // eslint-disable-next-line require-atomic-updates -- 写入按顺序排队执行
+        project.saveError = undefined;
       } catch (error) {
         console.error(error);
+        // eslint-disable-next-line require-atomic-updates -- 写入按顺序排队执行
+        project.saveError = error;
+        // 下次保存时重新写入这份快照
+        if (saved === json) saved = '';
         saveWarning.value = t('无法自动保存工程，请检查浏览器的存储空间。');
       }
     });
