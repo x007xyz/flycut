@@ -344,6 +344,10 @@
         "muted": {
           "type": "boolean"
         },
+        "denoise": {
+          "type": "boolean",
+          "description": "Video and audio only. Filter hum and hiss and gate background noise in pauses."
+        },
         "volume": {
           "type": "number",
           "minimum": 0,

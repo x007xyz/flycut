@@ -23,7 +23,7 @@ type Visual = { adjust?: Adjust; transition?: Transition; mask?: Mask; opacity?:
 type Size = { width: number; height: number; crop?: Crop } & Visual;
 type Animations = { animations?: Partial<ClipAnimations> };
 // 音频片段的音量关键帧放在 trim 里，视频片段的关键帧（含音量）放在 placement 里
-type Trim = { offsetL: number; offsetR: number; silent?: boolean; volume?: number; fadeIn?: number; fadeOut?: number; speed?: number; keyframes?: Keyframe[]; speedCurve?: SpeedPoint[]; reversed?: boolean };
+type Trim = { offsetL: number; offsetR: number; silent?: boolean; denoise?: boolean; volume?: number; fadeIn?: number; fadeOut?: number; speed?: number; keyframes?: Keyframe[]; speedCurve?: SpeedPoint[]; reversed?: boolean };
 type MediaSource = AudioSource | ImageSource | VideoSource;
 
 type DraftTrack = Timing & (
@@ -74,16 +74,16 @@ function geometryOf(placement: Placement & Size): Placement & Size {
   };
 }
 
-function audioOf({ offsetL, offsetR, silent = false, volume = 100, fadeIn = 0, fadeOut = 0, speed = 1, keyframes }: Trim) {
-  return { offsetL, offsetR, silent, volume, fadeIn, fadeOut, speed, ...(keyframes?.length ? { keyframes: keyframes.map(keyframe => ({ ...keyframe })) } : {}) };
+function audioOf({ offsetL, offsetR, silent = false, denoise = false, volume = 100, fadeIn = 0, fadeOut = 0, speed = 1, keyframes }: Trim) {
+  return { offsetL, offsetR, silent, denoise, volume, fadeIn, fadeOut, speed, ...(keyframes?.length ? { keyframes: keyframes.map(keyframe => ({ ...keyframe })) } : {}) };
 }
 
 function captureBase(track: Track): DraftTrack {
   const { start, end, frameCount } = track;
   const timing = { start, end, frameCount };
   if (track instanceof AudioTrack || track instanceof VideoTrack) {
-    const { offsetL, offsetR, silent, volume, fadeIn, fadeOut, speed } = track;
-    const trim = { offsetL, offsetR, silent, volume, fadeIn, fadeOut, speed };
+    const { offsetL, offsetR, silent, denoise, volume, fadeIn, fadeOut, speed } = track;
+    const trim = { offsetL, offsetR, silent, volume, fadeIn, fadeOut, speed, ...(denoise ? { denoise } : {}) };
     if (track instanceof AudioTrack) {
       return { ...timing, type: 'audio', source: mediaReference(track.source), trim: audioOf({ ...trim, keyframes: track.keyframes }) };
     }
@@ -129,7 +129,7 @@ interface PackedClip {
   a?: number; t?: string; n?: string; st?: number;
   s: number; e: number; fc?: number;
   // 曲线变速 [x, y] 点列、倒放
-  sc?: number[][]; rv?: number;
+  sc?: number[][]; rv?: number; dn?: number;
   l?: number; r?: number; m?: 1;
   // 音量百分比、淡入淡出秒数
   vo?: number; fi?: number; fo?: number;
@@ -242,6 +242,7 @@ function pack({ trackScale, playhead, canvas, background, markers, lines }: Omit
       if (item.trim.offsetL) clip.l = item.trim.offsetL;
       if (item.trim.offsetR) clip.r = item.trim.offsetR;
       if (item.trim.silent) clip.m = 1;
+      if (item.trim.denoise) clip.dn = 1;
       if (item.trim.volume !== undefined && item.trim.volume !== 100) clip.vo = item.trim.volume;
       if (item.trim.fadeIn) clip.fi = item.trim.fadeIn;
       if (item.trim.fadeOut) clip.fo = item.trim.fadeOut;
@@ -351,6 +352,7 @@ function unpack(packed: Record<string, unknown>): Draft {
     if (type !== 'image') item.trim = { offsetL: clip.l ?? 0, offsetR: clip.r ?? 0, silent: clip.m === 1, volume: clip.vo ?? 100, fadeIn: clip.fi ?? 0, fadeOut: clip.fo ?? 0, speed: clip.sp ?? 1 };
     if (type === 'video' && Array.isArray(clip.sc)) (item.trim as Trim).speedCurve = clip.sc.map(point => (Array.isArray(point) ? { x: point[0], y: point[1] } : point));
     if (type === 'video' && clip.rv === 1) (item.trim as Trim).reversed = true;
+    if (type !== 'image' && clip.dn === 1) (item.trim as Trim).denoise = true;
     if (type === 'audio' && Array.isArray(clip.kf)) {
       (item.trim as Trim).keyframes = clip.kf.map((keyframe, index) => unpackEase(clip, Array.isArray(keyframe) ? { frame: keyframe[0], volume: keyframe[1] } : keyframe, index));
     }
@@ -439,6 +441,7 @@ function validTrack(track: unknown, type: string) {
   if (type === 'image' && track.playOffset !== undefined && !(Number.isFinite(track.playOffset) && (track.playOffset as number) >= 0)) return false;
   if (type !== 'image' && (!numbers(source, 'duration') || !record(trim) || !numbers(trim, 'offsetL', 'offsetR')
     || (trim.silent !== undefined && typeof trim.silent !== 'boolean')
+    || (trim.denoise !== undefined && typeof trim.denoise !== 'boolean')
     || ['volume', 'fadeIn', 'fadeOut'].some(key => trim[key] !== undefined && !(Number.isFinite(trim[key]) && (trim[key] as number) >= 0))
     || (trim.speed !== undefined && !(Number.isFinite(trim.speed) && (trim.speed as number) > 0))
     || (trim.keyframes !== undefined && !validKeyframes(trim.keyframes, 'frame', 'volume'))

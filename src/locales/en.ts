@@ -154,6 +154,7 @@ const en: Record<string, string> = {
   基础: 'Basic',
   缩放: 'Scale',
   静音: 'Mute',
+  降噪: 'Noise reduction',
   音量: 'Volume',
   '淡入（秒）': 'Fade in (s)',
   '速度（倍）': 'Speed (×)',

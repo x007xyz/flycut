@@ -405,6 +405,7 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
       const curveSpeed = curve ? { id: uuid(), name: '自定义', speed_points: curve.map(({ x, y }) => ({ x: round(x), y: round(y / mean) })) } : null;
       materials.speeds.push({ curve_speed: curveSpeed, id: speedId, mode: curve ? 1 : 0, speed: speedOf(track), type: 'speed' });
       if (track instanceof VideoTrack && track.reversed) skipped.add('画面「倒放」');
+      if ((track instanceof VideoTrack || track instanceof AudioTrack) && track.denoise) skipped.add('声音「降噪」');
       if (track instanceof TextTrack) {
         type = 'text';
         segments.push(textEffects(animate({

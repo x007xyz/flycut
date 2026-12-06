@@ -20,6 +20,7 @@ import { encoderConfig, loadExportSettings, type ExportSettings } from './export
 import { stretchChannels } from './timeStretch';
 import { effectiveSpeed, sourceFrameAt, type SpeedPoint, type Timed } from '@/render/speed';
 import { audioDecoder, imageDecoder, videoDecoder, type MediaAsset } from './webcodecs';
+import { denoiseChain, loadDenoise } from './denoise';
 import { loadTextAssets } from './fonts';
 
 export type { Track };
@@ -57,7 +58,7 @@ export function sourceWindow(track: { start: number, end: number, offsetL: numbe
 
 type AudioBuffers = { buffers(from: number, to: number): AsyncIterable<{ buffer: AudioBuffer, timestamp: number }> };
 // curve 为曲线变速片段的时间映射，按映射重采样（音调随速度变化）
-export type AudioClip = ReturnType<typeof sourceWindow> & { sink: AudioBuffers, envelope: GainEnvelope, curve?: Timed };
+export type AudioClip = ReturnType<typeof sourceWindow> & { sink: AudioBuffers, envelope: GainEnvelope, curve?: Timed, denoise?: boolean };
 
 export async function audioClips(tracks: Track[], muted?: ReadonlySet<string>) {
   const clips: AudioClip[] = [];
@@ -70,7 +71,7 @@ export async function audioClips(tracks: Track[], muted?: ReadonlySet<string>) {
       : await videoDecoder.decode({ id: track.source.id });
     if (!asset.audioSink) continue;
     const curve = track instanceof VideoTrack && track.speedCurve ? { start: track.start, end: track.end, offsetL: track.offsetL, speed: track.speed, speedCurve: track.speedCurve } : undefined;
-    clips.push({ ...sourceWindow(track), sink: asset.audioSink, envelope: gainEnvelope(track), curve });
+    clips.push({ ...sourceWindow(track), sink: asset.audioSink, envelope: gainEnvelope(track), curve, denoise: track.denoise });
   }
   return clips;
 }
@@ -162,6 +163,8 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
     const gain = context.createGain();
     scheduleGain(gain.gain, envelope, clipStart, clipEnd, start);
     gain.connect(context.destination);
+    if (clip.denoise) await loadDenoise(context);
+    const input = clip.denoise ? denoiseChain(context, gain).input : gain;
     const sourceFrom = from + (clipStart - offset) * speed;
     const sourceTo = from + (clipEnd - offset) * speed;
     if (clip.curve) {
@@ -169,7 +172,7 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
       if (!curved) continue;
       const node = context.createBufferSource();
       node.buffer = curved;
-      node.connect(gain);
+      node.connect(input);
       node.start(clipStart - start);
       continue;
     }
@@ -178,7 +181,7 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
       if (!stretched) continue;
       const node = context.createBufferSource();
       node.buffer = stretched;
-      node.connect(gain);
+      node.connect(input);
       node.start(clipStart - start);
       continue;
     }
@@ -188,7 +191,7 @@ export async function mixAudio(clips: AudioClip[], start: number, end: number, {
       if (length <= 0) continue;
       const node = context.createBufferSource();
       node.buffer = buffer;
-      node.connect(gain);
+      node.connect(input);
       // offset 与 duration 以素材秒计，开始时间以时间轴秒计
       node.start(clipStart - start + Math.max(0, timestamp - sourceFrom) / speed, skip, length);
     }

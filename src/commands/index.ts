@@ -141,7 +141,7 @@ function describeClip(track: Track, line: number) {
   };
   if ('source' in track && 'id' in track.source) clip.assetId = track.source.id;
   if (track.type === 'video' || track.type === 'audio') {
-    Object.assign(clip, { trimStart: seconds(track.offsetL), trimEnd: seconds(track.offsetR), muted: Boolean(track.silent), volume: track.volume, fadeIn: track.fadeIn, fadeOut: track.fadeOut, speed: track.speed });
+    Object.assign(clip, { trimStart: seconds(track.offsetL), trimEnd: seconds(track.offsetR), muted: Boolean(track.silent), denoise: track.denoise, volume: track.volume, fadeIn: track.fadeIn, fadeOut: track.fadeOut, speed: track.speed });
     if (track instanceof VideoTrack) Object.assign(clip, { speedCurve: curveNameOf(track.speedCurve) === 'custom' ? track.speedCurve : curveNameOf(track.speedCurve), reversed: track.reversed });
   }
   if (track.type !== 'audio') {
@@ -331,13 +331,13 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().addTrack(track);
     return describeById(track.id);
   },
-  update_clip({ clipId, start, duration, x, y, scale, rotation, flipX, flipY, opacity, keyframes, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, speedCurve, reversed, content, fontSize, fill, stroke, bold, italic, align }) {
+  update_clip({ clipId, start, duration, x, y, scale, rotation, flipX, flipY, opacity, keyframes, crop, adjust, transition, mask, muted, denoise, volume, fadeIn, fadeOut, speed, speedCurve, reversed, content, fontSize, fill, stroke, bold, italic, align }) {
     const { track, line } = editableClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
     const isText = track instanceof TextTrack;
     if ((content ?? fontSize ?? fill ?? stroke ?? bold ?? italic ?? align) !== undefined && !isText) throw new Error('content, fontSize, fill, stroke, bold, italic and align apply to text clips');
-    if ((muted ?? volume ?? fadeIn ?? fadeOut ?? speed) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn, fadeOut and speed apply to video and audio clips');
+    if ((muted ?? denoise ?? volume ?? fadeIn ?? fadeOut ?? speed) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, denoise, volume, fadeIn, fadeOut and speed apply to video and audio clips');
     if ((speedCurve ?? reversed) !== undefined && !(track instanceof VideoTrack)) throw new Error('speedCurve and reversed apply to video clips');
     const curve = speedCurve === undefined ? undefined : curveArg(speedCurve);
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
@@ -421,6 +421,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     }
     if (track.type === 'video' || track.type === 'audio') {
       if (typeof muted === 'boolean') track.silent = muted;
+      if (typeof denoise === 'boolean') track.denoise = denoise;
       if (typeof volume === 'number') track.volume = volume;
       if (typeof fadeIn === 'number') track.fadeIn = fadeIn;
       if (typeof fadeOut === 'number') track.fadeOut = fadeOut;

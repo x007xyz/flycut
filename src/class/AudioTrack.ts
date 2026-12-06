@@ -26,6 +26,7 @@ export class AudioTrack implements BaseTractItem {
   // 播放速度倍数；裁剪量和 frameCount 以素材帧计
   speed = 1;
   silent = false;
+  denoise = false;
   // 音量百分比；淡入、淡出时长（秒）
   volume = 100;
   fadeIn = 0;
@@ -60,7 +61,7 @@ export class AudioTrack implements BaseTractItem {
       this.audio.currentTime = Math.max(this.offsetL + (currentFrame - this.start) * this.speed, 0) / baseFps;
       playAtSpeed(this.audio, this.speed);
     }
-    setElementGain(this.audio, clipGainAt(this, currentFrame / baseFps));
+    setElementGain(this.audio, clipGainAt(this, currentFrame / baseFps), this.denoise);
   }
   pause() {
     if (this.audio && !this.audio.paused) {
@@ -75,6 +76,7 @@ export class AudioTrack implements BaseTractItem {
     copy.offsetL = this.offsetL + (cutFrame - this.start) * this.speed;
     copy.offsetR = this.offsetR;
     copy.silent = this.silent;
+    copy.denoise = this.denoise;
     // 淡入留在前半段，淡出移到后半段
     copy.volume = this.volume;
     copy.keyframes = this.keyframes.map(keyframe => ({ ...keyframe }));
