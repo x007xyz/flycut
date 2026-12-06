@@ -7,7 +7,7 @@
   >
     <!-- 只裁剪画面，Moveable 控制框在裁剪层之外，元素超出画布时仍可缩放 -->
     <div class="absolute inset-0 overflow-hidden">
-    <canvas v-show="scene.backdrop" ref="backdropCanvas" class="absolute inset-0 h-full w-full pointer-events-none" data-testid="canvas-backdrop" />
+    <canvas v-show="scene.backdrop || scene.backgroundImage" ref="backdropCanvas" class="absolute inset-0 h-full w-full pointer-events-none" data-testid="canvas-backdrop" />
     <div
         v-for="(item, index) in targetList"
         :key="item.id"
@@ -190,10 +190,10 @@
   }
   const painted = { key: '' };
   const backdropCanvas = ref<HTMLCanvasElement>();
-  function paintBackdrop(current: Scene, images: FrameSources['images'], ratio: number) {
+  function paintBackdrop(current: Scene, sources: FrameSources, ratio: number) {
     const canvas = backdropCanvas.value;
     const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx || !current.backdrop) return;
+    if (!canvas || !ctx || (!current.backdrop && !current.backgroundImage)) return;
     const width = Math.max(1, Math.round(current.width * ratio));
     const height = Math.max(1, Math.round(current.height * ratio));
     if (canvas.width !== width || canvas.height !== height) {
@@ -203,7 +203,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawBackdrop(ctx, current, images, ratio);
+    drawBackdrop(ctx, current, sources, ratio);
   }
   async function paintLatest() {
     if (store.ingLoadingCount !== 0) return;
@@ -239,7 +239,7 @@
         ctx.setTransform(scaleX, 0, 0, scaleY, -x * scaleX, -y * scaleY);
         drawLayer(ctx, layer, sources.images[index]);
       });
-      paintBackdrop(current, sources.images, ratio);
+      paintBackdrop(current, sources, ratio);
       // eslint-disable-next-line require-atomic-updates -- 同一时间只有一次绘制
       painted.key = key;
     } finally {

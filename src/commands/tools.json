@@ -10,7 +10,7 @@
   },
   {
     "name": "set_canvas",
-    "description": "Change the canvas aspect ratio and/or background. background is { kind: \"color\", color: \"#rrggbb\" } or { kind: \"blur\" } (the bottom video or image, enlarged and blurred to fill the canvas). Returns the new canvas.",
+    "description": "Change the canvas aspect ratio and/or background. background is { kind: \"color\", color: \"#rrggbb\" }, { kind: \"blur\" } (the bottom video or image, enlarged and blurred to fill the canvas) or { kind: \"image\", assetId } (an image from list_assets, scaled to cover the canvas). Returns the new canvas.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -31,12 +31,16 @@
               "type": "string",
               "enum": [
                 "color",
-                "blur"
+                "blur",
+                "image"
               ]
             },
             "color": {
               "type": "string",
               "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "assetId": {
+              "type": "string"
             }
           },
           "required": [
