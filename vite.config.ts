@@ -60,7 +60,8 @@ export default defineConfig({
     ViteProxyServer()
   ],
   // 只在导入 Lottie 时按需加载；预先打包，开发时首次导入不会触发页面重载
-  optimizeDeps: { include: ['lottie-web/build/player/lottie_light_canvas'] },
+  // 素材导入时才按需加载，预先打包避免开发服务器首次加载时重新优化依赖并刷新页面
+  optimizeDeps: { include: ['fflate', 'lottie-web/build/player/lottie_light_canvas'] },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
