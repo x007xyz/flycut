@@ -36,6 +36,7 @@
     "clsx": "^2.1.1",
     "fflate": "0.8.2",
     "lodash-es": "^4.17.21",
+    "lottie-web": "5.13.0",
     "mediabunny": "1.66.5",
     "pinia": "^2.0.28",
     "reka-ui": "^2.12.0",

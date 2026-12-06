@@ -62,7 +62,13 @@ async function rasterizeSvg(file: File) {
 }
 
 async function prepareImage(file: File) {
-  if (file.type === 'image/svg+xml') return rasterizeSvg(file);
+  const animated = await import('./animatedAssets');
+  if (animated.isSvgFile(file)) {
+    const svg = file.type === 'image/svg+xml' ? file : new File([file], file.name, { type: 'image/svg+xml' });
+    const text = await svg.text();
+    return animated.isAnimatedSvg(text) ? animated.renderAnimatedSvg(text, svg.name) : rasterizeSvg(svg);
+  }
+  if (animated.isLottieFile(file)) return animated.renderLottie(file);
   const unsupported = !browserImage.test(file.type);
   if (!unsupported && await isAnimated(file)) return file;
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });

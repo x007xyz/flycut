@@ -124,7 +124,7 @@
   },
   {
     "name": "import_asset",
-    "description": "Import a video (MP4), image or audio file into the resource library from a URL the browser can fetch, or from base64 data. Returns the asset record.",
+    "description": "Import a video (MP4), image (including SVG and animated SVG), Lottie animation (.json/.lottie) or audio file into the resource library from a URL the browser can fetch, or from base64 data. SVG animations and Lottie are converted to animated PNG images. Returns the asset record.",
     "inputSchema": {
       "type": "object",
       "properties": {

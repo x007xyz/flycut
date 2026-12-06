@@ -16,7 +16,7 @@ export type MediaKind = AssetKind;
 
 export const assetDragType = 'application/x-flycut-asset';
 
-export const mediaAccept = '.mp4,.mov,.m4v,.webm,.mkv,video/*,image/*,audio/*';
+export const mediaAccept = '.mp4,.mov,.m4v,.webm,.mkv,.svg,.json,.lottie,video/*,image/*,audio/*';
 
 const posterWidth = 160;
 
@@ -29,6 +29,8 @@ const failures: Record<MediaKind, string> = {
 export function mediaKind(file: File): MediaKind | null {
   if (file.type.startsWith('audio/')) return 'audio';
   if (file.type.startsWith('image/')) return 'image';
+  // Lottie（.json / .lottie）和没有 MIME 类型的 SVG 在导入时转成动图
+  if (/\.(svg|json|lottie)$/i.test(file.name) || /json|lottie/.test(file.type)) return 'image';
   if (file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) return 'video';
   return null;
 }
