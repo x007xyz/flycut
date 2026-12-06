@@ -96,9 +96,15 @@ function baseSegment(materialId: string, track: Track, speedId: string, renderIn
 function timing(track: Track, sourceStart: number, sourceDuration?: number) {
   const start = us(track.start);
   const speed = speedOf(track);
-  let source = Math.round((us(track.end) - start) * speed);
-  if (sourceDuration !== undefined) source = Math.max(0, Math.min(source, Math.round(sourceDuration * 1e6) - us(sourceStart)));
-  return { target_timerange: { start, duration: Math.round(source / speed) }, source_timerange: { start: us(sourceStart), duration: source }};
+  let target = us(track.end) - start;
+  let source = Math.round(target * speed);
+  const remaining = sourceDuration === undefined ? Infinity : Math.max(0, Math.round(sourceDuration * 1e6) - us(sourceStart));
+  // 只有素材不够长时才按素材时长缩短，避免定格这类极慢片段因取整改变时长
+  if (source > remaining) {
+    source = remaining;
+    target = Math.round(source / speed);
+  }
+  return { target_timerange: { start, duration: target }, source_timerange: { start: us(sourceStart), duration: source }};
 }
 
 /** flycut 以画布中心为原点、向下为正；剪映以半个画布为单位、向上为正 */
