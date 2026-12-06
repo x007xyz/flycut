@@ -302,10 +302,15 @@ const handlers: Record<string, (args: Args) => unknown> = {
       throw new Error(`Unknown sticker or shape ${key}; stickers: ${stickers.map(item => item.name).join(', ')}; shapes: ${shapes.map(item => item.name).join(', ')}`);
     }
     if (color !== undefined && (typeof color !== 'string' || !CSS.supports('color', color))) throw new Error('color must be a CSS colour');
-    const track = await insertSticker(key, { color: typeof color === 'string' ? color : '#FFFFFF', outline: outline === true }, typeof start === 'number' ? frames(start) : undefined);
-    if (typeof duration === 'number' || typeof x === 'number' || typeof y === 'number') {
-      return handlers.update_clip({ clipId: track.id, duration, x, y });
-    }
+    // 时长和位置在加入时间轴前设置，按最终时长选轨道，一次撤销即可移除
+    const track = await insertSticker(key, { color: typeof color === 'string' ? color : '#FFFFFF', outline: outline === true }, typeof start === 'number' ? frames(start) : undefined, sticker => {
+      if (typeof duration === 'number') {
+        sticker.frameCount = Math.max(1, frames(duration));
+        sticker.end = sticker.start + sticker.frameCount;
+      }
+      if (typeof x === 'number') sticker.centerX = x;
+      if (typeof y === 'number') sticker.centerY = y;
+    });
     return describeById(track.id);
   },
   add_text({ content, start, duration, fontSize, fill, stroke, x, y }) {

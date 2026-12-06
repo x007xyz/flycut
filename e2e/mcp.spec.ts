@@ -351,10 +351,14 @@ test('MCP and the sticker panel add stickers and shapes', async({ page }) => {
     expect(star).toMatchObject({ type: 'image', start: 0, end: 1, x: 40 });
     const fire = await call('add_sticker', { name: 'fire', start: 0, duration: 1 });
     expect(fire).toMatchObject({ type: 'image', start: 0, end: 1 });
+    const heart = await call('add_sticker', { name: 'heart', start: 0, duration: 30 });
+    expect(heart).toMatchObject({ start: 0, end: 30 });
+    await call('undo');
+    expect((await call('get_timeline')).clips.map(({ id }: { id: string }) => id)).not.toContain(heart.id);
     await expect(call('add_sticker', { name: 'unicorn' })).rejects.toThrow('Unknown sticker or shape');
     await expect(call('add_sticker', { name: 'rect', color: 'not-a-colour' })).rejects.toThrow('CSS colour');
     const assets = await call('list_assets');
-    expect(assets.filter(({ kind }: { kind: string }) => kind === 'image')).toHaveLength(2);
+    expect(assets.filter(({ kind }: { kind: string }) => kind === 'image')).toHaveLength(3);
 
     await page.locator('.tabsToggle > div', { hasText: '贴纸' }).click();
     await page.locator('.sticker-panel .sticker-smile').click();
