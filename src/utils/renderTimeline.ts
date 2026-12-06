@@ -362,7 +362,7 @@ async function renderAudio(tracks: Track[], writable: WritableStream<StreamTarge
 }
 
 /** 播放头停在时间轴末尾（如播放结束、片段缩短后）时取最后一帧，和预览看到的画面一致 */
-export const lastFrameAt = (frame: number, frameCount: number) => Math.max(0, Math.min(frame, frameCount - 1));
+export const lastFrameAt = (frame: number, frameCount: number) => Math.max(0, frame < frameCount ? frame : frameCount - 1);
 
 /** 按画布原分辨率导出时间轴某一帧的图片，画面与 MP4 导出的同一帧一致 */
 export async function renderFrameImage(tracks: Track[], playerSize: Size, frame: number, format: FrameFormat, { previous, hidden, background }: Pick<RenderOptions, 'previous' | 'hidden' | 'background'> = {}) {
