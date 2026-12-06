@@ -172,7 +172,8 @@ function svgSize(svg: SVGSVGElement) {
 }
 
 // 动画可能改动的样式，逐帧把计算值写成行内样式
-const paintProps = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'visibility', 'display', 'color', 'stop-color', 'stop-opacity', 'transform', 'transform-origin', 'transform-box', 'filter'];
+const inheritedProps = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-dashoffset', 'visibility', 'color'];
+const ownProps = ['opacity', 'display', 'stop-color', 'stop-opacity', 'transform', 'transform-origin', 'transform-box', 'filter', 'clip-path'];
 const geometryProps: Record<string, string[]> = {
   path: ['d'], circle: ['cx', 'cy', 'r'], ellipse: ['cx', 'cy', 'rx', 'ry'], rect: ['x', 'y', 'width', 'height', 'rx', 'ry'], image: ['x', 'y', 'width', 'height']
 };
@@ -196,11 +197,17 @@ function snapshot(svg: SVGSVGElement) {
   const live = [svg, ...svg.querySelectorAll('*')];
   const copies = [clone, ...clone.querySelectorAll('*')];
   const index = new Map(live.map((element, position) => [element, position]));
+  // 被 <use> 引用的元素会从各个实例继承颜色，不能把定义处的计算值写死
+  const referenced = [...svg.querySelectorAll<SVGUseElement>('use')].map(use => {
+    const href = use.href.baseVal;
+    return href.startsWith('#') ? svg.querySelector(`#${CSS.escape(href.slice(1))}`) : null;
+  });
+  const shared = (element: Element) => Boolean(element.closest('defs, symbol')) || referenced.some(target => target?.contains(element));
   live.forEach((element, position) => {
     const copy = copies[position] as SVGElement;
     if (!(element instanceof SVGElement) || !copy.style) return;
     const computed = getComputedStyle(element);
-    [...paintProps, ...geometryProps[element.localName] ?? []].forEach(prop => copy.style.setProperty(prop, computed.getPropertyValue(prop)));
+    [...shared(element) ? [] : inheritedProps, ...ownProps, ...geometryProps[element.localName] ?? []].forEach(prop => copy.style.setProperty(prop, computed.getPropertyValue(prop)));
   });
   svg.querySelectorAll<SVGAnimationElement>('animate, set').forEach(animation => {
     const name = animation.getAttribute('attributeName');
