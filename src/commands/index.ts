@@ -638,7 +638,8 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const player = usePlayerState();
     if (!timeline.frameCount) throw new Error('The timeline is empty');
     const format: FrameFormat = requested === 'jpeg' ? 'jpeg' : 'png';
-    const frame = typeof time === 'number' ? Math.round(time * baseFps) : player.playStartFrame;
+    // 播放结束后播放头停在时间轴末尾，预览仍显示最后一帧，默认导出同一画面
+    const frame = typeof time === 'number' ? Math.round(time * baseFps) : Math.min(player.playStartFrame, timeline.frameCount - 1);
     if (frame < 0 || frame >= timeline.frameCount) throw new Error(`time must be between 0 and ${seconds(timeline.frameCount)}`);
     const lines = toRaw(timeline.trackList) as unknown as { list: SceneTrack[] }[];
     const tracks = toRaw(timeline.trackList).flatMap(({ list }) => list.map(track => toRaw(track) as Track));

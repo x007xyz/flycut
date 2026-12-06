@@ -442,7 +442,7 @@
     const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
     let image: Blob;
     try {
-      image = await renderFrameImage(tracks, playerSize, playerState.playStartFrame, format, { previous: previousClips(lines), hidden: hiddenClips(lines), background: toRaw(playerState.canvasBackground) });
+      image = await renderFrameImage(tracks, playerSize, Math.min(playerState.playStartFrame, trackState.frameCount - 1), format, { previous: previousClips(lines), hidden: hiddenClips(lines), background: toRaw(playerState.canvasBackground) });
     } catch (error) {
       console.error(error);
       message.error(t('导出画面失败，请重试'));
