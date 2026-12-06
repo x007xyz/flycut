@@ -1,4 +1,4 @@
-import { backgroundColor, defaultBackground, type CanvasBackground } from '@/data/canvas';
+import { backgroundColor, coverRect, defaultBackground, type CanvasBackground } from '@/data/canvas';
 import type { AudioTrack } from '@/class/AudioTrack';
 import { ImageTrack } from '@/class/ImageTrack';
 import type { TextTrack } from '@/class/TextTrack';
@@ -92,6 +92,8 @@ export interface Scene {
   background: string,
   /** 模糊背景：铺满画布的 clipId 片段画面，和该片段的图层共用同一帧素材 */
   backdrop?: { clipId: string, rect: Rect, blur: number, filter?: string },
+  /** 背景图片：素材库中的静态图片（动图取第一帧），盖满画布 */
+  backgroundImage?: { sourceId: string, format: string, rect: Rect },
   layers: Layer[]
 }
 
@@ -264,7 +266,10 @@ export function buildScene(tracks: Track[], frame: number, size: Size, { include
     }
   }
   const backdrop = background.kind === 'blur' ? backdropOf(layers, size) : undefined;
-  return { ...size, background: backgroundColor(background), ...(backdrop ? { backdrop } : {}), layers };
+  const backgroundImage = background.kind === 'image'
+    ? { sourceId: background.image.id, format: background.image.format, rect: coverRect(background.image, size) }
+    : undefined;
+  return { ...size, background: backgroundColor(background), ...(backdrop ? { backdrop } : {}), ...(backgroundImage ? { backgroundImage } : {}), layers };
 }
 
 // 相同 key 的场景绘制结果相同，可跳过重绘

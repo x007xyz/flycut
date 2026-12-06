@@ -11,7 +11,7 @@ import { usePlayerState } from '@/stores/playerState';
 import { useMarkerState, type TimelineMarker } from '@/stores/markerState';
 import { projectStore, type ProjectMeta } from '@/storage/projects';
 import { buildCurrentJianyingDraft, jianyingRootKey } from '@/utils/jianyingExport';
-import { canvasRatios, isCanvasBackground, isCanvasRatio } from '@/data/canvas';
+import { backgroundImageOf, canvasRatios, isCanvasBackground, isCanvasRatio, type CanvasBackground } from '@/data/canvas';
 import { useProjectState } from '@/stores/projectState';
 import { useResourceState } from '@/stores/resourceStore';
 import { useTrackState } from '@/stores/trackState';
@@ -105,6 +105,23 @@ function check(schema: JsonSchema, value: unknown, at: string): string | null {
 
 const seconds = (frames: number) => Math.round(frames / baseFps * 1000) / 1000;
 const frames = (time: number) => Math.round(time * baseFps);
+
+const describeBackground = (background: CanvasBackground) => (background.kind === 'image'
+  ? { kind: 'image', assetId: background.image.id, name: background.image.name }
+  : { ...background });
+
+async function canvasBackgroundOf(value: unknown): Promise<CanvasBackground> {
+  const { kind, assetId } = (value ?? {}) as Record<string, unknown>;
+  if (kind === 'image') {
+    const resources = useResourceState();
+    await resources.load();
+    const asset = resources.assets.find(({ id }) => id === assetId);
+    if (asset?.kind !== 'image') throw new Error(`No image asset ${String(assetId)}; call list_assets or import_asset first`);
+    return { kind: 'image', image: backgroundImageOf(asset) };
+  }
+  if (kind !== 'image' && isCanvasBackground(value)) return kind === 'blur' ? { kind: 'blur' } : { kind: 'color', color: (value as { color: string }).color };
+  throw new Error('background must be { kind: "blur" }, { kind: "color", color: "#rrggbb" } or { kind: "image", assetId }');
+}
 
 const describeMarker = ({ id, frame, label }: TimelineMarker) => ({ id, time: seconds(frame), ...(label ? { label } : {}) });
 
@@ -215,20 +232,20 @@ const handlers: Record<string, (args: Args) => unknown> = {
     return {
       project: useProjectState().current?.name ?? null,
       fps: baseFps,
-      canvas: { width: player.playerWidth, height: player.playerHeight, ratio: player.canvasRatio, background: { ...player.canvasBackground }},
+      canvas: { width: player.playerWidth, height: player.playerHeight, ratio: player.canvasRatio, background: describeBackground(player.canvasBackground) },
       duration: seconds(timeline.frameCount),
       playhead: seconds(player.playStartFrame),
       clips: timeline.trackList.flatMap(({ list }, line) => list.map(track => describeClip(track, line))),
       markers: useMarkerState().markers.map(describeMarker)
     };
   },
-  set_canvas({ ratio, background }) {
+  async set_canvas({ ratio, background }) {
     const player = usePlayerState();
     if (ratio !== undefined && !isCanvasRatio(ratio)) throw new Error(`ratio must be one of ${Object.keys(canvasRatios).join(', ')}`);
-    if (background !== undefined && !isCanvasBackground(background)) throw new Error('background must be { kind: "blur" } or { kind: "color", color: "#rrggbb" }');
+    const next = background === undefined ? undefined : await canvasBackgroundOf(background);
     if (ratio !== undefined) player.setCanvasRatio(ratio);
-    if (background !== undefined) player.canvasBackground = background.kind === 'blur' ? { kind: 'blur' } : { kind: 'color', color: background.color };
-    return { width: player.playerWidth, height: player.playerHeight, ratio: player.canvasRatio, background: { ...player.canvasBackground }};
+    if (next) player.canvasBackground = next;
+    return { width: player.playerWidth, height: player.playerHeight, ratio: player.canvasRatio, background: describeBackground(player.canvasBackground) };
   },
   add_marker({ time, label }) {
     return describeMarker(useMarkerState().add(frames(time as number), label as string | undefined));

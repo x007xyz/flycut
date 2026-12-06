@@ -68,6 +68,25 @@
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="blur" class="canvas-background-blur">{{ t('模糊背景') }}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger class="canvas-background-image pl-8 relative">
+              <Check v-if="playerState.canvasBackground.kind === 'image'" class="absolute left-2 size-4" />
+              {{ t('背景图片') }}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent class="max-h-80 w-56 overflow-y-auto">
+              <DropdownMenuItem class="canvas-background-import" @select="importBackgroundImage">
+                <ImagePlus class="opacity-70" />{{ t('导入图片…') }}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem v-if="!imageAssets.length" disabled>{{ t('素材库中没有图片') }}</DropdownMenuItem>
+              <DropdownMenuRadioGroup :model-value="backgroundImageId" @update:model-value="onBackgroundImage">
+                <DropdownMenuRadioItem v-for="asset in imageAssets" :key="asset.id" :value="asset.id" :data-asset-id="asset.id">
+                  <img v-if="resources.posters[asset.id]" :src="resources.posters[asset.id]" alt="" class="h-6 w-8 shrink-0 rounded-sm object-cover">
+                  <span class="truncate">{{ asset.name }}</span>
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -136,7 +155,7 @@
   import { ref, computed, reactive, toRaw, watch } from 'vue';
   import {
     ChevronDown, Clapperboard, Download, FilePlus2, FolderClosed, FolderOpen, Languages, LoaderCircle, Moon, Package, Pencil,
-    RectangleHorizontal, RectangleVertical, Settings2, Sun, Trash2
+    RectangleHorizontal, RectangleVertical, Settings2, Sun, Trash2, Check, ImagePlus
   } from '@lucide/vue';
   import type { AcceptableValue } from 'reka-ui';
   import { Button } from '@/components/ui/button';
@@ -148,14 +167,15 @@
   } from '@/utils/exportSettings';
   import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    DropdownMenuSeparator, DropdownMenuTrigger
+    DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger
   } from '@/components/ui/dropdown-menu';
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
   import { usePlayerState } from '@/stores/playerState';
   import { buildCurrentJianyingDraft, jianyingRootKey } from '@/utils/jianyingExport';
   import { useMarkerState } from '@/stores/markerState';
-  import { backgroundColor, canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
+  import { backgroundColor, backgroundImageOf, canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
+  import { importMedia } from '@/utils/importMedia';
   import { isExportSupported, renderTimeline, type Track } from '@/utils/renderTimeline';
   import { hiddenClips, mutedClips, previousClips } from '@/render/scene';
   import { createFileWriter } from '@/utils/common';
@@ -206,6 +226,17 @@
       input.click();
     }
   }
+  const imageAssets = computed(() => resources.assets.filter(({ kind }) => kind === 'image'));
+  const backgroundImageId = computed(() => (playerState.canvasBackground.kind === 'image' ? playerState.canvasBackground.image.id : ''));
+  function onBackgroundImage(id: AcceptableValue) {
+    const asset = imageAssets.value.find(item => item.id === id);
+    if (asset) playerState.canvasBackground = { kind: 'image', image: backgroundImageOf(asset) };
+  }
+  async function importBackgroundImage() {
+    const files = await selectFile({ accept: 'image/*', multiple: false });
+    const [record] = await importMedia(files);
+    if (record?.kind === 'image') onBackgroundImage(record.id);
+  }
   function onBackgroundColor(event: Event) {
     lastColor.value = (event.target as HTMLInputElement).value;
     playerState.canvasBackground = { kind: 'color', color: lastColor.value };
@@ -225,7 +256,7 @@
     const json = encodeDraft(lines, trackState.trackScale, playerState.playStartFrame, playerState.canvasRatio, playerState.canvasBackground, useMarkerState().list);
     const name = project.current?.name ?? t('工程');
     const { packProject } = await import('@/storage/projectPackage');
-    download(await packProject(name, json, assetIdsOf(lines)), `${name}.flycut`);
+    download(await packProject(name, json, assetIdsOf(lines, playerState.canvasBackground)), `${name}.flycut`);
   }
 
   async function exportJianying() {

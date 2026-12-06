@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { WebSocketServer } from 'ws';
+import { strFromU8, unzipSync } from 'fflate';
 
 const fixture = path.resolve('e2e/fixtures/sample.mp4');
 const port = '4011';
@@ -192,6 +193,85 @@ test('MCP moves and copies clips, switches projects and exports JianYing drafts'
     await expect.poll(() => call('list_projects').then(({ currentId: id }) => id, () => ''), { timeout: 20000 }).toBe(saved.id);
     expect((await call('get_timeline')).clips.length).toBe(timeline.clips.length);
     await expect(call('open_project', { projectId: 'missing' })).rejects.toThrow('No project');
+  } finally {
+    await client.close();
+  }
+});
+
+test('MCP and the canvas menu set an image as the canvas background', async({ page }) => {
+  const { client, call } = await startServer();
+  try {
+    await page.addInitScript(({ mcpPort, code }) => {
+      localStorage.setItem('flycut.mcpBridge', '1');
+      localStorage.setItem('flycut.mcpPort', mcpPort);
+      localStorage.setItem('flycut.mcpCode', code);
+    }, { mcpPort: port, code: pairingCode });
+    await page.goto('/');
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 32;
+      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(0, 0, 64, 32);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const image = await call('import_asset', { data: png, name: 'red.png', mimeType: 'image/png' });
+    await expect(call('set_canvas', { background: { kind: 'image', assetId: 'missing' }})).rejects.toThrow('No image asset');
+    expect(await call('set_canvas', { background: { kind: 'image', assetId: image.id }})).toMatchObject({ background: { kind: 'image', assetId: image.id, name: 'red.png' }});
+    const backdrop = page.getByTestId('canvas-backdrop');
+    await expect(backdrop).toBeVisible();
+    await expect.poll(() => backdrop.evaluate(canvas => Array.from((canvas as HTMLCanvasElement).getContext('2d')?.getImageData(2, 2, 1, 1).data ?? []))).toEqual([255, 0, 0, 255]);
+    const sample = await call('import_file', { path: fixture });
+    const clip = await call('add_clip', { assetId: sample.id, start: 0 });
+    const download = page.waitForEvent('download');
+    const { fileName } = await call('export_jianying', { draftRoot: '' });
+    const file = await (await download).createReadStream();
+    const zip = unzipSync(new Uint8Array(Buffer.concat(await file.toArray())));
+    const folder = fileName.replace(/\.zip$/, '');
+    const content = JSON.parse(strFromU8(zip[`${folder}/draft_content.json`]));
+    const [material] = content.materials.canvases;
+    // eslint-disable-next-line camelcase -- 剪映草稿的字段名
+    expect(material).toMatchObject({ type: 'canvas_image', image_name: 'red.png' });
+    expect(zip[`${folder}/${material.image}`]).toBeDefined();
+
+    // 导出的 MP4 中缩小的视频四周露出红色背景图
+    await call('update_clip', { clipId: clip.id, scale: 30 });
+    const exported = page.waitForEvent('download');
+    await call('export_video', { fileName: 'image-background.mp4' });
+    const mp4 = Buffer.concat(await (await (await exported).createReadStream()).toArray()).toString('base64');
+    const corner = await page.evaluate(async data => {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.src = `data:video/mp4;base64,${data}`;
+      await new Promise((resolve, reject) => {
+        video.onloadeddata = resolve;
+        video.onerror = reject;
+      });
+      video.currentTime = 0.2;
+      await new Promise(resolve => { video.onseeked = resolve; });
+      const canvas = document.createElement('canvas');
+      canvas.width = 108;
+      canvas.height = 192;
+      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+      ctx.drawImage(video, 0, 0, 108, 192);
+      return Array.from(ctx.getImageData(4, 4, 1, 1).data);
+    }, mp4);
+    expect(corner[0]).toBeGreaterThan(200);
+    expect(corner[1]).toBeLessThan(60);
+    expect(corner[2]).toBeLessThan(60);
+
+    await call('set_canvas', { background: { kind: 'blur' }});
+    await page.getByRole('button', { name: /画布|Canvas/ }).click();
+    await page.locator('.canvas-background-image').hover();
+    await page.locator(`[data-asset-id="${image.id}"]`).click();
+    await expect.poll(() => call('get_timeline').then(({ canvas }) => canvas.background)).toEqual({ kind: 'image', assetId: image.id, name: 'red.png' });
+    await call('save_project', {});
+    await page.reload();
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    await expect.poll(() => call('get_timeline').then(({ canvas }) => canvas.background.kind, () => '')).toBe('image');
+    await expect(page.getByTestId('canvas-backdrop')).toBeVisible();
   } finally {
     await client.close();
   }

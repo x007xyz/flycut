@@ -73,7 +73,7 @@ export function useEditorDraft() {
     } catch {
       // 快照只是兜底，OPFS 写入成功即可
     }
-    return persist(next, assetIdsOf(lines.value));
+    return persist(next, assetIdsOf(lines.value, player.canvasBackground));
   }
 
   function queueSave() {
@@ -130,7 +130,7 @@ export function useEditorDraft() {
         markEditorReady();
         // 快照比 OPFS 中的工程新（上次关闭时异步写入可能未完成），补写一次
         if ((journal || migrated) && !restoreWarning.value) {
-          await persist(saved, assetIdsOf(lines.value));
+          await persist(saved, assetIdsOf(lines.value, player.canvasBackground));
           const key = project.current && journalKey(project.current.id);
           // 写入失败时保留快照和旧草稿
           if (!saveWarning.value && migrated) localStorage.removeItem(draftKey);

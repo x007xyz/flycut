@@ -193,16 +193,22 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
   const media = new Map<string, string>();
   const tracks: Json[] = [];
 
+  /** 素材原文件写进 zip 的 materials 目录，返回剪映里引用的路径 */
+  async function addMaterialFile(source: { id: string, name: string }) {
+    const file = await assetStore.file(source.id).catch(() => null);
+    if (!file) throw new Error(t('素材 {name} 不存在', { name: source.name }));
+    const fileName = `${source.id.slice(0, 8)}_${safeName(source.name)}`;
+    files[`${folder}/materials/${fileName}`] = [new Uint8Array(await file.arrayBuffer()), { level: 0 }];
+    return root ? `${root}/${folder}/materials/${fileName}` : `materials/${fileName}`;
+  }
+  const canvasImage = canvasBackground.kind === 'image' ? await addMaterialFile(canvasBackground.image) : '';
+
   async function mediaMaterial(track: VideoTrack | ImageTrack | AudioTrack) {
     // 分离出的音频和原视频共用素材文件，但要各自生成音频、视频素材
     const key = `${track instanceof AudioTrack ? 'audio' : 'visual'}:${track.source.id}`;
     const known = media.get(key);
     if (known) return known;
-    const file = await assetStore.file(track.source.id);
-    if (!file) throw new Error(t('素材 {name} 不存在', { name: track.source.name }));
-    const fileName = `${track.source.id.slice(0, 8)}_${safeName(track.source.name)}`;
-    files[`${folder}/materials/${fileName}`] = [new Uint8Array(await file.arrayBuffer()), { level: 0 }];
-    const path = root ? `${root}/${folder}/materials/${fileName}` : `materials/${fileName}`;
+    const path = await addMaterialFile(track.source);
     const id = uuid();
     if (track instanceof AudioTrack) {
       materials.audios.push({
@@ -416,8 +422,9 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
         // 剪映的画布背景挂在每个画面片段上，颜色格式为 #RRGGBBAA
         const canvasId = uuid();
         materials.canvases.push({
-          id: canvasId, type: canvasBackground.kind === 'blur' ? 'canvas_blur' : 'canvas_color', color: canvasBackground.kind === 'color' ? `${canvasBackground.color.toUpperCase()}FF` : '',
-          blur: canvasBackground.kind === 'blur' ? 0.375 : 0, album_image: '', image: '', image_id: '', image_name: '', source_platform: 0, team_id: ''
+          id: canvasId, type: `canvas_${canvasBackground.kind}`, color: canvasBackground.kind === 'color' ? `${canvasBackground.color.toUpperCase()}FF` : '',
+          blur: canvasBackground.kind === 'blur' ? 0.375 : 0, album_image: '', image: canvasImage, image_id: '',
+          image_name: canvasBackground.kind === 'image' ? canvasBackground.image.name : '', source_platform: 0, team_id: ''
         });
         (segment.extra_material_refs as string[]).push(canvasId);
         segmentOf.set(track.id, segment);

@@ -12,7 +12,7 @@ import { audioDecoder, imageDecoder, videoDecoder } from '@/utils/webcodecs';
 import { assetStore, assetUrl, type AssetRecord } from '@/storage/assets';
 import { useResourceState } from '@/stores/resourceStore';
 import { baseFps } from '@/data/trackConfig';
-import { defaultBackground, defaultCanvasRatio, isCanvasBackground, isCanvasRatio, type CanvasBackground, type CanvasRatio } from '@/data/canvas';
+import { defaultBackground, defaultCanvasRatio, isCanvasBackground, isCanvasRatio, type BackgroundImage, type CanvasBackground, type CanvasRatio } from '@/data/canvas';
 
 export const draftKey = 'flycut.editorDraft';
 
@@ -164,8 +164,8 @@ interface PackedDraft {
   at: number;
   // 画布比例，默认 9:16 不写入
   cr?: CanvasRatio;
-  // 画布背景：颜色或 'blur'，默认黑色不写入
-  bg?: string;
+  // 画布背景：颜色、'blur' 或背景图片，默认黑色不写入
+  bg?: string | BackgroundImage;
   // 时间轴标记 [帧, 名称?]
   mk?: [number, string?][];
   assets: PackedAsset[];
@@ -193,6 +193,18 @@ function packEases(clip: PackedClip, keyframes: Keyframe[]) {
 function unpackEase(clip: Record<string, unknown>, keyframe: Keyframe, index: number) {
   const ease = Array.isArray(clip.ke) ? clip.ke[index] : undefined;
   return ease ? { ...keyframe, ease } : keyframe;
+}
+
+function packBackground(background?: CanvasBackground): Pick<PackedDraft, 'bg'> {
+  if (!background) return {};
+  if (background.kind === 'blur') return { bg: 'blur' };
+  if (background.kind === 'image') return { bg: { ...background.image }};
+  return background.color.toLowerCase() === '#000000' ? {} : { bg: background.color };
+}
+
+function unpackBackground(bg: unknown): Pick<Draft, 'background'> | Record<string, unknown> {
+  if (typeof bg === 'string') return { background: bg === 'blur' ? { kind: 'blur' } : { kind: 'color', color: bg }};
+  return record(bg) ? { background: { kind: 'image', image: bg }} : {};
 }
 
 function pack({ trackScale, playhead, canvas, background, markers, lines }: Omit<Draft, 'version'>): PackedDraft {
@@ -276,7 +288,7 @@ function pack({ trackScale, playhead, canvas, background, markers, lines }: Omit
     at: playhead,
     ...(canvas && canvas !== defaultCanvasRatio ? { cr: canvas } : {}),
     ...(markers?.length ? { mk: markers.map(({ frame, label }): [number, string?] => (label ? [frame, label] : [frame])) } : {}),
-    ...(background?.kind === 'blur' ? { bg: 'blur' } : background && background.color.toLowerCase() !== '#000000' ? { bg: background.color } : {}),
+    ...packBackground(background),
     assets,
     styles,
     lines: lines.map(({ type, main, locked, visible, muted, tracks }) => ({
@@ -352,7 +364,7 @@ function unpack(packed: Record<string, unknown>): Draft {
     playhead: packed.at as number,
     canvas: packed.cr,
     ...(Array.isArray(packed.mk) ? { markers: packed.mk.map(item => (Array.isArray(item) ? { frame: item[0], ...(item[1] === undefined ? {} : { label: item[1] }) } : item)) } : {}),
-    ...(typeof packed.bg === 'string' ? { background: packed.bg === 'blur' ? { kind: 'blur' } : { kind: 'color', color: packed.bg }} : {}),
+    ...unpackBackground(packed.bg),
     lines: lines.map(line => {
       if (!record(line) || !Array.isArray(line.c)) throw new Error('Invalid line');
       return { type: line.t, main: line.m === 1 ? true : undefined, ...(line.lk === 1 ? { locked: true } : {}), ...(line.hd === 1 ? { visible: false } : {}), ...(line.mu === 1 ? { muted: true } : {}), tracks: line.c.map(clip => unpackClip(line.t, clip)) };
@@ -364,9 +376,10 @@ export function encodeDraft(lines: Draft['lines'], trackScale: number, playhead:
   return JSON.stringify(pack({ trackScale, playhead, canvas, background, markers: markers.map(({ frame, label }) => ({ frame, ...(label ? { label } : {}) })), lines }));
 }
 
-/** 工程引用的素材 id */
-export function assetIdsOf(lines: Draft['lines']) {
-  return [...new Set(lines.flatMap(({ tracks }) => tracks.flatMap(item => (item.type === 'text' ? [] : [item.source.id]))))];
+/** 工程引用的素材 id，包括背景图片 */
+export function assetIdsOf(lines: Draft['lines'], background?: CanvasBackground) {
+  const ids = lines.flatMap(({ tracks }) => tracks.flatMap(item => (item.type === 'text' ? [] : [item.source.id])));
+  return [...new Set(background?.kind === 'image' ? [...ids, background.image.id] : ids)];
 }
 
 function strings(value: Record<string, unknown>, ...keys: string[]) {
@@ -505,6 +518,16 @@ export async function restoreDraft(json: string) {
     });
   }
 
+  let background = draft.background ?? defaultBackground();
+  if (background.kind === 'image') {
+    try {
+      await restoreMedia('image', { ...background.image });
+    } catch {
+      missingMedia = true;
+      background = defaultBackground();
+    }
+  }
+
   const lines: TrackLineItem[] = await Promise.all(draft.lines.map(async({ type, main, locked, visible, muted, tracks }) => ({
     type,
     main,
@@ -514,5 +537,5 @@ export async function restoreDraft(json: string) {
     list: (await Promise.all(tracks.map(restoreTrack))).filter((track): track is Track => track !== null)
   })));
 
-  return { trackScale: draft.trackScale, playhead: draft.playhead, canvas: draft.canvas ?? defaultCanvasRatio, background: draft.background ?? defaultBackground(), markers: draft.markers ?? [], lines: lines.filter(({ list, main }) => list.length || main), missingMedia };
+  return { trackScale: draft.trackScale, playhead: draft.playhead, canvas: draft.canvas ?? defaultCanvasRatio, background, markers: draft.markers ?? [], lines: lines.filter(({ list, main }) => list.length || main), missingMedia };
 }

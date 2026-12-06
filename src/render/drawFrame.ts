@@ -10,6 +10,8 @@ export type FrameLoader = (layer: MediaLayer) => Promise<Drawable | null>;
 
 export interface FrameSources {
   images: (Drawable | null)[],
+  /** 背景图片，见 Scene.backgroundImage */
+  background?: Drawable | null,
   release(): void
 }
 
@@ -23,11 +25,16 @@ export const loadPreviewFrame: FrameLoader = layer => (layer.kind === 'video'
 
 // 先异步取齐每个图层的素材帧，再同步绘制，避免绘制过程中出现半帧
 export async function loadFrameSources(scene: Scene, load: FrameLoader = loadPreviewFrame): Promise<FrameSources> {
-  const images = await Promise.all(scene.layers.map(layer => (layer.kind === 'text' ? null : load(layer))));
+  const { backgroundImage } = scene;
+  const [background, ...images] = await Promise.all([
+    backgroundImage ? imageDecoder.getFrame(backgroundImage.sourceId, 0, backgroundImage.format).catch(() => null) : null,
+    ...scene.layers.map(layer => (layer.kind === 'text' ? null : load(layer)))
+  ]);
   return {
     images,
+    background,
     release() {
-      images.forEach(image => {
+      [background, ...images].forEach(image => {
         if (image && isSample(image)) image.close();
       });
     }
@@ -208,8 +215,9 @@ function drawAnimated(ctx: Context, layer: Layer, image: Drawable | null, scale:
   ctx.restore();
 }
 
-/** 模糊背景，用 scene.backdrop 对应片段图层已取到的素材帧；scale 为逻辑像素到画布像素的倍数 */
-export function drawBackdrop(ctx: Context, scene: Scene, images: (Drawable | null)[], scale: number) {
+/** 背景图片或模糊背景，模糊背景用 scene.backdrop 对应片段图层已取到的素材帧；scale 为逻辑像素到画布像素的倍数 */
+export function drawBackdrop(ctx: Context, scene: Scene, { images, background }: Pick<FrameSources, 'images' | 'background'>, scale: number) {
+  if (scene.backgroundImage && background) drawMedia(ctx, background, scene.backgroundImage.rect);
   const { backdrop } = scene;
   if (!backdrop) return;
   const image = images[scene.layers.findIndex(layer => layer.clipId === backdrop.clipId && !layer.ghost)];
@@ -220,12 +228,12 @@ export function drawBackdrop(ctx: Context, scene: Scene, images: (Drawable | nul
   ctx.restore();
 }
 
-export function drawFrame(ctx: Context, scene: Scene, { images }: Pick<FrameSources, 'images'>, { scale = 1 } = {}) {
+export function drawFrame(ctx: Context, scene: Scene, { images, background }: Pick<FrameSources, 'images' | 'background'>, { scale = 1 } = {}) {
   ctx.save();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = scene.background;
   ctx.fillRect(0, 0, scene.width, scene.height);
-  drawBackdrop(ctx, scene, images, scale);
+  drawBackdrop(ctx, scene, { images, background }, scale);
   scene.layers.forEach((layer, index) => drawAnimated(ctx, layer, images[index], scale));
   ctx.restore();
 }
