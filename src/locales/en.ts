@@ -287,7 +287,30 @@ const en: Record<string, string> = {
   添加关键帧: 'Add keyframe',
   删除关键帧: 'Remove keyframe',
   上一个关键帧: 'Previous keyframe',
-  下一个关键帧: 'Next keyframe'
+  下一个关键帧: 'Next keyframe',
+  // 贴纸和形状
+  贴纸: 'Stickers',
+  圆角矩形: 'Rounded rectangle',
+  三角形: 'Triangle',
+  菱形: 'Diamond',
+  六边形: 'Hexagon',
+  心形: 'Heart',
+  对话框: 'Speech bubble',
+  箭头: 'Arrow',
+  直线: 'Line',
+  笑脸: 'Smile',
+  星星: 'Star',
+  火焰: 'Fire',
+  闪光: 'Sparkle',
+  对勾: 'Check',
+  叉号: 'Cross',
+  问号: 'Question',
+  感叹号: 'Warning',
+  闪电: 'Lightning',
+  音符: 'Music',
+  皇冠: 'Crown',
+  点赞: 'Like',
+  太阳: 'Sun'
 };
 
 export default en;

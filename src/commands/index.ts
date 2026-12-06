@@ -23,6 +23,8 @@ import { saveRenderedVideo } from '@/utils/videoExport';
 import { addSubtitles, textSegments, transcribeTimeline } from '@/subtitles';
 import { formatSrt, parseSrt } from '@/subtitles/srt';
 import { t } from '@/lib/i18n';
+import { isShape, isSticker, shapes, stickers } from '@/data/stickers';
+import { insertSticker } from '@/utils/insertSticker';
 
 /**
  * 编辑命令层：界面之外的调用方（本地 MCP 服务、WebMCP）都通过这里修改工程。
@@ -292,6 +294,23 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const record = useResourceState().assets.find(({ id }) => id === assetId);
     if (!record) throw new Error(`Asset ${String(assetId)} not found, call list_assets first`);
     const track = await insertAsset(record, typeof start === 'number' ? frames(start) : undefined);
+    return describeById(track.id);
+  },
+  async add_sticker({ name, color, outline, start, duration, x, y }) {
+    const key = String(name);
+    if (!isShape(key) && !isSticker(key)) {
+      throw new Error(`Unknown sticker or shape ${key}; stickers: ${stickers.map(item => item.name).join(', ')}; shapes: ${shapes.map(item => item.name).join(', ')}`);
+    }
+    if (color !== undefined && (typeof color !== 'string' || !CSS.supports('color', color))) throw new Error('color must be a CSS colour');
+    // 时长和位置在加入时间轴前设置，按最终时长选轨道，一次撤销即可移除
+    const track = await insertSticker(key, { color: typeof color === 'string' ? color : '#FFFFFF', outline: outline === true }, typeof start === 'number' ? frames(start) : undefined, sticker => {
+      if (typeof duration === 'number') {
+        sticker.frameCount = Math.max(1, frames(duration));
+        sticker.end = sticker.start + sticker.frameCount;
+      }
+      if (typeof x === 'number') sticker.centerX = x;
+      if (typeof y === 'number') sticker.centerY = y;
+    });
     return describeById(track.id);
   },
   add_text({ content, start, duration, fontSize, fill, stroke, x, y }) {

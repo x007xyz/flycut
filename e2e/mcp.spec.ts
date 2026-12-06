@@ -337,6 +337,47 @@ test('MCP reverses, freezes and curve-speeds video clips', async({ page }) => {
   }
 });
 
+test('MCP and the sticker panel add stickers and shapes', async({ page }) => {
+  const { client, call } = await startServer();
+  try {
+    await page.addInitScript(({ mcpPort, code }) => {
+      localStorage.setItem('flycut.mcpBridge', '1');
+      localStorage.setItem('flycut.mcpPort', mcpPort);
+      localStorage.setItem('flycut.mcpCode', code);
+    }, { mcpPort: port, code: pairingCode });
+    await page.goto('/');
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    const star = await call('add_sticker', { name: 'star', color: '#ff0000', outline: true, start: 0, duration: 1, x: 40 });
+    expect(star).toMatchObject({ type: 'image', start: 0, end: 1, x: 40 });
+    const fire = await call('add_sticker', { name: 'fire', start: 0, duration: 1 });
+    expect(fire).toMatchObject({ type: 'image', start: 0, end: 1 });
+    const heart = await call('add_sticker', { name: 'heart', start: 0, duration: 30 });
+    expect(heart).toMatchObject({ start: 0, end: 30 });
+    await call('undo');
+    expect((await call('get_timeline')).clips.map(({ id }: { id: string }) => id)).not.toContain(heart.id);
+    await expect(call('add_sticker', { name: 'unicorn' })).rejects.toThrow('Unknown sticker or shape');
+    await expect(call('add_sticker', { name: 'rect', color: 'not-a-colour' })).rejects.toThrow('CSS colour');
+    const assets = await call('list_assets');
+    expect(assets.filter(({ kind }: { kind: string }) => kind === 'image')).toHaveLength(3);
+
+    await page.locator('.tabsToggle > div', { hasText: '贴纸' }).click();
+    await page.locator('.sticker-panel .sticker-smile').click();
+    await expect.poll(() => call('get_timeline').then(({ clips }) => clips.length)).toBe(3);
+
+    const exported = page.waitForEvent('download');
+    await call('export_video', { fileName: 'stickers.mp4' });
+    expect((await (await exported).createReadStream()).readable).toBe(true);
+
+    const download = page.waitForEvent('download');
+    const { fileName } = await call('export_jianying', { draftRoot: '' });
+    const zip = unzipSync(new Uint8Array(Buffer.concat(await (await (await download).createReadStream()).toArray())));
+    const content = JSON.parse(strFromU8(zip[`${fileName.replace(/\.zip$/, '')}/draft_content.json`]));
+    expect(content.materials.videos.filter(({ type }: { type: string }) => type === 'photo')).toHaveLength(3);
+  } finally {
+    await client.close();
+  }
+});
+
 test('the local MCP server only accepts an editor with the pairing code', async({ page }) => {
   const { client, call } = await startServer();
   try {
