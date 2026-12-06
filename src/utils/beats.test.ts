@@ -14,6 +14,17 @@ describe('beat detection', () => {
     beats.forEach((beat, index) => expect(Math.abs(beat - (index + 1) * 0.5)).toBeLessThan(0.05));
   });
 
+  it('finds beats in the first and last analysis frames', () => {
+    const rate = 8000;
+    const samples = new Float32Array(rate);
+    samples.fill(0.5, 0, 100);
+    samples.fill(0.5, rate - 100);
+    const beats = detectBeats(samples, rate);
+    expect(beats).toHaveLength(2);
+    expect(beats[0]).toBe(0);
+    expect(beats[1]).toBeGreaterThan(0.95);
+  });
+
   it('ignores silence and keeps the minimum gap', () => {
     expect(detectBeats(new Float32Array(8000), 8000)).toEqual([]);
     expect(Array.from(monoMix([new Float32Array([1, 0]), new Float32Array([0, 1])]))).toEqual([0.5, 0.5]);

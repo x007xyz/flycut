@@ -16,8 +16,9 @@ export async function detectClipBeats(track: AudioTrack | VideoTrack) {
   const asset = track instanceof AudioTrack ? await audioDecoder.decode({ id: track.source.id }) : await videoDecoder.decode({ id: track.source.id });
   const sink = asset.audioSink;
   if (!sink) throw new Error('This clip has no audio');
-  const from = track.offsetL / baseFps;
-  const to = (track.frameCount - track.offsetR) / baseFps;
+  // 前后多分析 0.1 秒，片段开头或结尾正好是节拍时也能和前后比较
+  const from = Math.max(0, track.offsetL / baseFps - 0.1);
+  const to = (track.frameCount - track.offsetR) / baseFps + 0.1;
   let samples = new Float32Array(0);
   let rate = analysisRate;
   for await (const { buffer, timestamp } of sink.buffers(from, to)) {

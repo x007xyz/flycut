@@ -15,7 +15,7 @@ export function detectBeats(samples: Float32Array, sampleRate: number, minGap = 
   const window = Math.max(1, Math.round(0.5 * sampleRate / hop));
   const beats: number[] = [];
   let last = -Infinity;
-  const isPeak = (frame: number) => flux[frame] > 0 && flux[frame] >= flux[frame - 1] && flux[frame] >= flux[frame + 1];
+  const isPeak = (frame: number) => flux[frame] > 0 && flux[frame] >= (flux[frame - 1] ?? 0) && flux[frame] >= (flux[frame + 1] ?? 0);
   const threshold = (frame: number) => {
     let sum = 0;
     let squares = 0;
@@ -28,7 +28,7 @@ export function detectBeats(samples: Float32Array, sampleRate: number, minGap = 
     const mean = sum / size;
     return mean + 1.5 * Math.sqrt(Math.max(0, squares / size - mean * mean));
   };
-  for (let frame = 1; frame < count - 1; frame++) {
+  for (let frame = 0; frame < count; frame++) {
     const time = frame * hop / sampleRate;
     if (isPeak(frame) && flux[frame] > 0.01 && time - last >= minGap && flux[frame] > threshold(frame)) {
       beats.push(Math.round(time * 1000) / 1000);
