@@ -1,7 +1,8 @@
 import { uniqueId } from 'lodash-es';
 import type { BaseTractItem, TrackType } from './Base';
 import { baseFps } from '@/data/trackConfig';
-import { gainAt, gainEnvelope, playAtSpeed, releaseElementGain, setElementGain } from '@/utils/audioGain';
+import type { Keyframe } from '@/render/keyframes';
+import { clipGainAt, playAtSpeed, releaseElementGain, setElementGain } from '@/utils/audioGain';
 
 export interface AudioSource {
   id: string,
@@ -29,6 +30,8 @@ export class AudioTrack implements BaseTractItem {
   volume = 100;
   fadeIn = 0;
   fadeOut = 0;
+  // 音量关键帧，帧按素材计
+  keyframes: Keyframe[] = [];
   constructor(source: AudioSource, curFrame: number) {
     // 设置ID
     this.id = uniqueId();
@@ -57,7 +60,7 @@ export class AudioTrack implements BaseTractItem {
       this.audio.currentTime = Math.max(this.offsetL + (currentFrame - this.start) * this.speed, 0) / baseFps;
       playAtSpeed(this.audio, this.speed);
     }
-    setElementGain(this.audio, gainAt(gainEnvelope(this), currentFrame / baseFps));
+    setElementGain(this.audio, clipGainAt(this, currentFrame / baseFps));
   }
   pause() {
     if (this.audio && !this.audio.paused) {
@@ -74,6 +77,7 @@ export class AudioTrack implements BaseTractItem {
     copy.silent = this.silent;
     // 淡入留在前半段，淡出移到后半段
     copy.volume = this.volume;
+    copy.keyframes = this.keyframes.map(keyframe => ({ ...keyframe }));
     copy.fadeOut = this.fadeOut;
     this.fadeOut = 0;
     // 前半段的素材终点就是后半段的起点，避免时长取整后两段之间出现空隙或重叠

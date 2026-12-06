@@ -7,7 +7,7 @@ import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
 import { active, animationPresets, type AnimationKind } from '@/render/animation';
 import { previousClips, transitionFrames, type Crop, type Size, type Track } from '@/render/scene';
-import { poseAt, timelineFrame, type Pose } from '@/render/keyframes';
+import { keyframeSamples, poseAt, valueAt, type Pose } from '@/render/keyframes';
 import { defaultLineHeight } from '@/render/textEffect';
 import { assetStore } from '@/storage/assets';
 import { jianyingAnimations } from './animations';
@@ -282,6 +282,15 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
     return segment;
   }
 
+  /** 音量关键帧；缓动段按若干点折线近似。静音的片段不写，保持音量 0 */
+  function volumeKeyframes(segment: Json, track: VideoTrack | AudioTrack) {
+    if (track.silent || !track.keyframes.some(keyframe => keyframe.volume !== undefined)) return segment;
+    const end = track.start + (segment.target_timerange as { duration: number }).duration * baseFps / 1e6;
+    const points = [track.start, ...keyframeSamples(track, track.start, end), end];
+    (segment.common_keyframes as Json[]).push(keyframeList('KFTypeVolume', points.map(frame => [us(frame - track.start), valueAt(track, frame, 'volume') / 100])));
+    return segment;
+  }
+
   /** 蒙版、不透明度、亮度/对比度/饱和度和关键帧；剪映的基础调节范围是 -1 到 1，0 为原样，和 CSS 滤镜不完全一样 */
   function visualEffects(segment: Json, track: VideoTrack | ImageTrack) {
     const refs = segment.extra_material_refs as string[];
@@ -301,7 +310,7 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
     if (track.keyframes.length && !fullyCropped(track.crop)) {
       // 裁剪或分割后片段外的关键帧换成片段首尾的插值姿态；结尾以导出的片段时长为准，素材不够长时会比 flycut 的片段短
       const end = track.start + (segment.target_timerange as { duration: number }).duration * baseFps / 1e6;
-      const inside = track.keyframes.map(keyframe => timelineFrame(track, keyframe.frame)).filter(frame => frame > track.start && frame < end);
+      const inside = keyframeSamples(track, track.start, end);
       const points = [track.start, ...inside, end].map(frame => {
         const pose = poseAt(track, frame);
         return { time: us(frame - track.start), ...placement(track, pose, player), alpha: pose.opacity / 100, rotation: pose.rotation };
@@ -346,7 +355,7 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
     if (track.transition.kind !== 'none') skipped.add('文字「转场」');
     if (track.keyframes.length) {
       const end = track.end;
-      const inside = track.keyframes.map(keyframe => timelineFrame(track, keyframe.frame)).filter(frame => frame > track.start && frame < end);
+      const inside = keyframeSamples(track, track.start, end);
       // 文字的缩放已算进字号，关键帧的缩放相对片段本身的缩放
       const points = [track.start, ...inside, end].map(frame => {
         const pose = poseAt(track, frame);
@@ -382,12 +391,12 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
         }, track), track));
       } else if (track instanceof AudioTrack) {
         type = 'audio';
-        segments.push(fade({
+        segments.push(volumeKeyframes(fade({
           // eslint-disable-next-line no-await-in-loop -- 素材按顺序写入 zip
           ...baseSegment(await mediaMaterial(track), track, speedId, renderIndex),
           ...timing(track, track.offsetL, track.source.duration),
           volume: track.silent ? 0 : track.volume / 100, clip: null, hdr_settings: null
-        }, track));
+        }, track), track));
       } else if (track instanceof VideoTrack || track instanceof ImageTrack) {
         const { x, y, scale } = placement(track, track, player);
         const segment = animate({
@@ -399,13 +408,18 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
           uniform_scale: { on: true, value: 1 },
           hdr_settings: { intensity: 1, mode: 1, nits: 1000 }
         }, track);
-        visualEffects(track instanceof VideoTrack ? fade(segment, track) : segment, track);
+        visualEffects(track instanceof VideoTrack ? volumeKeyframes(fade(segment, track), track) : segment, track);
         segmentOf.set(track.id, segment);
         segments.push(segment);
       }
     }
     if (line.visible === false && type !== 'audio') segments.forEach(segment => { segment.visible = false; });
-    if (line.muted) segments.forEach(segment => { segment.volume = 0; });
+    if (line.muted) {
+      segments.forEach(segment => {
+        segment.volume = 0;
+        segment.common_keyframes = (segment.common_keyframes as Json[]).filter(list => list.property_type !== 'KFTypeVolume');
+      });
+    }
     tracks.push({ attribute: 0, flag: 0, id: uuid(), is_default_name: true, name: '', segments, type });
   }
 

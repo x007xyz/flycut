@@ -1,5 +1,5 @@
 import { maskShapes, textAligns, transitionKinds, type TextAlign, type Adjust, type Crop, type Mask, type MaskShape, type Transition, type TransitionKind } from '@/render/scene';
-import type { Keyframe } from '@/render/keyframes';
+import { keyframeEases, type Keyframe, type KeyframeEase } from '@/render/keyframes';
 import { isTextEffect } from '@/render/textEffect';
 import { cloneDeep } from 'lodash-es';
 import { AudioTrack, type AudioSource } from '@/class/AudioTrack';
@@ -21,7 +21,8 @@ type Placement = { centerX: number; centerY: number; scale: number; rotation?: n
 type Visual = { adjust?: Adjust; transition?: Transition; mask?: Mask; opacity?: number; keyframes?: Keyframe[] };
 type Size = { width: number; height: number; crop?: Crop } & Visual;
 type Animations = { animations?: Partial<ClipAnimations> };
-type Trim = { offsetL: number; offsetR: number; silent?: boolean; volume?: number; fadeIn?: number; fadeOut?: number; speed?: number };
+// 音频片段的音量关键帧放在 trim 里，视频片段的关键帧（含音量）放在 placement 里
+type Trim = { offsetL: number; offsetR: number; silent?: boolean; volume?: number; fadeIn?: number; fadeOut?: number; speed?: number; keyframes?: Keyframe[] };
 type MediaSource = AudioSource | ImageSource | VideoSource;
 
 type DraftTrack = Timing & (
@@ -68,8 +69,8 @@ function geometryOf(placement: Placement & Size): Placement & Size {
   };
 }
 
-function audioOf({ offsetL, offsetR, silent = false, volume = 100, fadeIn = 0, fadeOut = 0, speed = 1 }: Trim) {
-  return { offsetL, offsetR, silent, volume, fadeIn, fadeOut, speed };
+function audioOf({ offsetL, offsetR, silent = false, volume = 100, fadeIn = 0, fadeOut = 0, speed = 1, keyframes }: Trim) {
+  return { offsetL, offsetR, silent, volume, fadeIn, fadeOut, speed, ...(keyframes?.length ? { keyframes: keyframes.map(keyframe => ({ ...keyframe })) } : {}) };
 }
 
 function captureBase(track: Track): DraftTrack {
@@ -79,7 +80,7 @@ function captureBase(track: Track): DraftTrack {
     const { offsetL, offsetR, silent, volume, fadeIn, fadeOut, speed } = track;
     const trim = { offsetL, offsetR, silent, volume, fadeIn, fadeOut, speed };
     if (track instanceof AudioTrack) {
-      return { ...timing, type: 'audio', source: mediaReference(track.source), trim };
+      return { ...timing, type: 'audio', source: mediaReference(track.source), trim: audioOf({ ...trim, keyframes: track.keyframes }) };
     }
     return { ...timing, type: 'video', source: mediaReference(track.source), trim, placement: geometryOf(track) };
   }
@@ -142,7 +143,10 @@ interface PackedClip {
   // 翻转：1 左右，2 上下，3 都翻
   fl?: number;
   op?: number;
-  kf?: ([number, number, number, number, number] | [number, number, number, number, number, number])[];
+  // 有音量时在旋转后加一项音量；音频片段为 [[帧, 音量]]
+  kf?: number[][];
+  // 关键帧缓动，和 kf 一一对应，0 为匀速
+  ke?: (KeyframeEase | 0)[];
   // 动画：{ i: 入场, o: 出场, l: 循环 }，见 packAnimations
   an?: ReturnType<typeof packAnimations>;
 }
@@ -172,6 +176,15 @@ function defaultFrameCount(item: DraftTrack) {
 
 function compact<T extends object>(value: T) {
   return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
+}
+
+function packEases(clip: PackedClip, keyframes: Keyframe[]) {
+  if (keyframes.some(keyframe => keyframe.ease)) clip.ke = keyframes.map(keyframe => keyframe.ease ?? 0);
+}
+
+function unpackEase(clip: Record<string, unknown>, keyframe: Keyframe, index: number) {
+  const ease = Array.isArray(clip.ke) ? clip.ke[index] : undefined;
+  return ease ? { ...keyframe, ease } : keyframe;
 }
 
 function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): PackedDraft {
@@ -209,6 +222,10 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
       if (item.trim.fadeIn) clip.fi = item.trim.fadeIn;
       if (item.trim.fadeOut) clip.fo = item.trim.fadeOut;
       if (item.trim.speed !== undefined && item.trim.speed !== 1) clip.sp = item.trim.speed;
+      if (item.trim.keyframes?.length) {
+        clip.kf = item.trim.keyframes.map(({ frame, volume = 100 }) => [frame, volume].map(round));
+        packEases(clip, item.trim.keyframes);
+      }
     }
     if (item.type === 'image' && item.playOffset) clip.po = item.playOffset;
     if ('placement' in item) {
@@ -234,7 +251,10 @@ function pack({ trackScale, playhead, canvas, lines }: Omit<Draft, 'version'>): 
       if (placement.mask) clip.mk = [placement.mask.shape, round(placement.mask.size), placement.mask.invert ? 1 : 0];
       if (placement.opacity !== undefined) clip.op = round(placement.opacity);
       if (placement.keyframes) {
-        clip.kf = placement.keyframes.map(({ frame, centerX, centerY, scale, opacity, rotation }) => (rotation ? [frame, centerX, centerY, scale, opacity, rotation] : [frame, centerX, centerY, scale, opacity]).map(round) as NonNullable<PackedClip['kf']>[number]);
+        clip.kf = placement.keyframes.map(({ frame, centerX = 0, centerY = 0, scale = 100, opacity = 100, rotation = 0, volume }) => (volume !== undefined
+          ? [frame, centerX, centerY, scale, opacity, rotation, volume]
+          : rotation ? [frame, centerX, centerY, scale, opacity, rotation] : [frame, centerX, centerY, scale, opacity]).map(round));
+        packEases(clip, placement.keyframes);
       }
     }
     const animations = 'animations' in item ? packAnimations(item.animations) : undefined;
@@ -271,9 +291,9 @@ function unpackVisual(clip: Record<string, unknown>, placement: Record<string, u
   }
   if (clip.op !== undefined) placement.opacity = clip.op;
   if (Array.isArray(clip.kf)) {
-    placement.keyframes = clip.kf.map(keyframe => (Array.isArray(keyframe)
-      ? { frame: keyframe[0], centerX: keyframe[1], centerY: keyframe[2], scale: keyframe[3], opacity: keyframe[4], rotation: keyframe[5] ?? 0 }
-      : keyframe));
+    placement.keyframes = clip.kf.map((keyframe, index) => unpackEase(clip, Array.isArray(keyframe)
+      ? { frame: keyframe[0], centerX: keyframe[1], centerY: keyframe[2], scale: keyframe[3], opacity: keyframe[4], rotation: keyframe[5] ?? 0, ...(keyframe.length > 6 ? { volume: keyframe[6] } : {}) }
+      : keyframe, index));
   }
   return placement;
 }
@@ -301,6 +321,9 @@ function unpack(packed: Record<string, unknown>): Draft {
     const item: Record<string, unknown> = { ...timing, type, source };
     if (type === 'image' && clip.po) item.playOffset = clip.po;
     if (type !== 'image') item.trim = { offsetL: clip.l ?? 0, offsetR: clip.r ?? 0, silent: clip.m === 1, volume: clip.vo ?? 100, fadeIn: clip.fi ?? 0, fadeOut: clip.fo ?? 0, speed: clip.sp ?? 1 };
+    if (type === 'audio' && Array.isArray(clip.kf)) {
+      (item.trim as Trim).keyframes = clip.kf.map((keyframe, index) => unpackEase(clip, Array.isArray(keyframe) ? { frame: keyframe[0], volume: keyframe[1] } : keyframe, index));
+    }
     if (type !== 'audio') {
       item.placement = { ...placement, width: clip.w, height: clip.h };
       if (Array.isArray(clip.cp)) {
@@ -342,6 +365,12 @@ function optionalString(value: unknown) {
   return value === undefined || typeof value === 'string';
 }
 
+function validKeyframes(keyframes: unknown, ...required: string[]) {
+  return Array.isArray(keyframes) && keyframes.every(keyframe => numbers(keyframe, ...required)
+    && (keyframe.volume === undefined || (Number.isFinite(keyframe.volume) && keyframe.volume >= 0))
+    && (keyframe.ease === undefined || keyframeEases.some(({ value }) => value === keyframe.ease)));
+}
+
 function validVisual(placement: unknown) {
   const adjust = record(placement) ? placement.adjust : undefined;
   if (adjust !== undefined && !(numbers(adjust, 'hue') && ['brightness', 'contrast', 'saturation'].every(key => (adjust as Record<string, number>)[key] >= 0))) return false;
@@ -354,7 +383,7 @@ function validVisual(placement: unknown) {
   const opacity = record(placement) ? placement.opacity : undefined;
   if (opacity !== undefined && !(Number.isFinite(opacity) && (opacity as number) >= 0 && (opacity as number) <= 100)) return false;
   const keyframes = record(placement) ? placement.keyframes : undefined;
-  if (keyframes !== undefined && !(Array.isArray(keyframes) && keyframes.every(keyframe => numbers(keyframe, 'frame', 'centerX', 'centerY', 'scale', 'opacity')))) return false;
+  if (keyframes !== undefined && !validKeyframes(keyframes, 'frame', 'centerX', 'centerY', 'scale', 'opacity')) return false;
   return true;
 }
 
@@ -378,7 +407,8 @@ function validTrack(track: unknown, type: string) {
   if (type !== 'image' && (!numbers(source, 'duration') || !record(trim) || !numbers(trim, 'offsetL', 'offsetR')
     || (trim.silent !== undefined && typeof trim.silent !== 'boolean')
     || ['volume', 'fadeIn', 'fadeOut'].some(key => trim[key] !== undefined && !(Number.isFinite(trim[key]) && (trim[key] as number) >= 0))
-    || (trim.speed !== undefined && !(Number.isFinite(trim.speed) && (trim.speed as number) > 0)))) return false;
+    || (trim.speed !== undefined && !(Number.isFinite(trim.speed) && (trim.speed as number) > 0))
+    || (trim.keyframes !== undefined && !validKeyframes(trim.keyframes, 'frame', 'volume')))) return false;
   const crop = record(placement) ? placement.crop : undefined;
   if (crop !== undefined && !(record(crop) && ['left', 'top', 'right', 'bottom'].every(key => Number.isFinite(crop[key]) && (crop[key] as number) >= 0 && (crop[key] as number) < 100))) return false;
   if (!validVisual(placement)) return false;

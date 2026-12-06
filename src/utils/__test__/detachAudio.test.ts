@@ -18,7 +18,7 @@ describe('detach audio', () => {
     setActivePinia(createPinia());
     const store = useTrackState();
     const video = new VideoTrack(source, 30);
-    Object.assign(video, { speed: 2, offsetL: 20, offsetR: 10, end: 75, volume: 80, fadeIn: 1 });
+    Object.assign(video, { speed: 2, offsetL: 20, offsetR: 10, end: 75, volume: 80, fadeIn: 1, keyframes: [{ frame: 20, centerX: 0, centerY: 0, scale: 100, opacity: 100, rotation: 0, volume: 0, ease: 'outQuad' }, { frame: 80, centerX: 10, centerY: 0, scale: 100, opacity: 100, rotation: 0, volume: 100 }] });
     store.addTrack(video);
     expect(canDetachAudio(video)).toBe(true);
     const audio = await detachAudio(video);
@@ -26,6 +26,7 @@ describe('detach audio', () => {
     expect(canDetachAudio(video)).toBe(false);
     expect(audio).toBeInstanceOf(AudioTrack);
     expect(audio).toMatchObject({ start: 30, end: 75, speed: 2, offsetL: 20, offsetR: 10, frameCount: video.frameCount, volume: 80, fadeIn: 1 });
+    expect(audio.keyframes).toEqual([{ frame: 20, volume: 0, ease: 'outQuad' }, { frame: 80, volume: 100 }]);
     expect(store.trackList.map(({ type }) => type)).toEqual(['video', 'audio']);
     expect(store.selectResource?.id).toBe(audio.id);
     store.undo();

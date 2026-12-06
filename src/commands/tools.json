@@ -111,7 +111,7 @@
   },
   {
     "name": "update_clip",
-    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted, volume (percent, 100 = original), fadeIn and fadeOut (seconds) and speed (playback rate, 1 = original; changes the clip length) apply to video and audio; crop (percent cut from each side, the rest stays in place) applies to video and image; adjust (filter: brightness, contrast and saturation in percent, 100 = original; hue rotation in degrees) and transition (effect from the previous clip on the same line into this clip, starting at this clip's start; kind none, fade, wipe, slide or zoom; duration in seconds) and mask (shape none, linear, mirror, ellipse, rect, heart or star centered on the clip; size in percent of the clip; invert keeps the outside) and rotation (clockwise degrees around the clip center) and flipX/flipY (mirror left-right/top-bottom) and opacity (percent) and keyframes (replaces all keyframes; each has time in seconds from the clip start (may fall outside the clip after trimming) plus any of x, y, scale, rotation and opacity, missing values keep the clip's current ones; values change linearly between keyframes; an empty list removes them) apply to video, image and text; content, fontSize, fill, stroke, bold, italic and align (left, center or right) apply to text.",
+    "description": "Change a clip. start moves the clip; duration applies to text and image clips; muted, volume (percent, 100 = original), fadeIn and fadeOut (seconds) and speed (playback rate, 1 = original; changes the clip length) apply to video and audio; crop (percent cut from each side, the rest stays in place) applies to video and image; adjust (filter: brightness, contrast and saturation in percent, 100 = original; hue rotation in degrees) and transition (effect from the previous clip on the same line into this clip, starting at this clip's start; kind none, fade, wipe, slide or zoom; duration in seconds) and mask (shape none, linear, mirror, ellipse, rect, heart or star centered on the clip; size in percent of the clip; invert keeps the outside) and rotation (clockwise degrees around the clip center) and flipX/flipY (mirror left-right/top-bottom) and opacity (percent) apply to video, image and text; keyframes (replaces all keyframes; each has time in seconds from the clip start (may fall outside the clip after trimming) plus any of x, y, scale, rotation and opacity for video, image and text, volume for video and audio, and ease (linear, inQuad, outQuad or inOutQuad: curve from this keyframe to the next, default linear); missing values keep the clip's current ones; an empty list removes them) apply to all clips; content, fontSize, fill, stroke, bold, italic and align (left, center or right) apply to text.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -150,7 +150,9 @@
               "y": { "type": "number" },
               "scale": { "type": "number", "exclusiveMinimum": 0 },
               "rotation": { "type": "number" },
-              "opacity": { "type": "number", "minimum": 0, "maximum": 100 }
+              "opacity": { "type": "number", "minimum": 0, "maximum": 100 },
+              "volume": { "type": "number", "minimum": 0 },
+              "ease": { "type": "string", "enum": ["linear", "inQuad", "outQuad", "inOutQuad"] }
             },
             "required": ["time"],
             "additionalProperties": false

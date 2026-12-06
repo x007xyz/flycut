@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
+import { AudioTrack } from '@/class/AudioTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { useTrackState } from '@/stores/trackState';
 import { applyDocument, toDocument } from '@/timeline/document';
@@ -204,5 +205,23 @@ describe('clip speed drafts', () => {
     expect(JSON.parse(json).lines[0].c[0].sp).toBe(2);
     expect(() => validateDraft(json)).not.toThrow();
     expect(() => validateDraft(json.replace('"sp":2', '"sp":0'))).toThrow();
+  });
+});
+
+describe('volume keyframe drafts', () => {
+  it('stores audio and video volume keyframes with easing', async() => {
+    const { captureTimeline, encodeDraft, parseDraft, validateDraft } = await import('@/utils/editorDraft');
+    const audio = new AudioTrack({ id: 'b'.repeat(64), name: 'a.mp3', url: '', format: 'mp3', duration: 8 }, 0);
+    audio.keyframes = [{ frame: 0, volume: 0, ease: 'inQuad' }, { frame: 60, volume: 120 }];
+    const video = new VideoTrack({ ...source, id: 'a'.repeat(64) }, 0);
+    video.keyframes = [{ frame: 0, centerX: 0, centerY: 0, scale: 100, opacity: 100, rotation: 0, volume: 50 }, { frame: 30, centerX: 10, centerY: 0, scale: 100, opacity: 100, rotation: 0, volume: 0, ease: 'outQuad' }];
+    const json = encodeDraft(captureTimeline([{ type: 'video', main: true, list: [video] }, { type: 'audio', list: [audio] }]), 60, 0);
+    const packed = JSON.parse(json);
+    expect(packed.lines[1].c[0]).toMatchObject({ kf: [[0, 0], [60, 120]], ke: ['inQuad', 0] });
+    expect(packed.lines[0].c[0]).toMatchObject({ kf: [[0, 0, 0, 100, 100, 0, 50], [30, 10, 0, 100, 100, 0, 0]], ke: [0, 'outQuad'] });
+    const draft = parseDraft(json);
+    expect(draft.lines[1].tracks[0]).toMatchObject({ trim: { keyframes: audio.keyframes }});
+    expect(draft.lines[0].tracks[0]).toMatchObject({ placement: { keyframes: video.keyframes }});
+    expect(() => validateDraft(json.replace('"inQuad"', '"bounce"'))).toThrow();
   });
 });

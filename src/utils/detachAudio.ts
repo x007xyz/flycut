@@ -21,7 +21,9 @@ export async function detachAudio(video: VideoTrack) {
   const audio = new AudioTrack({ id, url, name, format, duration }, video.start);
   Object.assign(audio, {
     end: video.end, frameCount: video.frameCount, speed: video.speed, offsetL: video.offsetL, offsetR: video.offsetR,
-    volume: video.volume, fadeIn: video.fadeIn, fadeOut: video.fadeOut, silent: lineMuted
+    volume: video.volume, fadeIn: video.fadeIn, fadeOut: video.fadeOut, silent: lineMuted,
+    // 音量关键帧随声音一起移到音频片段；两者的 offsetL、speed 相同，关键帧帧号不用换算
+    keyframes: (video.keyframes ?? []).filter(({ volume }) => volume !== undefined).map(({ frame, volume, ease }) => ({ frame, volume, ...(ease ? { ease } : {}) }))
   });
   store.flushHistory();
   video.silent = true;

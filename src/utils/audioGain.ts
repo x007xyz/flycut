@@ -1,4 +1,5 @@
 import { baseFps } from '@/data/trackConfig';
+import { keyframeSamples, valueAt, type Keyframe } from '@/render/keyframes';
 
 export interface GainSettings {
   start: number;
@@ -8,21 +9,14 @@ export interface GainSettings {
   /** 淡入、淡出时长，单位秒 */
   fadeIn?: number;
   fadeOut?: number;
+  /** 音量关键帧，帧按素材计（需要 offsetL、speed 换算） */
+  keyframes?: Keyframe[];
+  offsetL?: number;
+  speed?: number;
 }
 
 /** 片段的增益包络：按时间轴秒数排列的折线顶点 [时间, 增益] */
 export type GainEnvelope = [number, number][];
-
-export function gainEnvelope({ start, end, volume = 100, fadeIn = 0, fadeOut = 0 }: GainSettings): GainEnvelope {
-  const from = start / baseFps;
-  const to = end / baseFps;
-  const level = volume / 100;
-  // 淡入淡出之和超过片段长度时按比例缩短
-  const fit = Math.min(1, (to - from) / ((fadeIn + fadeOut) || 1));
-  const fadeInEnd = from + fadeIn * fit;
-  const fadeOutStart = to - fadeOut * fit;
-  return [[from, fadeIn ? 0 : level], [fadeInEnd, level], [fadeOutStart, level], [to, fadeOut ? 0 : level]];
-}
 
 export function gainAt(envelope: GainEnvelope, time: number) {
   if (time <= envelope[0][0]) return envelope[0][1];
@@ -34,6 +28,44 @@ export function gainAt(envelope: GainEnvelope, time: number) {
     }
   }
   return envelope[envelope.length - 1][1];
+}
+
+function fadesOf({ start, end, fadeIn = 0, fadeOut = 0 }: GainSettings) {
+  const from = start / baseFps;
+  const to = end / baseFps;
+  // 淡入淡出之和超过片段长度时按比例缩短
+  const fit = Math.min(1, (to - from) / ((fadeIn + fadeOut) || 1));
+  const fadeInEnd = from + fadeIn * fit;
+  const fadeOutStart = to - fadeOut * fit;
+  const fades: GainEnvelope = [[from, fadeIn ? 0 : 1], [fadeInEnd, 1], [fadeOutStart, 1], [to, fadeOut ? 0 : 1]];
+  return { from, to, fadeInEnd, fadeOutStart, fades };
+}
+
+function volumeKeyed(settings: GainSettings): settings is GainSettings & { keyframes: Keyframe[] } {
+  return Boolean(settings.keyframes?.some(keyframe => keyframe.volume !== undefined));
+}
+
+/** 某一时刻（时间轴秒数）的增益，预览每帧调用，不生成整段包络 */
+export function clipGainAt(settings: GainSettings, time: number) {
+  const level = volumeKeyed(settings) ? valueAt(settings, time * baseFps, 'volume') : settings.volume ?? 100;
+  return level / 100 * gainAt(fadesOf(settings).fades, time);
+}
+
+export function gainEnvelope(settings: GainSettings): GainEnvelope {
+  const { start, end, volume = 100 } = settings;
+  const { from, to, fadeInEnd, fadeOutStart, fades } = fadesOf(settings);
+  if (!volumeKeyed(settings)) return fades.map(([time, gain]) => [time, gain * volume / 100]);
+  // 有音量关键帧时，关键帧音量乘以淡入淡出；两者叠加或有缓动时不是直线，每段内多取几个点近似
+  const track = settings;
+  const levelAt = (time: number) => clipGainAt(track, time);
+  const marks = [...new Set([from, fadeInEnd, fadeOutStart, to, ...keyframeSamples(track, start, end).map(frame => frame / baseFps)])]
+    .filter(time => time >= from && time <= to).sort((a, b) => a - b);
+  const steps = 4;
+  return marks.flatMap((time, index): GainEnvelope => {
+    const following = marks[index + 1];
+    if (following === undefined) return [[time, levelAt(time)]];
+    return Array.from({ length: steps }, (_, step) => time + (following - time) * step / steps).map(at => [at, levelAt(at)]);
+  });
 }
 
 /** 在 [from, to] 区间内按包络安排增益变化，时间以 origin 为 0 点 */
