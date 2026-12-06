@@ -1,3 +1,4 @@
+import { curveNameOf, effectiveSpeed, isSpeedCurve, speedCurves, type SpeedCurveName, type SpeedPoint } from '@/render/speed';
 import { hiddenClips, mutedClips, previousClips, type Adjust, type Crop, type Mask, type TextAlign, type Transition, type Track as SceneTrack } from '@/render/scene';
 import { toRaw } from 'vue';
 import { activeAnimations, isPreset, type AnimationKind } from '@/render/animation';
@@ -6,6 +7,7 @@ import { renderProgress, showLoading } from '@/lib/feedback';
 import tools from './tools.json';
 import { baseFps } from '@/data/trackConfig';
 import { TextTrack } from '@/class/TextTrack';
+import { VideoTrack } from '@/class/VideoTrack';
 import type { Track } from '@/class/Track';
 import { usePlayerState } from '@/stores/playerState';
 import { useMarkerState, type TimelineMarker } from '@/stores/markerState';
@@ -138,6 +140,7 @@ function describeClip(track: Track, line: number) {
   if ('source' in track && 'id' in track.source) clip.assetId = track.source.id;
   if (track.type === 'video' || track.type === 'audio') {
     Object.assign(clip, { trimStart: seconds(track.offsetL), trimEnd: seconds(track.offsetR), muted: Boolean(track.silent), volume: track.volume, fadeIn: track.fadeIn, fadeOut: track.fadeOut, speed: track.speed });
+    if (track instanceof VideoTrack) Object.assign(clip, { speedCurve: curveNameOf(track.speedCurve) === 'custom' ? track.speedCurve : curveNameOf(track.speedCurve), reversed: track.reversed });
   }
   if (track.type !== 'audio') {
     Object.assign(clip, { x: track.centerX, y: track.centerY, scale: track.scale, rotation: track.rotation, flipX: track.flipX, flipY: track.flipY });
@@ -172,6 +175,14 @@ function findClip(id: unknown) {
 }
 
 /** 要修改的片段：锁定轨道上的片段不能改 */
+/** 曲线变速参数：预设名、none 或 [{ x, y }] 点列；返回 null 表示取消曲线 */
+function curveArg(value: unknown): SpeedPoint[] | null {
+  if (value === 'none') return null;
+  if (typeof value === 'string' && value in speedCurves) return speedCurves[value as SpeedCurveName].map(point => ({ ...point }));
+  if (isSpeedCurve(value)) return value.map(({ x, y }) => ({ x, y }));
+  throw new Error(`speedCurve must be none, one of ${Object.keys(speedCurves).join(', ')}, or points [{ x, y }] from x 0 to 1`);
+}
+
 function editableClip(id: unknown) {
   const found = findClip(id);
   if (useTrackState().trackList[found.line].locked) throw new Error(`Clip ${String(id)} is on a locked track`);
@@ -301,13 +312,15 @@ const handlers: Record<string, (args: Args) => unknown> = {
     useTrackState().addTrack(track);
     return describeById(track.id);
   },
-  update_clip({ clipId, start, duration, x, y, scale, rotation, flipX, flipY, opacity, keyframes, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, content, fontSize, fill, stroke, bold, italic, align }) {
+  update_clip({ clipId, start, duration, x, y, scale, rotation, flipX, flipY, opacity, keyframes, crop, adjust, transition, mask, muted, volume, fadeIn, fadeOut, speed, speedCurve, reversed, content, fontSize, fill, stroke, bold, italic, align }) {
     const { track, line } = editableClip(clipId);
     // 先提交上一步的修改，每个命令单独一条撤销记录
     useTrackState().flushHistory();
     const isText = track instanceof TextTrack;
     if ((content ?? fontSize ?? fill ?? stroke ?? bold ?? italic ?? align) !== undefined && !isText) throw new Error('content, fontSize, fill, stroke, bold, italic and align apply to text clips');
     if ((muted ?? volume ?? fadeIn ?? fadeOut ?? speed) !== undefined && track.type !== 'video' && track.type !== 'audio') throw new Error('muted, volume, fadeIn, fadeOut and speed apply to video and audio clips');
+    if ((speedCurve ?? reversed) !== undefined && !(track instanceof VideoTrack)) throw new Error('speedCurve and reversed apply to video clips');
+    const curve = speedCurve === undefined ? undefined : curveArg(speedCurve);
     if (duration !== undefined && track.type !== 'text' && track.type !== 'image') throw new Error('duration applies to text and image clips; use trim_clip for video and audio');
     if ((x ?? y ?? scale ?? rotation ?? flipX ?? flipY) !== undefined && track.type === 'audio') throw new Error('Audio clips have no position');
     if (crop !== undefined && track.type !== 'video' && track.type !== 'image') throw new Error('crop applies to video and image clips');
@@ -321,7 +334,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
       throw new Error('Audio keyframes only take time, volume and ease');
     }
     if (!audible && keyframeArgs?.some(keyframe => keyframe.volume !== undefined)) throw new Error('Keyframe volume applies to video and audio clips');
-    const previous = { start: track.start, end: track.end, frameCount: track.frameCount, ...('speed' in track ? { speed: track.speed } : {}) };
+    const previous = { start: track.start, end: track.end, frameCount: track.frameCount, ...('speed' in track ? { speed: track.speed } : {}), ...(track instanceof VideoTrack ? { speedCurve: track.speedCurve } : {}) };
     if (typeof start === 'number') {
       const length = track.end - track.start;
       track.start = frames(start);
@@ -329,8 +342,13 @@ const handlers: Record<string, (args: Args) => unknown> = {
     }
     if (typeof speed === 'number' && (track.type === 'video' || track.type === 'audio')) {
       track.speed = speed;
-      track.end = track.start + Math.max(1, Math.round((track.frameCount - track.offsetL - track.offsetR) / speed));
+      track.end = track.start + Math.max(1, Math.round((track.frameCount - track.offsetL - track.offsetR) / effectiveSpeed(track)));
     }
+    if (curve !== undefined && track instanceof VideoTrack) {
+      track.speedCurve = curve ?? undefined;
+      track.end = track.start + Math.max(1, Math.round((track.frameCount - track.offsetL - track.offsetR) / effectiveSpeed(track)));
+    }
+    if (typeof reversed === 'boolean' && track instanceof VideoTrack) track.reversed = reversed;
     if (typeof duration === 'number') {
       track.frameCount = Math.max(1, frames(duration));
       track.end = track.start + track.frameCount;
@@ -420,7 +438,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     if (left + right >= track.frameCount) throw new Error(`Trim leaves nothing of the ${seconds(track.frameCount)}s source`);
     useTrackState().flushHistory();
     const previous = { offsetL: track.offsetL, offsetR: track.offsetR, end: track.end };
-    Object.assign(track, { offsetL: left, offsetR: right, end: track.start + Math.max(1, Math.round((track.frameCount - left - right) / track.speed)) });
+    Object.assign(track, { offsetL: left, offsetR: right, end: track.start + Math.max(1, Math.round((track.frameCount - left - right) / effectiveSpeed(track))) });
     try {
       placeOnLine(track, findClip(clipId).line);
     } catch (error) {
@@ -440,6 +458,17 @@ const handlers: Record<string, (args: Args) => unknown> = {
     const tail = timeline.trackList.flatMap(({ list }) => list).find(({ id }) => !before.has(id));
     if (!tail) throw new Error('Split failed');
     return [describeById(track.id), describeById(tail.id)];
+  },
+  freeze_frame({ clipId, time, duration = 3 }) {
+    const timeline = useTrackState();
+    const { track } = editableClip(clipId);
+    if (!(track instanceof VideoTrack)) throw new Error('freeze_frame applies to video clips');
+    const frame = frames(Number(time));
+    if (frame < track.start || frame >= track.end) throw new Error('time must be inside the clip');
+    timeline.selectTrackById(track.id);
+    const freeze = timeline.freezeFrame(frame, Math.max(1, frames(Number(duration))));
+    if (!freeze) throw new Error('Freeze frame failed');
+    return describeById(freeze.id);
   },
   delete_clips({ clipIds }) {
     const ids = clipIds as string[];

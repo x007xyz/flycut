@@ -1,3 +1,4 @@
+import { sourceFrameAt, timelineFrameAt, type SpeedPoint } from './speed';
 // rotation 为顺时针角度，旧工程的片段和关键帧没有这一项，按 0 处理
 export type Pose = { centerX: number, centerY: number, scale: number, opacity: number, rotation: number };
 /** 关键帧到下一个关键帧之间的变化曲线，不设为匀速 */
@@ -21,19 +22,21 @@ export interface Keyed extends Values {
   start: number,
   end: number,
   offsetL?: number,
-  speed?: number
+  speed?: number,
+  speedCurve?: readonly SpeedPoint[],
+  reversed?: boolean
 }
 
 const speedOf = (track: Keyed) => track.speed ?? 1;
 
 /** 时间轴帧对应的关键帧位置（不限制在片段范围内） */
 export function keyframeFrame(track: Keyed, frame: number) {
-  return (track.offsetL ?? 0) + (frame - track.start) * speedOf(track);
+  return sourceFrameAt(track, frame);
 }
 
 /** 关键帧位置对应的时间轴帧 */
 export function timelineFrame(track: Keyed, keyframe: number) {
-  return track.start + (keyframe - (track.offsetL ?? 0)) / speedOf(track);
+  return timelineFrameAt(track, keyframe);
 }
 
 const clamped = (track: Keyed, frame: number) => keyframeFrame(track, Math.min(Math.max(frame, track.start), Math.max(track.end - 1, track.start)));

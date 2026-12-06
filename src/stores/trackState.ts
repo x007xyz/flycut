@@ -1,3 +1,7 @@
+import { effectiveSpeed, sourceFrameAt, speedCurves, type SpeedCurveName } from '@/render/speed';
+import { VideoTrack } from '@/class/VideoTrack';
+import type { AudioTrack } from '@/class/AudioTrack';
+import { baseFps } from '@/data/trackConfig';
 import { ref, reactive, computed, shallowRef, watch } from 'vue';
 import { uniqueId } from 'lodash-es';
 import { defineStore } from 'pinia';
@@ -277,19 +281,40 @@ export const useTrackState = defineStore('trackState', () => {
     selectTrackItem.index = index + 1;
   }
 
-  /** 改变选中音视频片段的速度：起点不动，按素材可见长度重新计算终点；与同轨片段重叠时挪到其他轨道 */
-  function setSpeed(speed: number) {
-    const active = selectResource.value;
-    if (!active || (active.type !== 'video' && active.type !== 'audio') || !(speed > 0)) return;
-    history.flushHistory();
-    active.speed = speed;
-    active.end = active.start + Math.max(1, Math.round((active.frameCount - active.offsetL - active.offsetR) / speed));
+  /** 速度变化后按素材可见长度重新计算终点；与同轨片段重叠时挪到其他轨道 */
+  function refitLength(active: VideoTrack | AudioTrack) {
+    active.end = active.start + Math.max(1, Math.round((active.frameCount - active.offsetL - active.offsetR) / effectiveSpeed(active)));
     const { line, index } = selectTrackItem;
     if (trackList[line].list.some(other => other !== active && other.start < active.end && active.start < other.end)) {
       removeTrack(line, index);
       addTrack(active, false);
       selectTrackById(active.id);
     }
+  }
+
+  /** 改变选中音视频片段的速度：起点不动，按素材可见长度重新计算终点；与同轨片段重叠时挪到其他轨道 */
+  function setSpeed(speed: number) {
+    const active = selectResource.value;
+    if (!active || (active.type !== 'video' && active.type !== 'audio') || !(speed > 0)) return;
+    history.flushHistory();
+    active.speed = speed;
+    refitLength(active);
+  }
+
+  /** 选中视频片段换曲线变速预设，none 取消 */
+  function setSpeedCurve(name: string) {
+    const active = selectResource.value;
+    if (!(active instanceof VideoTrack) || name === 'custom' || (name !== 'none' && !(name in speedCurves))) return;
+    history.flushHistory();
+    active.speedCurve = name === 'none' ? undefined : speedCurves[name as SpeedCurveName].map(point => ({ ...point }));
+    refitLength(active);
+  }
+
+  function setReversed(reversed: boolean) {
+    const active = selectResource.value;
+    if (!(active instanceof VideoTrack)) return;
+    history.flushHistory();
+    active.reversed = reversed;
   }
 
   // 复制得到的片段快照和它们所在的行号，粘贴时再复制一份并分配新 ID
@@ -299,6 +324,36 @@ export const useTrackState = defineStore('trackState', () => {
     const [{ list: [copy] }] = cloneTimeline([{ type: track.type, list: [track] }]);
     copy.id = uniqueId();
     return copy;
+  }
+
+  /** 在 frame 处把选中视频的当前画面定格 duration 帧：分割片段，插入只播一帧的静音片段，同轨后面的片段后移 */
+  function freezeFrame(frame: number, duration = 3 * baseFps) {
+    const active = selectResource.value;
+    if (!(active instanceof VideoTrack) || frame < active.start || frame >= active.end || !(duration >= 1)) return null;
+    history.flushHistory();
+    const { line, index } = selectTrackItem;
+    // 只播极短的一段素材，任何帧率下都停在同一张画面上
+    const span = 1e-3;
+    const sourceFrame = Math.min(Math.max(sourceFrameAt(active, frame), 0), active.frameCount - span);
+    const freeze = cloneTrack(active) as VideoTrack;
+    const tail = frame > active.start ? active.split(frame) : null;
+    Object.assign(freeze, {
+      start: frame, end: frame + duration, offsetL: sourceFrame, offsetR: active.frameCount - sourceFrame - span,
+      speed: span / duration, speedCurve: undefined, reversed: false, silent: true
+    });
+    trackList[line].list.forEach(item => {
+      if (item.start >= frame) {
+        item.start += duration;
+        item.end += duration;
+      }
+    });
+    if (tail) {
+      tail.start += duration;
+      tail.end += duration;
+      trackList[line].list.splice(index + 1, 0, freeze, tail);
+    } else trackList[line].list.splice(index, 0, freeze);
+    selectTrackById(freeze.id);
+    return freeze;
   }
   function lineOf(track: Track) {
     return trackList.findIndex(({ list }) => list.includes(track));
@@ -369,6 +424,9 @@ export const useTrackState = defineStore('trackState', () => {
   //   localStorage.trackList = JSON.stringify(trackList);
   // });
   return {
+    setSpeedCurve,
+    setReversed,
+    freezeFrame,
     ...history,
     historyDragging,
     moveTrackData,

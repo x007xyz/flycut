@@ -1,3 +1,4 @@
+import { curveMean, effectiveSpeed } from '@/render/speed';
 import { defaultBackground, type CanvasBackground } from '@/data/canvas';
 /* eslint-disable camelcase -- 剪映草稿的字段名 */
 import { strToU8, zipSync, type Zippable } from 'fflate';
@@ -62,7 +63,7 @@ function color(value: string | undefined, fallback: number[]) {
   return channels?.length === 3 ? channels.map(channel => round(channel / 255)) : fallback;
 }
 
-const speedOf = (track: Track) => ('speed' in track ? track.speed : 1);
+const speedOf = (track: Track) => ('speed' in track ? effectiveSpeed(track) : 1);
 
 function baseSegment(materialId: string, track: Track, speedId: string, renderIndex: number): Json {
   return {
@@ -95,9 +96,15 @@ function baseSegment(materialId: string, track: Track, speedId: string, renderIn
 function timing(track: Track, sourceStart: number, sourceDuration?: number) {
   const start = us(track.start);
   const speed = speedOf(track);
-  let source = Math.round((us(track.end) - start) * speed);
-  if (sourceDuration !== undefined) source = Math.max(0, Math.min(source, Math.round(sourceDuration * 1e6) - us(sourceStart)));
-  return { target_timerange: { start, duration: Math.round(source / speed) }, source_timerange: { start: us(sourceStart), duration: source }};
+  let target = us(track.end) - start;
+  let source = Math.round(target * speed);
+  const remaining = sourceDuration === undefined ? Infinity : Math.max(0, Math.round(sourceDuration * 1e6) - us(sourceStart));
+  // 只有素材不够长时才按素材时长缩短，避免定格这类极慢片段因取整改变时长
+  if (source > remaining) {
+    source = remaining;
+    target = Math.round(source / speed);
+  }
+  return { target_timerange: { start, duration: target }, source_timerange: { start: us(sourceStart), duration: source }};
 }
 
 /** flycut 以画布中心为原点、向下为正；剪映以半个画布为单位、向上为正 */
@@ -392,7 +399,12 @@ export async function buildJianyingDraft(lines: { list: Track[], visible?: boole
     let type = 'video';
     for (const track of [...line.list].sort((a, b) => a.start - b.start)) {
       const speedId = uuid();
-      materials.speeds.push({ curve_speed: null, id: speedId, mode: 0, speed: speedOf(track), type: 'speed' });
+      const curve = track instanceof VideoTrack ? track.speedCurve : undefined;
+      // 剪映曲线变速的 y 是相对平均速度的倍数
+      const mean = curve ? curveMean(curve) : 1;
+      const curveSpeed = curve ? { id: uuid(), name: '自定义', speed_points: curve.map(({ x, y }) => ({ x: round(x), y: round(y / mean) })) } : null;
+      materials.speeds.push({ curve_speed: curveSpeed, id: speedId, mode: curve ? 1 : 0, speed: speedOf(track), type: 'speed' });
+      if (track instanceof VideoTrack && track.reversed) skipped.add('画面「倒放」');
       if (track instanceof TextTrack) {
         type = 'text';
         segments.push(textEffects(animate({

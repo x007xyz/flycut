@@ -277,6 +277,66 @@ test('MCP and the canvas menu set an image as the canvas background', async({ pa
   }
 });
 
+test('MCP reverses, freezes and curve-speeds video clips', async({ page }) => {
+  const { client, call } = await startServer();
+  try {
+    await page.addInitScript(({ mcpPort, code }) => {
+      localStorage.setItem('flycut.mcpBridge', '1');
+      localStorage.setItem('flycut.mcpPort', mcpPort);
+      localStorage.setItem('flycut.mcpCode', code);
+    }, { mcpPort: port, code: pairingCode });
+    await page.goto('/');
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    const sample = await call('import_file', { path: fixture });
+    const clip = await call('add_clip', { assetId: sample.id, start: 0 });
+    const length = clip.end - clip.start;
+    expect(await call('update_clip', { clipId: clip.id, reversed: true })).toMatchObject({ reversed: true, speedCurve: 'none' });
+    const curved = await call('update_clip', { clipId: clip.id, speedCurve: 'bullet' });
+    expect(curved.speedCurve).toBe('bullet');
+    expect(curved.end - curved.start).toBeCloseTo(length / 0.92, 1);
+    await expect(call('update_clip', { clipId: clip.id, speedCurve: [{ x: 0, y: 1 }] })).rejects.toThrow('speedCurve must be');
+    const freeze = await call('freeze_frame', { clipId: clip.id, time: 0.5, duration: 1 });
+    expect(freeze).toMatchObject({ start: 0.5, end: 1.5, muted: true, reversed: false, speedCurve: 'none' });
+    const { clips } = await call('get_timeline');
+    expect(clips).toHaveLength(3);
+    expect(clips[2].start).toBeCloseTo(1.5);
+    expect(clips[2].end).toBeCloseTo(curved.end + 1, 1);
+    expect(Array.isArray(clips[2].speedCurve)).toBe(true);
+
+    const exported = page.waitForEvent('download');
+    await call('export_video', { fileName: 'speed.mp4' });
+    const mp4 = Buffer.concat(await (await (await exported).createReadStream()).toArray()).toString('base64');
+    const duration = await page.evaluate(async data => {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.src = `data:video/mp4;base64,${data}`;
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = reject;
+      });
+      return video.duration;
+    }, mp4);
+    expect(duration).toBeCloseTo(curved.end + 1, 0);
+
+    const download = page.waitForEvent('download');
+    const { fileName, skipped } = await call('export_jianying', { draftRoot: '' });
+    expect(skipped).toContain('画面「倒放」');
+    const zip = unzipSync(new Uint8Array(Buffer.concat(await (await (await download).createReadStream()).toArray())));
+    const content = JSON.parse(strFromU8(zip[`${fileName.replace(/\.zip$/, '')}/draft_content.json`]));
+    const points = content.materials.speeds.filter(({ mode }: { mode: number }) => mode === 1)
+      // eslint-disable-next-line camelcase -- 剪映草稿的字段名
+      .map(({ curve_speed }: { curve_speed: { speed_points: unknown[] }}) => curve_speed.speed_points.length);
+    expect(points.sort()).toEqual([2, 4]);
+
+    await call('save_project', {});
+    await page.reload();
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    await expect.poll(() => call('get_timeline').then(({ clips: restored }) => restored.map(({ reversed }: { reversed: boolean }) => reversed), () => [])).toEqual([true, false, true]);
+  } finally {
+    await client.close();
+  }
+});
+
 test('the local MCP server only accepts an editor with the pairing code', async({ page }) => {
   const { client, call } = await startServer();
   try {

@@ -33,6 +33,7 @@
   import { canDetachAudio, detachAudio } from '@/utils/detachAudio';
   import { message } from '@/lib/feedback';
   import { usePlayerState } from '@/stores/playerState';
+  import { VideoTrack } from '@/class/VideoTrack';
   import { ref, reactive, computed } from 'vue';
   import { Slider } from '@/components/ui/slider';
   import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -75,6 +76,10 @@
     modelValue.value = newVal;
   }
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+  const canFreeze = computed(() => {
+    const active = trackStore.selectResource;
+    return active instanceof VideoTrack && playerStore.playStartFrame >= active.start && playerStore.playStartFrame < active.end;
+  });
   const icons = computed(() => [
     {
       label: '撤销',
@@ -123,6 +128,12 @@
       title: t('分离音频'),
       disable: !canDetachAudio(trackStore.selectResource),
       icon: 'DetachAudioIcon'
+    },
+    {
+      label: '定格',
+      title: t('定格'),
+      disable: !canFreeze.value,
+      icon: 'FreezeFrameIcon'
     }
   ]);
 
@@ -139,6 +150,8 @@
       trackStore.removeGaps();
     } else if (type === 'DetachAudioIcon' && canDetachAudio(trackStore.selectResource)) {
       detachAudio(trackStore.selectResource).catch((error: Error) => message.error(error.message));
+    } else if (type === 'FreezeFrameIcon') {
+      trackStore.freezeFrame(playerStore.playStartFrame);
     } else if (type === 'UndoIcon') {
       trackStore.undo();
     } else if (type === 'RedoIcon') {
