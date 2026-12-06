@@ -246,7 +246,7 @@ function pack({ trackScale, playhead, canvas, background, markers, lines }: Omit
       if (item.trim.fadeIn) clip.fi = item.trim.fadeIn;
       if (item.trim.fadeOut) clip.fo = item.trim.fadeOut;
       if (item.trim.speed !== undefined && item.trim.speed !== 1) clip.sp = item.trim.speed;
-      if (item.trim.speedCurve) clip.sc = item.trim.speedCurve.map(({ x, y }) => [x, y].map(round));
+      if (item.trim.speedCurve) clip.sc = item.trim.speedCurve.map(({ x, y }) => [round(x), y]);
       if (item.trim.reversed) clip.rv = 1;
       if (item.trim.keyframes?.length) {
         clip.kf = item.trim.keyframes.map(({ frame, volume = 100 }) => [frame, volume].map(round));
