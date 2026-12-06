@@ -20,7 +20,7 @@ import { formatFile, frameFile, gifOptions, gifSize, isAudioFormat, type ExportF
 import { AudioTrack } from '@/class/AudioTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
-import { buildScene, hasTransition, type Size, type Track } from '@/render/scene';
+import { buildScene, type Size, type Track } from '@/render/scene';
 import { drawFrame, loadFrameSources, type FrameLoader } from '@/render/drawFrame';
 import { gainEnvelope, scheduleGain, type GainEnvelope } from './audioGain';
 import { encoderConfig, loadExportSettings, type ExportSettings } from './exportSettings';
@@ -361,19 +361,17 @@ async function renderAudio(tracks: Track[], writable: WritableStream<StreamTarge
   }
 }
 
-/** 按画布原分辨率导出时间轴某一帧的图片，和预览一样播放头停在片段结束处时仍显示最后一帧 */
+/** 播放头停在时间轴末尾（如播放结束、片段缩短后）时取最后一帧，和预览看到的画面一致 */
+export const lastFrameAt = (frame: number, frameCount: number) => Math.max(0, Math.min(frame, frameCount - 1));
+
+/** 按画布原分辨率导出时间轴某一帧的图片，画面与 MP4 导出的同一帧一致 */
 export async function renderFrameImage(tracks: Track[], playerSize: Size, frame: number, format: FrameFormat, { previous, hidden, background }: Pick<RenderOptions, 'previous' | 'hidden' | 'background'> = {}) {
   const { width, height } = outputSize(playerSize);
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('ctx is null');
   await loadTextAssets(tracks);
-  // 同一行的剪切点处只显示后一个片段，后一个片段带转场时前一个片段仍保留
-  const cut = new Set([...previous ?? []].flatMap(([id, before]) => {
-    const next = tracks.find(track => track.id === id);
-    return next && next.start === frame && before.end === frame && !hasTransition(next) ? [before.id] : [];
-  }));
-  const scene = buildScene(tracks.filter(track => !cut.has(track.id)), frame, playerSize, { includeEnd: true, previous, hidden, background });
+  const scene = buildScene(tracks, frame, playerSize, { previous, hidden, background });
   const sources = await loadFrameSources(scene);
   try {
     drawFrame(ctx, scene, sources, { scale: width / playerSize.width });

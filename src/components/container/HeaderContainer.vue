@@ -206,7 +206,7 @@
   import { useMarkerState } from '@/stores/markerState';
   import { backgroundColor, backgroundImageOf, canvasRatios, isCanvasRatio, outputSize } from '@/data/canvas';
   import { importMedia } from '@/utils/importMedia';
-  import { exportFile, isExportSupported, renderFrameImage, renderTimeline, type Track } from '@/utils/renderTimeline';
+  import { exportFile, isExportSupported, lastFrameAt, renderFrameImage, renderTimeline, type Track } from '@/utils/renderTimeline';
   import { hiddenClips, mutedClips, previousClips } from '@/render/scene';
   import { createFileWriter } from '@/utils/common';
   import { saveRenderedVideo } from '@/utils/videoExport';
@@ -442,7 +442,7 @@
     const playerSize = { width: playerState.playerWidth, height: playerState.playerHeight };
     let image: Blob;
     try {
-      image = await renderFrameImage(tracks, playerSize, playerState.playStartFrame, format, { previous: previousClips(lines), hidden: hiddenClips(lines), background: toRaw(playerState.canvasBackground) });
+      image = await renderFrameImage(tracks, playerSize, lastFrameAt(playerState.playStartFrame, trackState.frameCount), format, { previous: previousClips(lines), hidden: hiddenClips(lines), background: toRaw(playerState.canvasBackground) });
     } catch (error) {
       console.error(error);
       message.error(t('导出画面失败，请重试'));

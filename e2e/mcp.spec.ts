@@ -684,8 +684,8 @@ test('MCP exports WebM, GIF, audio and single frames', async({ page }) => {
     const jpeg = await download('export_frame', { format: 'jpeg', fileName: 'still' });
     expect(jpeg.fileName).toBe('still.jpg');
     expect(jpeg.bytes.subarray(0, 2).toString('hex')).toBe('ffd8');
-    // 播放头停在时间轴末尾时与预览一样导出最后一帧
-    expect(await call('export_frame', { time: duration })).toMatchObject({ time: duration });
+    // 播放头停在时间轴末尾时导出最后一帧
+    expect((await call('export_frame', { time: duration })).time).toBeCloseTo(duration - 1 / 30, 3);
     await expect(call('export_frame', { time: duration + 5 })).rejects.toThrow('time must be between');
   } finally {
     await client.close();
