@@ -337,6 +337,74 @@ test('MCP reverses, freezes and curve-speeds video clips', async({ page }) => {
   }
 });
 
+/** 44.1kHz 单声道 16 位 WAV：底噪上每 0.5 秒一下鼓点 */
+function clickTrack(seconds: number) {
+  const rate = 44100;
+  const samples = new Int16Array(rate * seconds);
+  let seed = 1;
+  for (let index = 0; index < samples.length; index++) {
+    seed = (seed * 16807) % 2147483647;
+    const time = index / rate;
+    const phase = time % 0.5;
+    const click = time >= 0.4 && phase < 0.05 ? Math.sin(2 * Math.PI * 440 * phase) * 0.8 * (1 - phase / 0.05) : 0;
+    samples[index] = Math.round((click + (seed / 2147483647 - 0.5) * 0.01) * 32767);
+  }
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + samples.byteLength, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(samples.byteLength, 40);
+  return Buffer.concat([header, Buffer.from(samples.buffer)]).toString('base64');
+}
+
+test('MCP detects beats and exports denoised audio', async({ page }) => {
+  const { client, call } = await startServer();
+  try {
+    await page.addInitScript(({ mcpPort, code }) => {
+      localStorage.setItem('flycut.mcpBridge', '1');
+      localStorage.setItem('flycut.mcpPort', mcpPort);
+      localStorage.setItem('flycut.mcpCode', code);
+    }, { mcpPort: port, code: pairingCode });
+    await page.goto('/');
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    const asset = await call('import_asset', { data: clickTrack(3), name: 'clicks.wav', mimeType: 'audio/wav' });
+    const clip = await call('add_clip', { assetId: asset.id, start: 0 });
+    expect(clip).toMatchObject({ type: 'audio', denoise: false });
+    const { beats, markers } = await call('detect_beats', { clipId: clip.id });
+    expect(beats).toHaveLength(5);
+    beats.forEach((beat: number, index: number) => expect(Math.abs(beat - (index + 1) * 0.5)).toBeLessThan(0.07));
+    expect(markers.map(({ time }: { time: number }) => time)).toEqual(beats);
+
+    expect(await call('update_clip', { clipId: clip.id, denoise: true })).toMatchObject({ denoise: true });
+    await call('add_text', { content: 'beats', start: 0, duration: 3 });
+    const exported = page.waitForEvent('download');
+    await call('export_video', { fileName: 'denoise.mp4' });
+    const mp4 = Buffer.concat(await (await (await exported).createReadStream()).toArray()).toString('base64');
+    const levels = await page.evaluate(async data => {
+      const bytes = Uint8Array.from(atob(data), char => char.charCodeAt(0));
+      const audio = await new AudioContext().decodeAudioData(bytes.buffer);
+      const rms = (from: number, to: number) => {
+        const samples = audio.getChannelData(0).subarray(Math.round(from * audio.sampleRate), Math.round(to * audio.sampleRate));
+        return Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+      };
+      return { quiet: rms(0.7, 0.95), beat: rms(1, 1.03) };
+    }, mp4);
+    // 原始底噪 RMS 约 0.0029，降噪后停顿处应明显更低，鼓点保留
+    expect(levels.quiet).toBeLessThan(0.001);
+    expect(levels.beat).toBeGreaterThan(0.1);
+  } finally {
+    await client.close();
+  }
+});
+
 test('MCP and the sticker panel add stickers and shapes', async({ page }) => {
   const { client, call } = await startServer();
   try {

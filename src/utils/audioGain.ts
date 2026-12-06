@@ -1,5 +1,6 @@
 import { baseFps } from '@/data/trackConfig';
 import { keyframeSamples, valueAt, type Keyframe } from '@/render/keyframes';
+import { denoiseChain, loadDenoise } from './denoise';
 
 export interface GainSettings {
   start: number;
@@ -78,19 +79,43 @@ export function scheduleGain(param: AudioParam, envelope: GainEnvelope, from: nu
 }
 
 let context: AudioContext | undefined;
-interface ElementRoute { source: MediaElementAudioSourceNode, gain: GainNode, connected: boolean }
+const denoiseReady = new WeakSet<BaseAudioContext>();
+interface ElementRoute { source: MediaElementAudioSourceNode, gain: GainNode, connected: boolean, denoise?: AudioNode[] }
 const elementRoutes = new WeakMap<HTMLMediaElement, ElementRoute>();
 
+function disconnect(route: ElementRoute) {
+  route.source.disconnect();
+  route.gain.disconnect();
+  // 断开后通知噪声门结束，否则处理器一直保持运行，下次播放又新建一个
+  route.denoise?.forEach(node => {
+    node.disconnect();
+    if ('port' in node) (node as AudioWorkletNode).port.postMessage('stop');
+  });
+  route.denoise = undefined;
+  route.connected = false;
+}
+
 /** 预览播放时设置媒体元素的增益，通过 Web Audio 支持超过 100% 的音量 */
-export function setElementGain(element: HTMLMediaElement, gain: number) {
+export function setElementGain(element: HTMLMediaElement, gain: number, denoise = false) {
   context ??= new AudioContext();
   let route = elementRoutes.get(element);
   if (!route) {
     route = { source: context.createMediaElementSource(element), gain: context.createGain(), connected: false };
     elementRoutes.set(element, route);
   }
+  // 噪声门模块加载完成前先直连，加载后下一帧切到降噪链
+  const ready = denoise && denoiseReady.has(context);
+  if (denoise && !ready) {
+    const target = context;
+    loadDenoise(target)
+      .then(() => denoiseReady.add(target))
+      .catch(() => {});
+  }
+  if (route.connected && ready !== Boolean(route.denoise)) disconnect(route);
   if (!route.connected) {
-    route.source.connect(route.gain).connect(context.destination);
+    route.denoise = ready ? denoiseChain(context, route.gain).nodes : undefined;
+    route.source.connect(route.denoise?.[0] ?? route.gain);
+    route.gain.connect(context.destination);
     route.connected = true;
   }
   if (context.state === 'suspended') context.resume().catch(() => {});
@@ -101,9 +126,7 @@ export function setElementGain(element: HTMLMediaElement, gain: number) {
 export function releaseElementGain(element: HTMLMediaElement | null) {
   const route = element && elementRoutes.get(element);
   if (!route?.connected) return;
-  route.source.disconnect();
-  route.gain.disconnect();
-  route.connected = false;
+  disconnect(route);
 }
 
 /** 预览按片段速度播放并保持音高；导出用 timeStretch 做同样的变速不变调 */

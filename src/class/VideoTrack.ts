@@ -105,6 +105,7 @@ export class VideoTrack implements BaseTractItem {
     this.height = this.source.height * scale;
   }
   silent = false;
+  denoise = false;
   // 音量百分比；淡入、淡出时长（秒）
   volume = 100;
   fadeIn = 0;
@@ -119,7 +120,7 @@ export class VideoTrack implements BaseTractItem {
       this.audio.currentTime = this.sourceTime(currentFrame);
       playAtSpeed(this.audio, rateAt(this, currentFrame));
     } else if (this.speedCurve) playAtSpeed(this.audio, rateAt(this, currentFrame));
-    setElementGain(this.audio, clipGainAt(this, currentFrame / baseFps));
+    setElementGain(this.audio, clipGainAt(this, currentFrame / baseFps), this.denoise);
   }
   pause() {
     if (this.audio && !this.audio.paused) {
@@ -142,6 +143,7 @@ export class VideoTrack implements BaseTractItem {
       this.speedCurve = sliceCurve(this.speedCurve, 0, at);
     }
     copy.silent = this.silent;
+    copy.denoise = this.denoise;
     // 淡入留在前半段，淡出移到后半段
     copy.volume = this.volume;
     copy.fadeOut = this.fadeOut;

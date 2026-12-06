@@ -1,7 +1,7 @@
 <template>
   <div class="pl-4 pb-1 pr-10 w-full h-10 border-b dark:border-darker border-gray-300">
     <div
-      class="float-left h-9 w-52 flex flex-row flex-nowrap items-center justify-around"
+      class="float-left h-9 w-60 flex flex-row flex-nowrap items-center justify-around"
     >
       <TooltipProvider :delay-duration="300">
         <Tooltip v-for="item of icons" :key="item.label" :disabled="item.disable">
@@ -31,6 +31,7 @@
   import { usePageState } from '@/stores/pageState';
   import { useTrackState } from '@/stores/trackState';
   import { canDetachAudio, detachAudio } from '@/utils/detachAudio';
+  import { canDetectBeats, detectClipBeats } from '@/utils/clipBeats';
   import { message } from '@/lib/feedback';
   import { usePlayerState } from '@/stores/playerState';
   import { VideoTrack } from '@/class/VideoTrack';
@@ -80,6 +81,7 @@
     const active = trackStore.selectResource;
     return active instanceof VideoTrack && playerStore.playStartFrame >= active.start && playerStore.playStartFrame < active.end;
   });
+  const detecting = ref(false);
   const icons = computed(() => [
     {
       label: '撤销',
@@ -134,8 +136,25 @@
       title: t('定格'),
       disable: !canFreeze.value,
       icon: 'FreezeFrameIcon'
+    },
+    {
+      label: '节拍检测',
+      title: t('节拍检测'),
+      disable: !canDetectBeats(trackStore.selectResource) || detecting.value,
+      icon: 'BeatIcon'
     }
   ]);
+  function detectBeats() {
+    const active = trackStore.selectResource;
+    if (!canDetectBeats(active)) return;
+    detecting.value = true;
+    detectClipBeats(active)
+      .then(frames => (frames.length ? message.success(t('已添加 {count} 个节拍标记', { count: frames.length })) : message.info(t('没有检测到节拍'))))
+      .catch((error: Error) => message.error(error.message))
+      .finally(() => {
+        detecting.value = false;
+      });
+  }
 
   function handlerIcon(item: Record<string, any>) {
     const { icon: type, disable } = item;
@@ -150,6 +169,8 @@
       trackStore.removeGaps();
     } else if (type === 'DetachAudioIcon' && canDetachAudio(trackStore.selectResource)) {
       detachAudio(trackStore.selectResource).catch((error: Error) => message.error(error.message));
+    } else if (type === 'BeatIcon') {
+      detectBeats();
     } else if (type === 'FreezeFrameIcon') {
       trackStore.freezeFrame(playerStore.playStartFrame);
     } else if (type === 'UndoIcon') {
