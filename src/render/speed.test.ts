@@ -36,6 +36,14 @@ describe('speed curves', () => {
     after.forEach((value, index) => expect(value).toBeCloseTo(before[index], 6));
   });
 
+  it('never samples trimmed footage between timeline frames', async() => {
+    const { VideoTrack } = await import('@/class/VideoTrack');
+    const video = new VideoTrack({ id: 'v', name: 'v.mp4', url: '', format: 'mp4', duration: 4, width: 16, height: 9 }, 0);
+    Object.assign(video, { reversed: true, speedCurve: speedCurves.bullet.map(point => ({ ...point })), offsetL: 20 });
+    video.end = Math.round((video.frameCount - 20) / effectiveSpeed(video));
+    expect(video.sourceTime(video.end - 0.5)).toBeGreaterThanOrEqual(20 / 30);
+  });
+
   it('slices a curve for split clips', () => {
     const curve = [{ x: 0, y: 1 }, { x: 1, y: 3 }];
     expect(sliceCurve(curve, 0, 0.5)).toEqual([{ x: 0, y: 1 }, { x: 1, y: 2 }]);

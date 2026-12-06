@@ -89,7 +89,8 @@ export class VideoTrack implements BaseTractItem {
   }
   // 片段内某一帧对应的素材时间，单位为秒
   sourceTime(frameIndex: number) {
-    return Math.max(sourceFrameAt(this, frameIndex), 0) / baseFps;
+    // 小数帧位置（如 60 fps 导出）可能越过片段两端，不能取到裁掉的素材
+    return Math.max(sourceFrameAt(this, frameIndex), this.offsetL, 0) / baseFps;
   }
   resize({ width, height }: { width: number, height: number }) {
     // 视频、图片元素，在添加到画布中时，需要缩放为合适的尺寸，目标是能在画布中完整显示内容
