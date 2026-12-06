@@ -59,6 +59,8 @@ export default defineConfig({
     // 本地代理服务
     ViteProxyServer()
   ],
+  // 只在导入 Lottie 时按需加载；预先打包，开发时首次导入不会触发页面重载
+  optimizeDeps: { include: ['lottie-web/build/player/lottie_light_canvas'] },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

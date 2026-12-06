@@ -21,7 +21,7 @@ const maxImportBytes = 512 * 1024 * 1024;
 const mimeTypes = {
   '.mp4': 'video/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
   '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac',
-  '.ogg': 'audio/ogg', '.flac': 'audio/flac'
+  '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.svg': 'image/svg+xml', '.json': 'application/json', '.lottie': 'application/zip+dotlottie'
 };
 
 const log = (...args) => console.error('[flycut-mcp]', ...args);
@@ -71,7 +71,7 @@ const localTools = [{
   inputSchema: { type: 'object', properties: {}, additionalProperties: false }
 }, {
   name: 'import_file',
-  description: 'Import a local video (MP4), image or audio file into the FlyCut resource library by absolute path. Returns the asset record.',
+  description: 'Import a local video (MP4), image (including SVG and animated SVG), Lottie animation (.json/.lottie) or audio file into the FlyCut resource library by absolute path. SVG animations and Lottie are converted to animated PNG images. Returns the asset record.',
   inputSchema: {
     type: 'object',
     properties: { path: { type: 'string', description: 'Absolute path on this computer' }},

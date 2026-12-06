@@ -4,7 +4,7 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { WebSocketServer } from 'ws';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 const fixture = path.resolve('e2e/fixtures/sample.mp4');
 const port = '4011';
@@ -441,6 +441,102 @@ test('MCP and the sticker panel add stickers and shapes', async({ page }) => {
     const zip = unzipSync(new Uint8Array(Buffer.concat(await (await (await download).createReadStream()).toArray())));
     const content = JSON.parse(strFromU8(zip[`${fileName.replace(/\.zip$/, '')}/draft_content.json`]));
     expect(content.materials.videos.filter(({ type }: { type: string }) => type === 'photo')).toHaveLength(3);
+  } finally {
+    await client.close();
+  }
+});
+
+const animatedSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<style>@keyframes fade { from { opacity: 0 } to { opacity: 1 } } .fade { animation: fade 2s linear infinite }</style>
+<rect width="20" height="100" fill="red"><animate attributeName="x" from="0" to="80" dur="2s" repeatCount="indefinite"/></rect>
+<circle class="fade" cx="50" cy="50" r="20" fill="blue"/>
+<image href="missing.png" width="1" height="1" onerror="window.svgScriptRan = true"/>
+<script>window.svgScriptRan = true</script>
+</svg>`;
+
+function lottieJson() {
+  const value = (k: unknown) => ({ a: 0, k });
+  return {
+    v: '5.7.4', fr: 30, ip: 0, op: 30, w: 100, h: 100, assets: [],
+    layers: [{
+      ddd: 0, ty: 4, ind: 1, ip: 0, op: 30, st: 0, sr: 1,
+      ks: { o: value(100), r: value(0), a: value([0, 0, 0]), s: value([100, 100, 100]), p: { a: 1, k: [{ t: 0, s: [20, 50, 0], i: { x: [1], y: [1] }, o: { x: [0], y: [0] }}, { t: 30, s: [80, 50, 0] }] }},
+      shapes: [{ ty: 'gr', it: [
+        { ty: 'rc', d: 1, s: value([30, 100]), p: value([0, 0]), r: value(0) },
+        { ty: 'fl', c: value([1, 0, 0, 1]), o: value(100), r: 1 },
+        { ty: 'tr', p: value([0, 0]), a: value([0, 0]), s: value([100, 100]), r: value(0), o: value(100) }
+      ] }]
+    }]
+  };
+}
+
+test('MCP imports Lottie, dotLottie and animated SVG as animated images', async({ page }) => {
+  const { client, call } = await startServer();
+  try {
+    await page.addInitScript(({ mcpPort, code }) => {
+      localStorage.setItem('flycut.mcpBridge', '1');
+      localStorage.setItem('flycut.mcpPort', mcpPort);
+      localStorage.setItem('flycut.mcpCode', code);
+    }, { mcpPort: port, code: pairingCode });
+    await page.goto('/');
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    const base64 = (data: string | Uint8Array) => Buffer.from(data).toString('base64');
+
+    const svg = await call('import_asset', { data: base64(animatedSvg), name: 'pulse.svg', mimeType: 'image/svg+xml' });
+    expect(svg).toMatchObject({ kind: 'image', name: 'pulse.png', width: 512, height: 512 });
+    expect(svg.duration).toBeCloseTo(2, 1);
+    expect(await page.evaluate(() => (window as any).svgScriptRan)).toBeUndefined();
+    const still = await call('import_asset', { data: base64('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="lime"/></svg>'), name: 'still.svg', mimeType: 'image/svg+xml' });
+    expect(still.kind).toBe('image');
+    expect(still.name).not.toMatch(/\.png$/);
+    const lottie = await call('import_asset', { data: base64(JSON.stringify(lottieJson())), name: 'slide.json', mimeType: 'application/json' });
+    expect(lottie).toMatchObject({ kind: 'image', name: 'slide.png', width: 512, height: 512 });
+    expect(lottie.duration).toBeCloseTo(1, 1);
+    const dotLottie = zipSync({
+      'manifest.json': strToU8(JSON.stringify({ version: '1', animations: [{ id: 'slide' }] })),
+      'animations/slide.json': strToU8(JSON.stringify({ ...lottieJson(), op: 15 }))
+    });
+    const packed = await call('import_asset', { data: base64(dotLottie), name: 'packed.lottie', mimeType: '' });
+    expect(packed).toMatchObject({ kind: 'image', name: 'packed.png' });
+    expect(packed.duration).toBeCloseTo(0.5, 1);
+    await expect(call('import_asset', { data: base64('{"hello":1}'), name: 'broken.json', mimeType: 'application/json' })).rejects.toThrow();
+
+    const first = await call('add_clip', { assetId: svg.id, start: 0 });
+    await call('update_clip', { clipId: first.id, duration: 2 });
+    const second = await call('add_clip', { assetId: lottie.id, start: 2 });
+    await call('update_clip', { clipId: second.id, duration: 1 });
+    const download = page.waitForEvent('download');
+    await call('export_video', { fileName: 'animated.mp4' });
+    const mp4 = Buffer.concat(await (await (await download).createReadStream()).toArray()).toString('base64');
+    const frames = await page.evaluate(async data => {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.src = `data:video/mp4;base64,${data}`;
+      await new Promise((resolve, reject) => {
+        video.onloadeddata = resolve;
+        video.onerror = reject;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = 108;
+      canvas.height = 192;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+      const grab = async(time: number) => {
+        video.currentTime = time;
+        await new Promise(resolve => { video.onseeked = resolve; });
+        ctx.drawImage(video, 0, 0, 108, 192);
+        // 方形素材铺满画布宽度，在画面中部；取左、中、右三个点
+        return [[10, 96], [54, 96], [86, 96]].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3)));
+      };
+      return { svgStart: await grab(0.05), svgEnd: await grab(1.9), lottieStart: await grab(2.05), lottieEnd: await grab(2.95) };
+    }, mp4);
+    const red = ([r, g, b]: number[]) => r > 150 && g < 90 && b < 90;
+    const blue = ([r, g, b]: number[]) => b > 150 && r < 90 && g < 90;
+    // SMIL：红条从左移到右；CSS：蓝色圆淡入
+    expect(red(frames.svgStart[0]) && !red(frames.svgStart[2]) && !blue(frames.svgStart[1])).toBe(true);
+    expect(!red(frames.svgEnd[0]) && red(frames.svgEnd[2]) && blue(frames.svgEnd[1])).toBe(true);
+    // Lottie：红色矩形从左移到右
+    expect(red(frames.lottieStart[0]) && !red(frames.lottieStart[2])).toBe(true);
+    expect(!red(frames.lottieEnd[0]) && red(frames.lottieEnd[2])).toBe(true);
   } finally {
     await client.close();
   }
