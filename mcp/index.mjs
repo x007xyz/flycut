@@ -168,7 +168,7 @@ function send(name, args) {
   }
   const id = ++nextId;
   // 导出和字幕识别（含首次下载模型）耗时较长
-  const timeout = ['export_video', 'generate_subtitles'].includes(name) ? 30 * 60e3 : 120e3;
+  const timeout = ['export_video', 'export_frame', 'generate_subtitles'].includes(name) ? 30 * 60e3 : 120e3;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);

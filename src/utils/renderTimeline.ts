@@ -4,12 +4,19 @@ import {
   AudioBufferSource,
   CanvasSource,
   Mp4OutputFormat,
+  OggOutputFormat,
   Output,
   StreamTarget,
   type StreamTargetChunk,
+  WavOutputFormat,
+  WebMOutputFormat,
   canEncodeAudio,
+  canEncodeVideo,
   type VideoSample
 } from 'mediabunny';
+import { GIFEncoder, applyPalette, quantize } from 'gifenc';
+import { outputSize } from '@/data/canvas';
+import { formatFile, frameFile, gifOptions, gifSize, isAudioFormat, type ExportFormat, type FrameFormat } from './exportFormats';
 import { AudioTrack } from '@/class/AudioTrack';
 import { VideoTrack } from '@/class/VideoTrack';
 import { baseFps } from '@/data/trackConfig';
@@ -40,12 +47,29 @@ export async function exportAudioCodec() {
   return null;
 }
 
-export async function isExportSupported(playerSize: Size, settings: ExportSettings = loadExportSettings()) {
+const opusSupported = () => canEncodeAudio('opus', { numberOfChannels: exportOptions.numberOfChannels, sampleRate: exportOptions.sampleRate, bitrate: exportOptions.audioBitrate });
+
+export async function isExportSupported(playerSize: Size, settings: ExportSettings = loadExportSettings(), format: ExportFormat = 'mp4') {
+  if (format === 'gif' || format === 'wav') return typeof OffscreenCanvas === 'function' && typeof OfflineAudioContext === 'function';
   const { VideoEncoder, AudioEncoder } = window;
-  if (!VideoEncoder || !AudioEncoder) return false;
+  if (!AudioEncoder || (format !== 'audio' && !VideoEncoder)) return false;
+  if (format === 'audio') return await exportAudioCodec() !== null;
   const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
+  if (format === 'webm') return await canEncodeVideo('vp9', { width, height, bitrate }) && opusSupported();
   const video = await VideoEncoder.isConfigSupported({ codec: videoCodec, width, height, bitrate, framerate: fps });
   return Boolean(video.supported) && await exportAudioCodec() !== null;
+}
+
+/** 各格式实际使用的音频编码，WebM 只能用 Opus，WAV 为 16 位 PCM */
+async function formatAudioCodec(format: ExportFormat) {
+  if (format === 'wav') return 'pcm-s16' as const;
+  if (format === 'webm') return await opusSupported() ? 'opus' as const : null;
+  return exportAudioCodec();
+}
+
+/** 导出文件的扩展名和 MIME，压缩音频取决于浏览器是否支持 AAC */
+export async function exportFile(format: ExportFormat) {
+  return formatFile(format, format === 'audio' ? await exportAudioCodec() : 'aac');
 }
 
 // 片段在素材中的可见区间与在时间轴上的起点，单位为秒
@@ -219,27 +243,14 @@ export interface RenderOptions {
   hidden?: ReadonlySet<string>;
   muted?: ReadonlySet<string>;
   background?: CanvasBackground;
+  /** 默认 mp4 */
+  format?: ExportFormat;
 }
 
-export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, settings = loadExportSettings(), previous, hidden, muted, background }: RenderOptions = {}) {
-  const { audioBitrate } = exportOptions;
-  const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
-  const frameCount = Math.ceil(Math.max(0, ...tracks.map(track => track.end)) * fps / baseFps);
-  const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('ctx is null');
-
-  const output = new Output({ format: new Mp4OutputFormat(), target: new StreamTarget(writable) });
-  const videoSource = new CanvasSource(canvas, { codec: 'avc', fullCodecString: videoCodec, bitrate });
-  const audioCodec = await exportAudioCodec();
-  if (!audioCodec) throw new Error('No AAC or Opus audio encoder');
-  const audioSource = new AudioBufferSource({ codec: audioCodec, bitrate: audioBitrate });
-  output.addVideoTrack(videoSource, { frameRate: fps });
-  output.addAudioTrack(audioSource);
-
+/** 视频片段按帧顺序解码，每个片段一个顺序读取器；每帧之后调用 advance 释放已结束的片段 */
+function sequentialLoader(tracks: Track[], fps: number) {
   const clips = new Map(tracks.map(track => [track.id, track]));
   const samples = new Map<string, AsyncGenerator<VideoSample | null>>();
-  // 导出逐帧顺序推进，每个视频片段使用一个顺序解码器
   const load: FrameLoader = async layer => {
     if (layer.kind === 'image') return imageDecoder.getFrame(layer.sourceId, layer.time, layer.format);
     // 转场中退出的前一个片段已超出自身范围，单独按时间取帧
@@ -252,6 +263,151 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
     }
     return (await iterator.next()).value ?? null;
   };
+  return {
+    load,
+    async advance(frame: number) {
+      for (const [clipId, iterator] of samples) {
+        if (timelineFrame(frame + 1, fps) >= (clips.get(clipId)?.end ?? 0)) {
+          samples.delete(clipId);
+          await iterator.return(undefined);
+        }
+      }
+    },
+    close: () => Promise.all([...samples.values()].map(iterator => iterator.return(undefined).catch(() => {})))
+  };
+}
+
+const timelineSeconds = (tracks: Track[]) => Math.max(0, ...tracks.map(track => track.end)) / baseFps;
+
+async function writeBytes(writable: WritableStream<StreamTargetChunk>, data: Uint8Array) {
+  const writer = writable.getWriter();
+  try {
+    await writer.write({ type: 'write', data, position: 0 });
+    await writer.close();
+  } catch (error) {
+    await writer.abort(error).catch(() => {});
+    throw error;
+  }
+}
+
+/** GIF：15 fps、宽 480，没有声音，只取时间轴前 30 秒；每帧单独生成 256 色调色板 */
+async function renderGif(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, { onProgress, signal, previous, hidden, background }: RenderOptions) {
+  const { fps, maxSeconds } = gifOptions;
+  const { width, height } = gifSize(playerSize);
+  // 用时间轴帧整数计算，避免浮点误差多出一帧落在时间轴末尾的空白画面
+  const endFrame = Math.min(Math.max(0, ...tracks.map(track => track.end)), maxSeconds * baseFps);
+  const frameCount = Math.ceil(endFrame * fps / baseFps);
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('ctx is null');
+  const loader = sequentialLoader(tracks, fps);
+  const gif = GIFEncoder();
+  // GIF 帧间隔以 10ms 为单位，按累计时间取整避免总时长漂移
+  let elapsed = 0;
+  try {
+    await loadTextAssets(tracks);
+    for (let frame = 0; frame < frameCount; frame++) {
+      signal?.throwIfAborted();
+      const scene = buildScene(tracks, timelineFrame(frame, fps), playerSize, { previous, hidden, background });
+      const sources = await loadFrameSources(scene, loader.load);
+      try {
+        drawFrame(ctx, scene, sources, { scale: width / playerSize.width });
+      } finally {
+        sources.release();
+      }
+      const { data } = ctx.getImageData(0, 0, width, height);
+      const palette = quantize(data, 256);
+      const next = Math.round((frame + 1) * 100 / fps) * 10;
+      gif.writeFrame(applyPalette(data, palette), width, height, { palette, delay: next - elapsed });
+      elapsed = next;
+      await loader.advance(frame);
+      onProgress?.(frame + 1, frameCount);
+      // 文字或已缓存图片的帧不会等待解码器，主动让出主线程，界面和取消按钮才能响应
+      await new Promise(resolve => {
+        setTimeout(resolve);
+      });
+    }
+    signal?.throwIfAborted();
+    gif.finish();
+    await writeBytes(writable, gif.bytes());
+  } finally {
+    await loader.close();
+  }
+}
+
+/** 只导出声音：WAV 无损，或 AAC（M4A）/ Opus（Ogg） */
+async function renderAudio(tracks: Track[], writable: WritableStream<StreamTargetChunk>, format: ExportFormat, { onProgress, signal, muted }: RenderOptions) {
+  const codec = await formatAudioCodec(format);
+  if (!codec) throw new Error('No AAC or Opus audio encoder');
+  const outputFormat = format === 'wav' ? new WavOutputFormat() : codec === 'aac' ? new Mp4OutputFormat() : new OggOutputFormat();
+  const output = new Output({ format: outputFormat, target: new StreamTarget(writable) });
+  const audioSource = new AudioBufferSource(codec === 'pcm-s16' ? { codec } : { codec, bitrate: exportOptions.audioBitrate });
+  output.addAudioTrack(audioSource);
+  const duration = timelineSeconds(tracks);
+  const windows = Math.ceil(duration / audioWindow);
+  try {
+    const sources = await audioClips(tracks, muted);
+    await output.start();
+    for (let index = 0; index < windows; index++) {
+      signal?.throwIfAborted();
+      await audioSource.add(await mixAudio(sources, index * audioWindow, Math.min((index + 1) * audioWindow, duration)));
+      onProgress?.(index + 1, windows);
+    }
+    signal?.throwIfAborted();
+    await output.finalize();
+  } catch (error) {
+    await output.cancel().catch(() => {});
+    throw error;
+  }
+}
+
+/** 播放头停在时间轴末尾（如播放结束、片段缩短后）时取最后一帧，和预览看到的画面一致 */
+export const lastFrameAt = (frame: number, frameCount: number) => Math.max(0, frame < frameCount ? frame : frameCount - 1);
+
+/** 按画布原分辨率导出时间轴某一帧的图片，画面与 MP4 导出的同一帧一致 */
+export async function renderFrameImage(tracks: Track[], playerSize: Size, frame: number, format: FrameFormat, { previous, hidden, background }: Pick<RenderOptions, 'previous' | 'hidden' | 'background'> = {}) {
+  const { width, height } = outputSize(playerSize);
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('ctx is null');
+  await loadTextAssets(tracks);
+  const scene = buildScene(tracks, frame, playerSize, { previous, hidden, background });
+  const sources = await loadFrameSources(scene);
+  try {
+    drawFrame(ctx, scene, sources, { scale: width / playerSize.width });
+  } finally {
+    sources.release();
+  }
+  return canvas.convertToBlob({ type: frameFile(format).mimeType, quality: 0.92 });
+}
+
+export async function renderTimeline(tracks: Track[], playerSize: Size, writable: WritableStream<StreamTargetChunk>, options: RenderOptions = {}) {
+  const { onProgress, signal, settings = loadExportSettings(), previous, hidden, muted, background, format = 'mp4' } = options;
+  if (format === 'gif') {
+    await renderGif(tracks, playerSize, writable, options);
+    return;
+  }
+  if (isAudioFormat(format)) {
+    await renderAudio(tracks, writable, format, options);
+    return;
+  }
+  const { audioBitrate } = exportOptions;
+  const { width, height, fps, bitrate, videoCodec } = encoderConfig(playerSize, settings);
+  const frameCount = Math.ceil(Math.max(0, ...tracks.map(track => track.end)) * fps / baseFps);
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('ctx is null');
+
+  const webm = format === 'webm';
+  const output = new Output({ format: webm ? new WebMOutputFormat() : new Mp4OutputFormat(), target: new StreamTarget(writable) });
+  const videoSource = new CanvasSource(canvas, webm ? { codec: 'vp9', bitrate } : { codec: 'avc', fullCodecString: videoCodec, bitrate });
+  const audioCodec = await formatAudioCodec(format);
+  if (!audioCodec) throw new Error('No AAC or Opus audio encoder');
+  const audioSource = new AudioBufferSource({ codec: audioCodec, bitrate: audioBitrate });
+  output.addVideoTrack(videoSource, { frameRate: fps });
+  output.addAudioTrack(audioSource);
+
+  const loader = sequentialLoader(tracks, fps);
   try {
     await loadTextAssets(tracks);
     const audioSources = await audioClips(tracks, muted);
@@ -265,19 +421,14 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
         await audioSource.add(await mixAudio(audioSources, frame / fps, Math.min(frame + framesPerWindow, frameCount) / fps));
       }
       const scene = buildScene(tracks, timelineFrame(frame, fps), playerSize, { previous, hidden, background });
-      const sources = await loadFrameSources(scene, load);
+      const sources = await loadFrameSources(scene, loader.load);
       try {
         drawFrame(ctx, scene, sources, { scale: ratio });
       } finally {
         sources.release();
       }
       await videoSource.add(frame / fps, 1 / fps);
-      for (const [clipId, iterator] of samples) {
-        if (timelineFrame(frame + 1, fps) >= (clips.get(clipId)?.end ?? 0)) {
-          samples.delete(clipId);
-          await iterator.return(undefined);
-        }
-      }
+      await loader.advance(frame);
       onProgress?.(frame + 1, frameCount);
     }
     signal?.throwIfAborted();
@@ -286,6 +437,6 @@ export async function renderTimeline(tracks: Track[], playerSize: Size, writable
     await output.cancel().catch(() => {});
     throw error;
   } finally {
-    await Promise.all([...samples.values()].map(iterator => iterator.return(undefined).catch(() => {})));
+    await loader.close();
   }
 }

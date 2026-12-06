@@ -807,13 +807,42 @@
   },
   {
     "name": "export_video",
-    "description": "Render the timeline to a 1080x1920 MP4 (H.264 + Opus) and download it in the browser. Can take minutes for long projects.",
+    "description": "Render the timeline and download it in the browser. Formats: mp4 (H.264 + AAC/Opus, default), webm (VP9 + Opus), gif (15 fps, 480 px wide, no sound, first 30 s only), wav (lossless audio only), audio (compressed audio only: M4A/AAC, or Ogg Opus when AAC is unavailable). Can take minutes for long projects.",
     "inputSchema": {
       "type": "object",
       "properties": {
+        "format": {
+          "type": "string",
+          "enum": ["mp4", "webm", "gif", "wav", "audio"],
+          "description": "Defaults to mp4"
+        },
         "fileName": {
           "type": "string",
-          "description": "Defaults to <project name>.mp4"
+          "description": "Defaults to <project name>.<extension>; the extension is added if missing"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "export_frame",
+    "description": "Render one frame of the timeline at the canvas's full resolution and download it as a PNG or JPEG.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Timeline time in seconds. Defaults to the playhead"
+        },
+        "format": {
+          "type": "string",
+          "enum": ["png", "jpeg"],
+          "description": "Defaults to png"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Defaults to <project name>-frame.<png|jpg>"
         }
       },
       "additionalProperties": false
