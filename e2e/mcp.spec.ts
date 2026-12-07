@@ -691,3 +691,30 @@ test('MCP exports WebM, GIF, audio and single frames', async({ page }) => {
     await client.close();
   }
 });
+
+test('deleting the timeline tail moves the playhead back to the new end', async({ page }) => {
+  const { client, call } = await startServer();
+  try {
+    await page.addInitScript(({ mcpPort, code }) => {
+      localStorage.setItem('flycut.mcpBridge', '1');
+      localStorage.setItem('flycut.mcpPort', mcpPort);
+      localStorage.setItem('flycut.mcpCode', code);
+    }, { mcpPort: port, code: pairingCode });
+    await page.goto('/');
+    await expect(page.locator('.ai-status')).toHaveAttribute('data-status', 'connected');
+    const asset = await call('import_file', { path: fixture });
+    const first = await call('add_clip', { assetId: asset.id, start: 0 });
+    const second = await call('add_clip', { assetId: asset.id, start: first.end });
+    const { duration } = await call('get_timeline');
+    await call('set_playhead', { time: duration });
+    await call('delete_clips', { clipIds: [second.id] });
+    const shortened = await call('get_timeline');
+    expect(shortened.duration).toBeLessThan(duration);
+    expect(shortened.playhead).toBe(shortened.duration);
+    await call('undo');
+    // 时间轴变长时播放头保持不动
+    expect((await call('get_timeline')).playhead).toBe(shortened.duration);
+  } finally {
+    await client.close();
+  }
+});

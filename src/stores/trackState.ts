@@ -416,6 +416,10 @@ export const useTrackState = defineStore('trackState', () => {
       return Math.max(list.reduce((max, track) => Math.max(max, track.end), 0), res);
     }, 0);
   });
+  // 时间轴变短后，原本在时间轴内的播放头不能停在新的末尾之后；拖到末尾之外标记处的播放头保持不动
+  watch(frameCount, (count, previous) => {
+    if (player.playStartFrame > count && player.playStartFrame <= previous) player.playStartFrame = count;
+  });
 
   // watchEffect(() => {
   //   localStorage.trackS = trackScale.value;
