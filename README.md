@@ -1,10 +1,22 @@
-# Flycut
+# FlyCut (`flycut.co`)
 
-## Introduction
-A video editor that runs in the browser (Vue 3 + WebCodecs). Media and projects stay on your computer; nothing is uploaded.<br/>
-If you find it useful, please 🌟 Star 🌟 to support it 🫣 <br/>
+## Open-Source Browser Video Editor (This Repository)
 
-Website: [flycut.co](https://flycut.co)
+This repository contains the open-source browser-based video editor (Vue 3 + WebCodecs) powering **[https://flycut.co/editor/](https://flycut.co/editor/)**. Media and projects stay 100% local in your browser (OPFS); nothing is uploaded to a server.
+
+- **Live Open-Source Video Editor:** [https://flycut.co/editor/](https://flycut.co/editor/)
+- **Source Code:** [https://github.com/x007xyz/flycut](https://github.com/x007xyz/flycut)
+
+If you find the open-source editor useful, please 🌟 Star 🌟 to support it!
+
+## About `flycut.co` (Other Studios on the Same Website)
+
+> **Note:** The main `flycut.co` website hosts several separate browser-based creative studios alongside this open-source video editor. Those additional studios are separate products on `flycut.co` and are **not** part of the open-source codebase in this repository:
+
+- **FlyCut 3D Travel Map & 2026 Travel Wrapped** — [https://flycut.co/](https://flycut.co/) · [https://flycut.co/travel-wrapped/](https://flycut.co/travel-wrapped/) (browser-based 3D globe route animation and year-end travel recap video maker for flights, road trips, trains, and cruises; works on iPhone, Android, Mac, and PC with no app download)
+- **FlyCut Caption (AI Subtitle Generator)** — [https://flycut.co/subtitle-generator/](https://flycut.co/subtitle-generator/) (separate open-source repo: [x007xyz/flycut-caption](https://github.com/x007xyz/flycut-caption))
+
+*(Disambiguation: FlyCut at `flycut.co` is an independent browser web studio and is not affiliated with the macOS clipboard utility `TermiT/Flycut` or third-party native iOS App Store apps.)*
 
 ## Preview
 ![](coverImage/preview.gif)
